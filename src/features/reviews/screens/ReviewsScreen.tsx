@@ -13,6 +13,7 @@ import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 import { formatCalendarDate } from '@/lib/i18n/locale'
 import { useMessages } from '@/lib/i18n/useMessages'
+import { cn } from '@/lib/cn'
 
 /** A note that is not about one place. The composer uses this as its empty value. */
 const OVERALL = ''
@@ -73,6 +74,8 @@ export default function ReviewsScreen() {
   }, [feed.data, focusId, focusedPage.data, placeId, placeName])
 
   const [text, setText] = useState('')
+  const [composing, setComposing] = useState(false)
+  const [showName, setShowName] = useState(true)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -90,8 +93,9 @@ export default function ReviewsScreen() {
     setSaving(true)
     setFailed(false)
     try {
-      await createReview(placeId || null, body)
+      await createReview(placeId || null, body, showName)
       setText('')
+      setComposing(false)
       invalidate(REVIEWS_KEY)
     } catch {
       setFailed(true)
@@ -134,61 +138,13 @@ export default function ReviewsScreen() {
 
   return (
     <AppShell active="map">
-      <div className="h-full overflow-y-auto overscroll-contain bg-paper-lit">
-        <div className="mx-auto max-w-md px-5 pb-36 pt-[max(1.25rem,env(safe-area-inset-top))]">
+      <div className="relative h-full bg-paper-lit">
+      <div className="h-full overflow-y-auto overscroll-contain">
+        <div className="mx-auto max-w-md px-5 pb-[calc(max(0.75rem,env(safe-area-inset-bottom))+15rem)] pt-[max(1.25rem,env(safe-area-inset-top))]">
           <Link to={backHref(params.get('from'), returning)} className="inline-flex min-h-11 items-center text-[0.72rem] tracking-[0.08em] text-graphite-soft">
             ‹ {returning ? returning.name : copy.reviews.back}
           </Link>
           <h1 className="mt-2 text-[1.7rem] font-extralight tracking-[0.12em] text-graphite">{copy.reviews.title}</h1>
-
-          <form onSubmit={publish} className="mt-6 rounded-2xl bg-white/70 p-4 ring-1 ring-graphite/[0.08]">
-            <label className="block text-[0.58rem] uppercase tracking-[0.22em] text-graphite-soft" htmlFor="review-place">
-              {copy.reviews.placeLabel}
-            </label>
-            <select
-              id="review-place"
-              value={placeId}
-              onChange={(event) => setPlaceId(event.target.value)}
-              className="mt-1.5 block min-h-11 w-full rounded-xl bg-paper-lit px-3 text-[0.86rem] normal-case tracking-normal text-graphite ring-1 ring-graphite/15 outline-none focus-visible:ring-graphite/40"
-            >
-              <option value={OVERALL}>{copy.reviews.overall}</option>
-              {places.map((place) => (
-                <option key={place.id} value={place.id}>
-                  {placeOptionLabel(place)}
-                </option>
-              ))}
-            </select>
-            <label className="mt-4 block text-[0.58rem] uppercase tracking-[0.22em] text-graphite-soft" htmlFor="review-body">
-              {copy.reviews.title}
-            </label>
-            <textarea
-              id="review-body"
-              value={text}
-              maxLength={400}
-              rows={4}
-              placeholder={placeId ? copy.reviews.placeholder : copy.reviews.overallPlaceholder}
-              onChange={(event) => setText(event.target.value)}
-              className="mt-1.5 w-full resize-none rounded-xl bg-paper-lit px-3.5 py-3 text-[0.9rem] font-light leading-relaxed normal-case tracking-normal text-graphite ring-1 ring-graphite/15 outline-none placeholder:text-graphite-faint focus-visible:ring-graphite/40"
-            />
-            {session ? (
-              <button
-                type="submit"
-                disabled={saving || text.trim().length < 1}
-                className="mt-3 flex min-h-11 items-center justify-center rounded-full bg-graphite px-5 text-[0.78rem] tracking-[0.06em] text-paper-lit outline-none focus-visible:ring-2 focus-visible:ring-graphite/40 disabled:opacity-40"
-              >
-                {saving ? copy.reviews.posting : copy.reviews.post}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => signIn('/auth/signin')}
-                className="mt-3 flex min-h-11 items-center justify-center rounded-full bg-graphite px-5 text-[0.78rem] tracking-[0.06em] text-paper-lit"
-              >
-                {copy.reviews.signIn}
-              </button>
-            )}
-            {failed && <p className="mt-2 text-[0.72rem] text-graphite-soft">{copy.reviews.failed}</p>}
-          </form>
 
           {feed.error && !feed.data ? (
             <LoadFailed onRetry={feed.reload} />
@@ -229,7 +185,7 @@ export default function ReviewsScreen() {
                             </div>
                           ) : (
                             <>
-                              <p className="text-[0.9rem] font-light leading-relaxed text-graphite">{review.body}</p>
+                              <p className="whitespace-pre-wrap text-[0.9rem] font-light leading-relaxed text-graphite">{review.body}</p>
                               <p className="mt-1.5 text-[0.62rem] tracking-[0.04em] text-graphite-soft">
                                 {review.author_name || copy.reviews.traveller}
                                 <span className="mx-1.5 text-graphite-faint">·</span>
@@ -275,6 +231,81 @@ export default function ReviewsScreen() {
             </div>
           )}
         </div>
+      </div>
+      <form
+        onSubmit={publish}
+        className="absolute inset-x-0 z-30 mx-auto w-full max-w-md px-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+3.35rem)]"
+      >
+        <div className="rounded-[1.35rem] bg-white/95 px-2 py-1.5 shadow-[0_10px_30px_-18px_rgba(51,48,43,0.55)] ring-1 ring-graphite/10 backdrop-blur-md">
+          <div className="flex items-start gap-1.5">
+            <label className="sr-only" htmlFor="review-place">
+              {copy.reviews.placeLabel}
+            </label>
+            <select
+              id="review-place"
+              value={placeId}
+              onChange={(event) => setPlaceId(event.target.value)}
+              className="mt-1 h-11 max-w-[7.25rem] shrink-0 truncate rounded-full bg-paper-lit px-3 text-[0.78rem] normal-case tracking-normal text-graphite outline-none focus-visible:ring-2 focus-visible:ring-graphite/40"
+            >
+              <option value={OVERALL}>{copy.reviews.overall}</option>
+              {places.map((place) => (
+                <option key={place.id} value={place.id}>
+                  {placeOptionLabel(place)}
+                </option>
+              ))}
+            </select>
+            <div className="min-w-0 flex-1">
+              <label className="sr-only" htmlFor="review-body">
+                {copy.reviews.title}
+              </label>
+              <textarea
+                id="review-body"
+                value={text}
+                maxLength={400}
+                rows={composing ? 4 : 1}
+                placeholder={placeId ? copy.reviews.placeholder : copy.reviews.overallPlaceholder}
+                onChange={(event) => setText(event.target.value)}
+                onFocus={() => setComposing(true)}
+                onBlur={(event) => {
+                  const next = event.relatedTarget
+                  if (next instanceof Node && event.currentTarget.form?.contains(next)) return
+                  if (text.trim().length === 0) setComposing(false)
+                }}
+                onKeyDown={(event) => {
+                  if (!composing && event.key === 'Enter') {
+                    event.preventDefault()
+                    setComposing(true)
+                  }
+                }}
+                className={cn(
+                  'w-full resize-none bg-transparent px-1.5 py-2.5 text-[0.9rem] font-light leading-relaxed normal-case tracking-normal text-graphite outline-none placeholder:text-graphite-faint',
+                  composing ? 'min-h-24' : 'h-11 overflow-hidden',
+                )}
+              />
+              {composing && session && (
+                <label className="mb-1 flex min-h-9 items-center gap-2 text-[0.78rem] text-graphite">
+                  <input
+                    type="checkbox"
+                    checked={showName}
+                    onChange={(event) => setShowName(event.target.checked)}
+                    className="size-4 shrink-0 accent-graphite"
+                  />
+                  <span>{copy.reviews.showName}</span>
+                </label>
+              )}
+            </div>
+            <button
+              type="submit"
+              disabled={Boolean(session) && (saving || text.trim().length < 1)}
+              onMouseDown={(event) => event.preventDefault()}
+              className="mt-1 flex h-11 shrink-0 items-center justify-center rounded-full bg-graphite px-4 text-[0.78rem] tracking-[0.06em] text-paper-lit outline-none focus-visible:ring-2 focus-visible:ring-graphite/40 disabled:opacity-40"
+            >
+              {session && saving ? copy.reviews.posting : copy.reviews.post}
+            </button>
+          </div>
+          {failed && <p className="px-2 pb-1 text-[0.72rem] text-graphite-soft">{copy.reviews.failed}</p>}
+        </div>
+      </form>
       </div>
     </AppShell>
   )

@@ -50,7 +50,7 @@ export default function PlaceReviews({ placeId }: { placeId: string }) {
           <ul className="divide-y divide-graphite/10">
             {shown.map((review) => (
               <li key={review.id} className="py-2.5">
-                <p className="text-[0.84rem] font-light leading-relaxed text-graphite">{review.body}</p>
+                <p className="whitespace-pre-wrap text-[0.84rem] font-light leading-relaxed text-graphite">{review.body}</p>
                 <p className="mt-1 text-[0.62rem] tracking-[0.04em] text-graphite-soft">
                   {review.author_name || copy.reviews.traveller}
                   <span className="mx-1.5 text-graphite-faint">·</span>

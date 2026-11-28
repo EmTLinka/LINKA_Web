@@ -334,6 +334,7 @@ export type Database = {
           created_at: string
           id: string
           place_id: string | null
+          show_name: boolean
           updated_at: string
           user_id: string
         }
@@ -342,6 +343,7 @@ export type Database = {
           created_at?: string
           id?: string
           place_id?: string | null
+          show_name?: boolean
           updated_at?: string
           user_id?: string
         }

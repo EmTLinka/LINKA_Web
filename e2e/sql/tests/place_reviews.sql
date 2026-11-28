@@ -11,6 +11,9 @@ select t.fails($$insert into place_reviews (place_id, body) values (t.place('shu
 select t.fails(format($$insert into place_reviews (place_id, body) values (%L, '島全体')$$, t.place('sado')), '42501', 'a region is not a profile that takes notes');
 insert into place_reviews (place_id, body) values (null, '島の印象');
 select t.ok((select count(*) from place_review_feed() where body = '島の印象') = 1, 'a note can belong to no place');
+insert into place_reviews (place_id, body, show_name) values (t.place('shukunegi'), '名前は出さない', false);
+select t.ok((select author_name from place_review_feed() where body = '名前は出さない') is null, 'a hidden name stays off the feed');
+delete from place_reviews where body = '名前は出さない';
 
 set role anon;
 select t.as_user(null);

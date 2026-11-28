@@ -29,8 +29,10 @@ export async function fetchReviews(query: ReviewQuery = {}): Promise<PlaceReview
   return data
 }
 
-export async function createReview(placeId: string | null, body: string): Promise<void> {
-  const { error } = await (await getSupabase()).from('place_reviews').insert({ place_id: placeId, body: clean(body) })
+export async function createReview(placeId: string | null, body: string, showName = true): Promise<void> {
+  const { error } = await (await getSupabase())
+    .from('place_reviews')
+    .insert({ place_id: placeId, body: clean(body), show_name: showName })
   if (error) throw error
 }
 
