@@ -1191,6 +1191,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      complete_profile_details: { Args: never; Returns: string }
       community_suggestion: {
         Args: { p_id: string }
         Returns: {

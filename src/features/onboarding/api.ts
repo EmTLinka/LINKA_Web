@@ -99,8 +99,9 @@ export async function saveDisplayName(userId: string, displayName: string): Prom
  * Optional answers collected after the account exists.
  *
  * A prefecture is kept only for Japan. Finishing — including skipping every
- * question — sets `profile_details_completed_at`. Until that moment the
- * account is unfinished, and the next sign-in returns here.
+ * question — asks the database to stamp `profile_details_completed_at` with
+ * its own clock. The client cannot choose that time. Until the stamp exists
+ * the account is unfinished, and the next sign-in returns here.
  */
 export type ProfileDetails = {
   ageRange: string | null
@@ -113,7 +114,8 @@ export type ProfileDetails = {
 
 export async function saveProfileDetails(userId: string, details: ProfileDetails): Promise<Profile> {
   const country = details.residenceCountry
-  const { data, error } = await (await getSupabase())
+  const supabase = await getSupabase()
+  const { data, error } = await supabase
     .from('profiles')
     .upsert(
       {
@@ -124,7 +126,6 @@ export async function saveProfileDetails(userId: string, details: ProfileDetails
         residence_prefecture: country === 'JP' ? details.residencePrefecture : null,
         travel_frequency: details.travelFrequency,
         household: details.household,
-        profile_details_completed_at: new Date().toISOString(),
       },
       { onConflict: 'id' },
     )
@@ -135,7 +136,15 @@ export async function saveProfileDetails(userId: string, details: ProfileDetails
     throw error
   }
 
-  return data
+  const completed = await supabase.rpc('complete_profile_details')
+  if (completed.error) {
+    throw completed.error
+  }
+  if (!completed.data) {
+    throw new Error('Could not record that the profile questions are finished.')
+  }
+
+  return { ...data, profile_details_completed_at: completed.data }
 }
 
 /**
