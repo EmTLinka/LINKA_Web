@@ -10,11 +10,11 @@ import { useProfile } from '@/features/onboarding/useProfile'
  * mean a round trip on every navigation.
  */
 export default function ProfileProvider({ children }: { children: ReactNode }) {
-  const { profile, loading, error, apply } = useProfile()
+  const { profile, loading, error, apply, reload } = useProfile()
 
   const value = useMemo<ProfileContextValue>(
-    () => ({ profile, loading, error, apply }),
-    [profile, loading, error, apply],
+    () => ({ profile, loading, error, apply, reload }),
+    [profile, loading, error, apply, reload],
   )
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>

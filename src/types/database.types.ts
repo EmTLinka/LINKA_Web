@@ -891,10 +891,15 @@ export type Database = {
           created_at: string
           display_name: string | null
           gender: string | null
+          household: string | null
           id: string
           nationality: string | null
           preferred_locale: string | null
+          profile_details_completed_at: string | null
+          residence_country: string | null
+          residence_prefecture: string | null
           role: string
+          travel_frequency: string | null
           updated_at: string
         }
         Insert: {
@@ -903,10 +908,15 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           gender?: string | null
+          household?: string | null
           id: string
           nationality?: string | null
           preferred_locale?: string | null
+          profile_details_completed_at?: string | null
+          residence_country?: string | null
+          residence_prefecture?: string | null
           role?: string
+          travel_frequency?: string | null
           updated_at?: string
         }
         Update: {
@@ -915,10 +925,15 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           gender?: string | null
+          household?: string | null
           id?: string
           nationality?: string | null
           preferred_locale?: string | null
+          profile_details_completed_at?: string | null
+          residence_country?: string | null
+          residence_prefecture?: string | null
           role?: string
+          travel_frequency?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -1220,10 +1235,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_create_place: {
-        Args: { p_place: Json }
-        Returns: Json
-      }
+      complete_profile_details: { Args: never; Returns: string }
       community_suggestion: {
         Args: { p_id: string }
         Returns: {

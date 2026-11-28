@@ -17,6 +17,8 @@ type ProfileState = {
   error: unknown
   /** Seed state from a row we just wrote, without a second round trip. */
   apply: (profile: Profile) => void
+  /** Read the row again. A failed read stays failed until this succeeds. */
+  reload: () => void
 }
 
 /**
@@ -33,9 +35,15 @@ export function useProfile(): ProfileState {
   const userId = user?.id ?? null
 
   const [loaded, setLoaded] = useState<LoadedProfile | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   const apply = useCallback((profile: Profile) => {
     setLoaded({ userId: profile.id, profile, error: null })
+  }, [])
+
+  const reload = useCallback(() => {
+    setLoaded(null)
+    setAttempt((current) => current + 1)
   }, [])
 
   useEffect(() => {
@@ -60,7 +68,7 @@ export function useProfile(): ProfileState {
     return () => {
       active = false
     }
-  }, [userId, authLoading])
+  }, [userId, authLoading, attempt])
 
   const isFresh = loaded !== null && loaded.userId === userId
 
@@ -69,5 +77,6 @@ export function useProfile(): ProfileState {
     loading: authLoading || (userId !== null && !isFresh),
     error: isFresh ? loaded.error : null,
     apply,
+    reload,
   }
 }
