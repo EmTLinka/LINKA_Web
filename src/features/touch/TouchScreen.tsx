@@ -43,9 +43,9 @@ type CheckIn =
  *
  *   Start my journey: create an account or log in; this Touch Point is
  *     remembered across the detour, and the visit is checked in on return.
- *   Just explore: read everything about the place and its official safety
- *     information. Nothing is recorded — no Touch, no memory, no colour on a
- *     map, no visitor counted.
+ *   Just explore: read everything about the place, including visitor notes.
+ *     Nothing is recorded — no Touch, no memory, no colour on a map, no
+ *     visitor counted.
  *
  * Signed in, the Touch is recorded straight away through record_touch, which
  * decides who, where and when on the server and returns the day's visit —

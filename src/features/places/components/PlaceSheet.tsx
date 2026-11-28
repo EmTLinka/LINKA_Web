@@ -59,7 +59,7 @@ type PlaceSheetProps = {
   compact?: boolean
   /** Extra content under the identity (the check-in status, actions). */
   children?: ReactNode
-  /** Curated things to do, shown above the visitor notes so notes stay last. */
+  /** Curated things to do, shown after the official links. */
   activities?: readonly { title: string; detail: string }[]
   /**
    * When set, the photograph opens into the memories this place was offered.
@@ -75,12 +75,11 @@ type PlaceSheetProps = {
  *
  *   photo → name → visited or not → what it is → who is here today →
  *   how much of the region you have explored → what is on → hours, fees →
- *   safety → the official site and where every fact came from.
+ *   visitor notes → the official site and where every fact came from.
  *
  * The same warm paper and graphite as the Touch Memory Card, with the
- * photograph giving it a face. Every statement is sourced: LINKA's short
- * words about the place, and — kept visibly apart — official safety
- * information, which LINKA only ever links to.
+ * photograph giving it a face. Official safety stays off this profile; the
+ * dev emergency preview can still place it first, under its own notice.
  */
 export default function PlaceSheet({
   place,
@@ -212,9 +211,7 @@ export default function PlaceSheet({
           </p>
         )}
 
-        {!compact && !safetyFirst && (extras.safety.length > 0 || extras.safetyFailed) && (
-          <PlaceSafety extras={extras} scope={scope} tabIndex={tabIndex} emphasised={false} />
-        )}
+        {!compact && placeId && <PlaceReviews placeId={placeId} />}
 
         {!compact && place.officialUrl && (
           <a
@@ -267,8 +264,6 @@ export default function PlaceSheet({
         )}
 
         {place.sampleNote && <p className="mt-4 text-[0.56rem] tracking-[0.06em] text-graphite-faint">{place.sampleNote}</p>}
-
-        {!compact && placeId && <PlaceReviews placeId={placeId} />}
       </div>
     </article>
   )
