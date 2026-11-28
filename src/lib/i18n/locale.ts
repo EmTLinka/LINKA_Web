@@ -70,3 +70,45 @@ export function formatCalendarDate(isoDate: string, locale: Locale): string {
   if (locale === 'en') return `${String(day).padStart(2, '0')} ${MONTHS_EN[month - 1]} ${year}`
   return `${year}年${month}月${day}日`
 }
+
+const AGO: Record<Locale, {
+  now: string
+  minutes: (n: number) => string
+  hours: (n: number) => string
+  days: (n: number) => string
+}> = {
+  en: {
+    now: 'Just now',
+    minutes: (n) => (n === 1 ? '1 minute ago' : `${n} minutes ago`),
+    hours: (n) => (n === 1 ? '1 hour ago' : `${n} hours ago`),
+    days: (n) => (n === 1 ? '1 day ago' : `${n} days ago`),
+  },
+  ja: {
+    now: 'たった今',
+    minutes: (n) => `${n}分前`,
+    hours: (n) => `${n}時間前`,
+    days: (n) => `${n}日前`,
+  },
+  'zh-Hans': {
+    now: '刚刚',
+    minutes: (n) => `${n}分钟前`,
+    hours: (n) => `${n}小时前`,
+    days: (n) => `${n}天前`,
+  },
+}
+
+/**
+ * How long ago a note was written, from the viewer's clock.
+ * Under a day it is minutes or hours. Older notes are counted in days.
+ */
+export function formatAgo(iso: string, locale: Locale, now = Date.now()): string {
+  const then = Date.parse(iso)
+  if (Number.isNaN(then)) return iso
+  const minutes = Math.floor((now - then) / 60_000)
+  const copy = AGO[locale]
+  if (minutes < 1) return copy.now
+  if (minutes < 60) return copy.minutes(minutes)
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return copy.hours(hours)
+  return copy.days(Math.floor(hours / 24))
+}
