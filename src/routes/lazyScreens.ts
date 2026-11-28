@@ -49,6 +49,11 @@ export const SuggestionsScreen = lazyWithPreload(() => import('@/features/commun
 export const SuggestionScreen = lazyWithPreload(() => import('@/features/community/screens/SuggestionScreen'))
 export const SuggestPlaceScreen = lazyWithPreload(() => import('@/features/community/screens/SuggestPlaceScreen'))
 
+/** Staff page for adding a place. Opened by its URL only; nothing warms it on idle. */
+export const AddPlaceScreen = lazyWithPreload(() => import('@/features/admin/AddPlaceScreen'))
+/** Visitor notes: read on each place profile, written on this one screen. */
+export const ReviewsScreen = lazyWithPreload(() => import('@/features/reviews/screens/ReviewsScreen'))
+
 /**
  * DEV PREVIEW ONLY — the emergency-notice demonstration on a real place.
  * Absent from production builds, like the My World preview.
@@ -92,12 +97,14 @@ export function firstRouteReady(pathname: string): Promise<unknown> {
   if (pathname.startsWith('/auth') || pathname.startsWith('/onboarding')) return preloadAccount()
   if (pathname.startsWith('/t/')) return TouchScreen.preload()
   if (pathname.startsWith('/place/')) return PlaceScreen.preload()
+  if (pathname === '/admin/addplaces') return AddPlaceScreen.preload()
   if (MyWorldPreviewScreen && pathname.startsWith('/preview/')) return MyWorldPreviewScreen.preload()
   if (pathname.startsWith('/home')) HomeScreen.warm()
   if (pathname === '/moments/new' || pathname.endsWith('/edit')) PastMemoryScreen.warm()
   else if (pathname.startsWith('/moments/')) MomentScreen.warm()
   else if (pathname.startsWith('/moments')) MomentsScreen.warm()
   if (pathname.startsWith('/me')) MeScreen.warm()
+  if (pathname.startsWith('/reviews')) ReviewsScreen.warm()
   if (pathname === '/community') CommunityScreen.warm()
   else if (pathname === '/community/suggest') SuggestPlaceScreen.warm()
   else if (pathname.startsWith('/community/suggestions/')) SuggestionScreen.warm()

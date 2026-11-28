@@ -178,6 +178,33 @@ export type JourneyMessages = {
     invalidLink: string
     status: Record<SuggestionStatus, string>
   }
+  /** Visitor notes on a place profile, read there and written on one shared screen. */
+  reviews: {
+    title: string
+    write: string
+    empty: string
+    more: (count: number) => string
+    placeholder: string
+    placeLabel: string
+    overall: string
+    overallPlaceholder: string
+    overallEmpty: string
+    post: string
+    posting: string
+    posted: (place: string) => string
+    showName: string
+    failed: string
+    signIn: string
+    actions: string
+    edit: string
+    remove: string
+    save: string
+    cancel: string
+    confirmRemove: string
+    traveller: string
+    back: string
+    groupEmpty: string
+  }
 }
 
 const en: JourneyMessages = {
@@ -189,7 +216,7 @@ const en: JourneyMessages = {
     startBody: 'Mark the places you visit on your own map, and keep your photos, feelings and memories as a travel record only you can see.',
     startAction: 'Save this journey',
     exploreTitle: 'Just explore this time',
-    exploreBody: 'Read about this place, its opening hours, official information and safety resources. No account needed — and nothing is recorded.',
+    exploreBody: 'Read about this place, its opening hours, official information and visitor notes. No account needed — and nothing is recorded.',
     exploreAction: 'See the information',
     haveAccount: 'Already have an account?',
     logIn: 'Log in',
@@ -328,6 +355,32 @@ const en: JourneyMessages = {
       withdrawn: 'Withdrawn',
     },
   },
+  reviews: {
+    title: 'Visitor notes',
+    write: 'Write',
+    empty: 'No notes yet.',
+    more: (count) => `${count} more`,
+    placeholder: 'What did you notice here?',
+    placeLabel: 'Place',
+    overall: 'Overall',
+    overallPlaceholder: 'What stayed with you from the journey?',
+    overallEmpty: 'No overall notes yet.',
+    post: 'Post',
+    posting: 'Posting…',
+    posted: (place) => `Posted to ${place}`,
+    showName: 'Show my name',
+    failed: 'We could not save it. Please try again.',
+    signIn: 'Sign in to write',
+    actions: 'Edit or delete',
+    edit: 'Edit',
+    remove: 'Delete',
+    save: 'Save',
+    cancel: 'Cancel',
+    confirmRemove: 'Delete this note?',
+    traveller: 'A traveller',
+    back: 'Map',
+    groupEmpty: 'No notes for this place yet.',
+  },
 }
 
 const ja: JourneyMessages = {
@@ -339,7 +392,7 @@ const ja: JourneyMessages = {
     startBody: '訪れた場所を地図に残して、写真・気分・思い出を、あなただけの旅の記録に。',
     startAction: '旅を記録する',
     exploreTitle: '今回は情報だけ見る',
-    exploreBody: 'この場所の紹介、営業時間、公式情報、防災情報を見られます。アカウントは不要で、記録は残りません。',
+    exploreBody: 'この場所の紹介、営業時間、公式情報、口コミを見られます。アカウントは不要で、記録は残りません。',
     exploreAction: '情報を見る',
     haveAccount: 'アカウントをお持ちの方は',
     logIn: 'ログイン',
@@ -478,6 +531,32 @@ const ja: JourneyMessages = {
       withdrawn: '取り下げ',
     },
   },
+  reviews: {
+    title: '口コミ',
+    write: '記入する',
+    empty: 'まだ口コミはありません。',
+    more: (count) => `ほか${count}件`,
+    placeholder: 'ここに来て、何を感じましたか？',
+    placeLabel: '場所',
+    overall: '全体',
+    overallPlaceholder: '旅の全体で、何を感じましたか？',
+    overallEmpty: '全体の口コミはまだありません。',
+    post: '投稿する',
+    posting: '投稿しています…',
+    posted: (place) => `${place}に投稿しました`,
+    showName: '名前を公開',
+    failed: '保存できませんでした。もう一度お試しください。',
+    signIn: '記入するにはサインイン',
+    actions: '編集、削除',
+    edit: '編集',
+    remove: '削除',
+    save: '保存',
+    cancel: 'キャンセル',
+    confirmRemove: 'この口コミを削除しますか？',
+    traveller: '旅人',
+    back: '地図',
+    groupEmpty: 'この場所の口コミはまだありません。',
+  },
 }
 
 const zhHans: JourneyMessages = {
@@ -489,7 +568,7 @@ const zhHans: JourneyMessages = {
     startBody: '把去过的地方留在你的地图上，把照片、心情和回忆，变成只属于你的旅行记录。',
     startAction: '保存这次旅程',
     exploreTitle: '这次只看看',
-    exploreBody: '查看这个地方的介绍、开放时间、官方信息和防灾信息。无需账户，也不会留下任何记录。',
+    exploreBody: '查看这个地方的介绍、开放时间、官方信息和留言。无需账户，也不会留下任何记录。',
     exploreAction: '查看信息',
     haveAccount: '已有账户？',
     logIn: '登录',
@@ -627,6 +706,32 @@ const zhHans: JourneyMessages = {
       duplicate: '已有相同推荐',
       withdrawn: '已撤回',
     },
+  },
+  reviews: {
+    title: '留言',
+    write: '填写',
+    empty: '还没有留言。',
+    more: (count) => `还有${count}条`,
+    placeholder: '来到这里，你注意到了什么？',
+    placeLabel: '地点',
+    overall: '整体',
+    overallPlaceholder: '这一路，你感受到了什么？',
+    overallEmpty: '还没有与地点无关的留言。',
+    post: '发布',
+    posting: '正在发布…',
+    posted: (place) => `已发布到${place}`,
+    showName: '公开名字',
+    failed: '保存失败，请重试。',
+    signIn: '登录后填写',
+    actions: '编辑或删除',
+    edit: '编辑',
+    remove: '删除',
+    save: '保存',
+    cancel: '取消',
+    confirmRemove: '删除这条留言？',
+    traveller: '旅人',
+    back: '地图',
+    groupEmpty: '这个地点还没有留言。',
   },
 }
 

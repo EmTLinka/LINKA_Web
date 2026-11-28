@@ -14,7 +14,7 @@ import { useLocale } from '@/lib/i18n/LocaleContext'
  * says, and the entries differ only in what they add around it.
  *
  *   PlaceView      what LINKA publishes: photo, identity, introduction,
- *                  official information, safety, sources, nearby places
+ *                  official information, visitor notes, sources, nearby places
  *   VisitContext   what this person has lived there (signed in only):
  *                  verified visit date and region progress
  *   children       the entry's own actions (the Touch check-in, …)

@@ -18,12 +18,17 @@ globalThis.window = {
 beforeEach(() => store.clear())
 
 test('return after sign-in: LINKA pages only', () => {
-  for (const path of ['/community', '/community/suggestions/1e0c1d5e-1111-4111-8111-111111111111', '/community/suggestions?stage=review', '/community/suggest', '/moments/new', '/place/shukunegi', '/me']) {
+  for (const path of ['/community', '/community/suggestions/1e0c1d5e-1111-4111-8111-111111111111', '/community/suggestions?stage=review', '/community/suggest', '/moments/new', '/place/shukunegi', '/me', '/reviews?place=1e0c1d5e-1111-4111-8111-111111111111']) {
     pendingReturn.write(path)
     assert.equal(pendingReturn.read(), path, path)
     pendingReturn.clear()
   }
-  for (const path of ['//evil.example/x', 'https://evil.example/', '/auth/signin', '/onboarding', 'javascript:alert(1)', '/community/../../x"><script>', '/home']) {
+  for (const path of ['/admin/addplaces']) {
+    pendingReturn.write(path)
+    assert.equal(pendingReturn.read(), path, path)
+    pendingReturn.clear()
+  }
+  for (const path of ['//evil.example/x', 'https://evil.example/', '/auth/signin', '/onboarding', 'javascript:alert(1)', '/community/../../x"><script>', '/home', '/admin', '/admin/addplaces/extra']) {
     pendingReturn.write(path)
     assert.equal(pendingReturn.read(), null, `refused: ${path}`)
   }
