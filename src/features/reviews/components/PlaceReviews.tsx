@@ -4,7 +4,7 @@ import { usePlaceReviews } from '@/data/reviews'
 import { usePlaces } from '@/data/places'
 import { worldPathOf } from '@/features/world/geo/regions'
 import { useLocale } from '@/lib/i18n/LocaleContext'
-import { formatCalendarDate } from '@/lib/i18n/locale'
+import { formatAgo } from '@/lib/i18n/locale'
 import { useMessages } from '@/lib/i18n/useMessages'
 
 const ON_CARD = 4
@@ -50,12 +50,14 @@ export default function PlaceReviews({ placeId }: { placeId: string }) {
           <ul className="divide-y divide-graphite/10">
             {shown.map((review) => (
               <li key={review.id} className="py-2.5">
-                <p className="whitespace-pre-wrap text-[0.84rem] font-light leading-relaxed text-graphite">{review.body}</p>
-                <p className="mt-1 text-[0.62rem] tracking-[0.04em] text-graphite-soft">
+                <p className="text-[0.86rem] text-graphite">
                   {review.author_name || copy.reviews.traveller}
-                  <span className="mx-1.5 text-graphite-faint">·</span>
-                  <time dateTime={review.created_at}>{formatCalendarDate(review.created_at, locale)}</time>
+                  <span className="mx-1.5 text-graphite-soft">·</span>
+                  <time dateTime={review.created_at} className="text-[0.8rem] text-graphite-soft">
+                    {formatAgo(review.created_at, locale)}
+                  </time>
                 </p>
+                <p className="mt-1 whitespace-pre-wrap text-[0.78rem] leading-relaxed text-graphite">{review.body}</p>
               </li>
             ))}
           </ul>

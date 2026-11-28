@@ -29,11 +29,15 @@ export async function fetchReviews(query: ReviewQuery = {}): Promise<PlaceReview
   return data
 }
 
-export async function createReview(placeId: string | null, body: string, showName = true): Promise<void> {
-  const { error } = await (await getSupabase())
+/** The id of the note just written, so the screen can find it in the list. */
+export async function createReview(placeId: string | null, body: string, showName = true): Promise<string> {
+  const { data, error } = await (await getSupabase())
     .from('place_reviews')
     .insert({ place_id: placeId, body: clean(body), show_name: showName })
+    .select('id')
+    .single()
   if (error) throw error
+  return data.id
 }
 
 export async function updateReview(id: string, body: string): Promise<void> {

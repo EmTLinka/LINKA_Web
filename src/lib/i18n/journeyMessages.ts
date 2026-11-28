@@ -191,9 +191,11 @@ export type JourneyMessages = {
     overallEmpty: string
     post: string
     posting: string
+    posted: (place: string) => string
     showName: string
     failed: string
     signIn: string
+    actions: string
     edit: string
     remove: string
     save: string
@@ -365,9 +367,11 @@ const en: JourneyMessages = {
     overallEmpty: 'No overall notes yet.',
     post: 'Post',
     posting: 'Posting…',
+    posted: (place) => `Posted to ${place}`,
     showName: 'Show my name',
     failed: 'We could not save it. Please try again.',
     signIn: 'Sign in to write',
+    actions: 'Edit or delete',
     edit: 'Edit',
     remove: 'Delete',
     save: 'Save',
@@ -539,9 +543,11 @@ const ja: JourneyMessages = {
     overallEmpty: '全体の口コミはまだありません。',
     post: '投稿する',
     posting: '投稿しています…',
+    posted: (place) => `${place}に投稿しました`,
     showName: '名前を公開',
     failed: '保存できませんでした。もう一度お試しください。',
     signIn: '記入するにはサインイン',
+    actions: '編集、削除',
     edit: '編集',
     remove: '削除',
     save: '保存',
@@ -713,9 +719,11 @@ const zhHans: JourneyMessages = {
     overallEmpty: '还没有与地点无关的留言。',
     post: '发布',
     posting: '正在发布…',
+    posted: (place) => `已发布到${place}`,
     showName: '公开名字',
     failed: '保存失败，请重试。',
     signIn: '登录后填写',
+    actions: '编辑或删除',
     edit: '编辑',
     remove: '删除',
     save: '保存',
