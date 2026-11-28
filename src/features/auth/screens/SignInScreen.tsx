@@ -9,7 +9,6 @@ import { IdentityField, MethodSwitch } from '@/features/auth/components/Identity
 import OAuthButtons from '@/features/auth/components/OAuthButtons'
 import { toIdentity, usePhoneAvailable, type IdentityMethod } from '@/features/auth/identity'
 import { describeAuthError } from '@/features/auth/errors'
-import { doorSession } from '@/features/door/doorSession'
 import { useAuthMessages } from '@/lib/i18n/authMessages'
 
 /**
@@ -49,7 +48,6 @@ export default function SignInScreen() {
       await signInWithPassword(identity, password)
       // The session arrives through AuthProvider and GuestOnly routes onward;
       // this screen stays in its busy state until it does.
-      doorSession.clear()
     } catch (cause) {
       setError(describeAuthError(cause, t.errors.signInFailed, t.errors))
       setSigningIn(false)

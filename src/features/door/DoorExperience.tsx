@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 import LoadingScreen from '@/components/ui/LoadingScreen'
 import { useAuth } from '@/features/auth/useAuth'
@@ -9,7 +9,6 @@ import InkDefs from '@/features/door/components/InkDefs'
 import LightWash from '@/features/door/components/LightWash'
 import LinkaReveal from '@/features/door/components/LinkaReveal'
 import { DOOR_COPY } from '@/features/door/doorCopy'
-import { doorSession, isReplayRequested } from '@/features/door/doorSession'
 import { isAtOrAfter } from '@/features/door/doorTimeline'
 import type { TouchSignal } from '@/features/door/touchSignal'
 import { useDoorSequence } from '@/features/door/useDoorSequence'
@@ -47,22 +46,6 @@ export default function DoorExperience({ initialSignal, onFinish }: DoorExperien
   const { profile, loading: profileLoading } = useProfileContext()
 
   /*
-   * Decided once, on the first render. If an auth detour marked this tab and
-   * then returned to `/`, replaying the whole entrance in the middle of signing
-   * in would be wrong — but this is the ONLY case we skip for. It is not a
-   * record that the door has been seen. With no session, that return goes to
-   * the map, the same place the door itself now leads.
-   */
-  const [isResumingAuth] = useState(
-    () => !onFinish && !isReplayRequested() && doorSession.isReturningFromAuth(),
-  )
-
-  // The flag protects a single redirect and is spent either way.
-  useEffect(() => {
-    if (!onFinish) doorSession.clear()
-  }, [onFinish])
-
-  /*
    * The entrance can finish before the stored session has been restored (the
    * Supabase client loads while the Door plays). Leaving then would send a
    * signed-in visitor onto the guest map, so it waits — on paper — until it
@@ -90,22 +73,6 @@ export default function DoorExperience({ initialSignal, onFinish }: DoorExperien
 
   if (isFinished && !isDecided) {
     return <LoadingScreen label={DOOR_COPY.a11y.opening} tone="paper" />
-  }
-
-  if (isResumingAuth) {
-    if (authLoading) {
-      return <LoadingScreen label={DOOR_COPY.a11y.opening} tone="paper" />
-    }
-
-    if (!session) {
-      return <Navigate to="/home" replace />
-    }
-
-    if (profileLoading) {
-      return <LoadingScreen label={DOOR_COPY.a11y.opening} tone="paper" />
-    }
-
-    return <Navigate to={nextStepFor(session.user, profile)} replace />
   }
 
   const isPastRoom = isAtOrAfter(state, 'brand')

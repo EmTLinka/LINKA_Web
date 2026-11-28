@@ -7,7 +7,6 @@ import { sendSignUpCode, verifyCode, type Identity } from '@/features/auth/api'
 import OtpInput, { OTP_LENGTH } from '@/features/auth/components/OtpInput'
 import { describeAuthError } from '@/features/auth/errors'
 import { describeIdentity, pendingIdentity } from '@/features/auth/pendingIdentity'
-import { doorSession } from '@/features/door/doorSession'
 import { useCountdown } from '@/hooks/useCountdown'
 import { useAuthMessages } from '@/lib/i18n/authMessages'
 
@@ -61,7 +60,6 @@ function VerifyForm({ identity }: { identity: Identity }) {
     try {
       await verifyCode(identity, value)
       pendingIdentity.clear()
-      doorSession.clear()
       // GuestOnly routes onward once AuthProvider has the session.
     } catch (cause) {
       setError(describeAuthError(cause, t.errors.codeInvalid, t.errors))
