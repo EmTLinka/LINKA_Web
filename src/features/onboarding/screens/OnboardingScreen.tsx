@@ -4,7 +4,14 @@ import { useNavigate } from 'react-router-dom'
 import Button from '@/components/ui/Button'
 import Screen from '@/components/ui/Screen'
 import { useAuth } from '@/features/auth/useAuth'
-import { saveProfileDetails, type Profile, type ProfileDetails } from '@/features/onboarding/api'
+import {
+  DISPLAY_NAME_MAX,
+  normalizeDisplayName,
+  saveDisplayName,
+  saveProfileDetails,
+  type Profile,
+  type ProfileDetails,
+} from '@/features/onboarding/api'
 import { COUNTRIES, flagOf } from '@/features/onboarding/data/nationalities'
 import { AGE_RANGES, GENDERS, HOUSEHOLDS, TRAVEL_FREQUENCIES } from '@/features/onboarding/data/options'
 import { PREFECTURES, prefectureName } from '@/features/onboarding/data/prefectures'
@@ -19,13 +26,28 @@ type OnboardingScreenProps = {
   onSaved: (profile: Profile) => void
 }
 
-const STEPS = ['age', 'gender', 'residence', 'travel', 'household'] as const
+const DETAIL_STEPS = ['age', 'gender', 'residence', 'travel', 'household'] as const
+type Step = 'nickname' | (typeof DETAIL_STEPS)[number]
 
 /**
- * After the account exists: five questions, one at a time.
+ * Nickname first, when it is missing. The other questions only when the
+ * account has not finished them. Someone who already finished the questions
+ * but has no nickname is asked only for the name.
+ */
+function stepsFor(profile: Profile | null): Step[] {
+  const steps: Step[] = []
+  if (!profile?.display_name?.trim()) steps.push('nickname')
+  if (!profile?.profile_details_completed_at) steps.push(...DETAIL_STEPS)
+  return steps
+}
+
+/**
+ * After the account exists: a required nickname, then five optional questions.
  *
- * Every answer is optional. Skipping stores null. Finishing — even with
- * nothing answered — is what lets the account continue to the map.
+ * The nickname is saved as soon as it is entered, so leaving during the
+ * later questions does not drop it. Skipping an optional question stores
+ * null. Finishing — even with nothing else answered — is what lets the
+ * account continue to the map.
  */
 export default function OnboardingScreen({ profile, onSaved }: OnboardingScreenProps) {
   const navigate = useNavigate()
@@ -33,9 +55,15 @@ export default function OnboardingScreen({ profile, onSaved }: OnboardingScreenP
   const t = useAuthMessages()
   const { locale } = useLocale()
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const nameId = useId()
+  const nameErrorId = useId()
 
+  const [steps] = useState(() => stepsFor(profile))
   const [stepIndex, setStepIndex] = useState(0)
   const [direction, setDirection] = useState<1 | -1>(1)
+  const [displayName, setDisplayName] = useState(profile?.display_name ?? '')
+  const [nameError, setNameError] = useState<string | null>(null)
   const [answers, setAnswers] = useState<ProfileDetails>({
     ageRange: profile?.age_range ?? null,
     gender: profile?.gender ?? null,
@@ -47,14 +75,20 @@ export default function OnboardingScreen({ profile, onSaved }: OnboardingScreenP
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
-  const step = STEPS[stepIndex]
-  const isLast = stepIndex === STEPS.length - 1
+  const step = steps[stepIndex]
+  const isLast = stepIndex === steps.length - 1
+  const isNickname = step === 'nickname'
 
   useEffect(() => {
+    if (isNickname) {
+      nameRef.current?.focus()
+      return
+    }
     headingRef.current?.focus()
-  }, [stepIndex])
+  }, [stepIndex, isNickname])
 
   function answered(current: ProfileDetails = answers): boolean {
+    if (step === 'nickname') return false
     if (step === 'age') return current.ageRange !== null
     if (step === 'gender') return current.gender !== null
     if (step === 'residence') return current.residenceCountry !== null
@@ -108,6 +142,36 @@ export default function OnboardingScreen({ profile, onSaved }: OnboardingScreenP
     go(stepIndex + 1)
   }
 
+  async function continueFromNickname() {
+    const name = normalizeDisplayName(displayName)
+    if (!name) {
+      setNameError(t.onboarding.nicknameRequired)
+      nameRef.current?.focus()
+      return
+    }
+    if (!user) {
+      setSaveError(t.onboarding.sessionExpired)
+      return
+    }
+    setDisplayName(name)
+    setSaving(true)
+    setSaveError(null)
+    setNameError(null)
+    try {
+      const saved = await saveDisplayName(user.id, name)
+      onSaved(saved)
+      if (isLast) {
+        navigate(nextStepFor(user, saved), { replace: true })
+        return
+      }
+      setSaving(false)
+      go(stepIndex + 1)
+    } catch {
+      setSaveError(t.onboarding.saveFailed)
+      setSaving(false)
+    }
+  }
+
   const hasAnswer = answered()
 
   return (
@@ -126,12 +190,12 @@ export default function OnboardingScreen({ profile, onSaved }: OnboardingScreenP
             <span />
           )}
           <p className="text-xs tracking-[0.18em] text-sand-faint">
-            {t.onboarding.progress(stepIndex + 1, STEPS.length)}
+            {t.onboarding.progress(stepIndex + 1, steps.length)}
           </p>
         </div>
 
         <div className="mt-6 flex gap-1.5" aria-hidden>
-          {STEPS.map((id, index) => (
+          {steps.map((id, index) => (
             <span
               key={id}
               className={cn('h-0.5 flex-1 rounded-full', index <= stepIndex ? 'bg-sand' : 'bg-ink-line')}
@@ -145,26 +209,70 @@ export default function OnboardingScreen({ profile, onSaved }: OnboardingScreenP
             className="h-full overflow-y-auto motion-safe:animate-[linka-slide-in_320ms_var(--ease-calm)_both]"
             style={{ ['--slide-from' as string]: direction > 0 ? '1.75rem' : '-1.75rem' }}
           >
-            <p className="text-xs uppercase tracking-[0.16em] text-sand-faint">{t.onboarding.optional}</p>
+            <p className="text-xs uppercase tracking-[0.16em] text-sand-faint">
+              {isNickname ? t.onboarding.required : t.onboarding.optional}
+            </p>
             <h1
               ref={headingRef}
               tabIndex={-1}
               className="mt-3 text-3xl font-light leading-snug tracking-tight text-sand outline-none"
             >
+              {step === 'nickname' && t.onboarding.nickname}
               {step === 'age' && t.onboarding.ageRange}
               {step === 'gender' && t.onboarding.gender}
               {step === 'residence' && t.onboarding.residence}
               {step === 'travel' && t.onboarding.travel}
               {step === 'household' && t.onboarding.household}
             </h1>
+            {step === 'nickname' && (
+              <p className="mt-3 text-sm leading-relaxed text-sand-muted">{t.onboarding.nicknameBody}</p>
+            )}
             {step === 'residence' && (
               <p className="mt-3 text-sm leading-relaxed text-sand-muted">{t.onboarding.residenceHint}</p>
             )}
-            {stepIndex === 0 && (
+            {step === 'age' && (
               <p className="mt-3 text-sm leading-relaxed text-sand-muted">{t.onboarding.body}</p>
             )}
 
             <div className="mt-8 pb-4">
+              {step === 'nickname' && (
+                <div>
+                  <label htmlFor={nameId} className="sr-only">
+                    {t.onboarding.nickname}
+                  </label>
+                  <input
+                    ref={nameRef}
+                    id={nameId}
+                    value={displayName}
+                    maxLength={DISPLAY_NAME_MAX}
+                    autoComplete="nickname"
+                    enterKeyHint={isLast ? 'done' : 'next'}
+                    placeholder={t.onboarding.nicknamePlaceholder}
+                    aria-invalid={nameError ? true : undefined}
+                    aria-describedby={nameError ? nameErrorId : undefined}
+                    onChange={(event) => {
+                      setDisplayName(event.target.value)
+                      if (nameError) setNameError(null)
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        void continueFromNickname()
+                      }
+                    }}
+                    className={cn(
+                      'w-full bg-transparent pb-3 text-lg text-sand placeholder:text-sand-faint/60',
+                      'border-b outline-none transition-colors duration-300 ease-calm',
+                      nameError ? 'border-red-400/70' : 'border-ink-line focus:border-glow',
+                    )}
+                  />
+                  {nameError ? (
+                    <p id={nameErrorId} role="alert" className="mt-3 text-sm text-red-300">
+                      {nameError}
+                    </p>
+                  ) : null}
+                </div>
+              )}
               {step === 'age' && (
                 <Choices
                   label={t.onboarding.ageRange}
@@ -228,10 +336,24 @@ export default function OnboardingScreen({ profile, onSaved }: OnboardingScreenP
               {saveError}
             </p>
           ) : null}
-          <Button onClick={() => advance('keep')} loading={saving} busyLabel={t.busy}>
-            {isLast ? (hasAnswer ? t.onboarding.done : t.onboarding.doneSkip) : hasAnswer ? t.onboarding.next : t.onboarding.skip}
+          <Button
+            onClick={() => (isNickname ? void continueFromNickname() : advance('keep'))}
+            loading={saving}
+            busyLabel={t.busy}
+          >
+            {isNickname
+              ? isLast
+                ? t.onboarding.done
+                : t.onboarding.next
+              : isLast
+                ? hasAnswer
+                  ? t.onboarding.done
+                  : t.onboarding.doneSkip
+                : hasAnswer
+                  ? t.onboarding.next
+                  : t.onboarding.skip}
           </Button>
-          {hasAnswer && !saving && (
+          {hasAnswer && !saving && !isNickname && (
             <button
               type="button"
               onClick={() => advance('clear')}

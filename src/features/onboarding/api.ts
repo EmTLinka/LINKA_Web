@@ -64,6 +64,37 @@ export async function saveProfile(userId: string, draft: ProfileDraft): Promise<
   return data
 }
 
+/** Nicknames stay short enough to sit beside a place suggestion. */
+export const DISPLAY_NAME_MAX = 40
+
+/** Collapse whitespace and cap the length. Blank becomes an empty string. */
+export function normalizeDisplayName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').slice(0, DISPLAY_NAME_MAX)
+}
+
+/**
+ * Store the nickname. The account cannot leave onboarding without one.
+ * A blank name is refused, so the row is never saved as named with nothing.
+ */
+export async function saveDisplayName(userId: string, displayName: string): Promise<Profile> {
+  const name = normalizeDisplayName(displayName)
+  if (!name) {
+    throw new Error('A nickname is required.')
+  }
+
+  const { data, error } = await (await getSupabase())
+    .from('profiles')
+    .upsert({ id: userId, display_name: name }, { onConflict: 'id' })
+    .select()
+    .single()
+
+  if (error) {
+    throw error
+  }
+
+  return data
+}
+
 /**
  * Optional answers collected after the account exists.
  *
@@ -108,14 +139,16 @@ export async function saveProfileDetails(userId: string, details: ProfileDetails
 }
 
 /**
- * The account may enter the map once the profile questions have been finished.
+ * The account may enter the map once it has a nickname and the profile
+ * questions have been finished.
  *
  * Leaving partway through does not count: the next sign-in opens the same
  * page again. Skipping a question is still an answer — only reaching the end
- * records the profile as finished.
+ * records the questions as finished. A missing nickname sends the account
+ * back until one is saved.
  */
 export function isProfileComplete(profile: Profile | null): boolean {
-  return Boolean(profile?.profile_details_completed_at)
+  return Boolean(profile?.display_name?.trim() && profile?.profile_details_completed_at)
 }
 
 /** Remember the account's language, so every device starts in it. */

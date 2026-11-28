@@ -26,6 +26,8 @@ export type AuthMessages = {
     nickname: string
     nicknamePlaceholder: string
     nicknameRequired: string
+    nicknameBody: string
+    required: string
     ageRange: string
     nationality: string
     notSpecified: string
@@ -89,8 +91,8 @@ const en: AuthMessages = {
   password: { createTitle: 'Choose a password', createBody: 'Next time, sign in with it — no code needed.', resetTitle: 'Set a new password', resetBody: 'You will use it the next time you sign in.', continue: 'Continue', save: 'Save password' },
   reset: { expiredTitle: 'This link has expired', expiredBody: 'Recovery links work once, for a short time. Ask for a new one and open it on this device.', newLink: 'Send a new link' },
   onboarding: {
-    title: 'A little about you', body: 'One question at a time. Every answer is optional — you can skip any of them.', nickname: 'Nickname', nicknamePlaceholder: 'What should we call you?', nicknameRequired: 'Choose a nickname so we know what to call you.',
-    ageRange: 'Age range', nationality: 'Nationality', notSpecified: 'Not specified', gender: 'Gender', optional: 'optional', avatar: 'Avatar', submit: 'Start my journey',
+    title: 'A little about you', body: 'The rest is optional. Skip any question you like.', nickname: 'Nickname', nicknamePlaceholder: 'What should we call you?', nicknameRequired: 'Choose a nickname so we know what to call you.', nicknameBody: 'This is the name shown when you choose to share it.',
+    ageRange: 'Age range', nationality: 'Nationality', notSpecified: 'Not specified', gender: 'Gender', optional: 'optional', required: 'required', avatar: 'Avatar', submit: 'Start my journey',
     skip: 'Skip', next: 'Next', back: 'Back', done: 'Start', doneSkip: 'Start without answering',
     progress: (current, total) => `${current} of ${total}`,
     residence: 'Where do you live?', residenceHint: 'A country is enough. If you live in Japan, you can also choose a prefecture.',
@@ -127,8 +129,8 @@ const ja: AuthMessages = {
   password: { createTitle: 'パスワードを設定', createBody: '次回からはパスワードでサインインできます。コードは不要です。', resetTitle: '新しいパスワードを設定', resetBody: '次回のサインインから使います。', continue: '次へ', save: 'パスワードを保存' },
   reset: { expiredTitle: 'このリンクは有効期限が切れています', expiredBody: '再設定のリンクは一度だけ、短い時間のみ有効です。新しいリンクをこの端末で開いてください。', newLink: '新しいリンクを送る' },
   onboarding: {
-    title: 'あなたについて', body: '一問ずつお聞きします。すべて任意です。答えなくても先へ進めます。', nickname: 'ニックネーム', nicknamePlaceholder: '呼び名を教えてください', nicknameRequired: 'ニックネームを入力してください。',
-    ageRange: '年代', nationality: '国籍', notSpecified: '指定しない', gender: '性別', optional: '任意', avatar: 'アバター', submit: '旅をはじめる',
+    title: 'あなたについて', body: 'ここからは任意です。答えなくても先へ進めます。', nickname: 'ニックネーム', nicknamePlaceholder: '呼び名を教えてください', nicknameRequired: 'ニックネームを入力してください。', nicknameBody: '表示を選んだとき、この名前が使われます。',
+    ageRange: '年代', nationality: '国籍', notSpecified: '指定しない', gender: '性別', optional: '任意', required: '必須', avatar: 'アバター', submit: '旅をはじめる',
     skip: 'スキップ', next: '次へ', back: '戻る', done: 'はじめる', doneSkip: '答えずにはじめる',
     progress: (current, total) => `${current} / ${total}`,
     residence: '住んでいる場所', residenceHint: '国を選んでください。日本にお住まいなら、都道府県も選べます。',
@@ -165,8 +167,8 @@ const zhHans: AuthMessages = {
   password: { createTitle: '设置密码', createBody: '下次用密码登录即可，无需验证码。', resetTitle: '设置新密码', resetBody: '下次登录时使用。', continue: '继续', save: '保存密码' },
   reset: { expiredTitle: '此链接已失效', expiredBody: '重置链接只能使用一次，且有效时间很短。请获取新链接并在本设备上打开。', newLink: '发送新链接' },
   onboarding: {
-    title: '关于你', body: '一次一个问题。都可以不回答，直接继续。', nickname: '昵称', nicknamePlaceholder: '我们该怎么称呼你？', nicknameRequired: '请填写昵称。',
-    ageRange: '年龄段', nationality: '国籍', notSpecified: '不指定', gender: '性别', optional: '可选', avatar: '头像', submit: '开始我的旅程',
+    title: '关于你', body: '接下来都可以不回答，直接继续。', nickname: '昵称', nicknamePlaceholder: '我们该怎么称呼你？', nicknameRequired: '请填写昵称。', nicknameBody: '选择公开时会显示这个名字。',
+    ageRange: '年龄段', nationality: '国籍', notSpecified: '不指定', gender: '性别', optional: '可选', required: '必填', avatar: '头像', submit: '开始我的旅程',
     skip: '跳过', next: '下一题', back: '返回', done: '开始', doneSkip: '不回答，直接开始',
     progress: (current, total) => `${current} / ${total}`,
     residence: '你住在哪里？', residenceHint: '选择国家即可。如果住在日本，还可以选择都道府县。',
