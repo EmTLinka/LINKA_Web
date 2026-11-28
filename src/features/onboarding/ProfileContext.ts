@@ -10,6 +10,8 @@ export type ProfileContextValue = {
   error: unknown
   /** Seed state from a row we just wrote, without a second round trip. */
   apply: (profile: Profile) => void
+  /** Read the row again after a failed load. */
+  reload: () => void
 }
 
 export const ProfileContext = createContext<ProfileContextValue | null>(null)

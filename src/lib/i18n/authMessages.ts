@@ -51,6 +51,8 @@ export type AuthMessages = {
     householdOptions: Record<'alone' | 'partner' | 'children' | 'parents' | 'extended' | 'other', string>
     sessionExpired: string
     saveFailed: string
+    loadFailed: string
+    retry: string
     genders: Record<'female' | 'male' | 'non_binary' | 'prefer_not_to_say', string>
     under18: string
   }
@@ -100,6 +102,7 @@ const en: AuthMessages = {
     travelOptions: { rarely: 'Rarely', yearly: 'Once or twice a year', several: 'A few times a year', monthly: 'About once a month', often: 'More often than that' },
     householdOptions: { alone: 'I live alone', partner: 'With a partner', children: 'With children', parents: 'With parents', extended: 'With a larger family', other: 'Another way' },
     sessionExpired: 'Your session has expired. Please sign in again.', saveFailed: 'We could not save your profile. Please try again.',
+    loadFailed: 'We could not load your profile. Please try again.', retry: 'Try again',
     genders: { female: 'Female', male: 'Male', non_binary: 'Non-binary', prefer_not_to_say: 'Prefer not to say' }, under18: 'Under 18',
   },
   busy: 'Just a moment…',
@@ -138,6 +141,7 @@ const ja: AuthMessages = {
     travelOptions: { rarely: 'ほとんどしない', yearly: '年に1〜2回', several: '年に数回', monthly: '月に1回くらい', often: 'それ以上' },
     householdOptions: { alone: 'ひとり暮らし', partner: '夫婦・パートナーと', children: '子どもと', parents: '親と', extended: '三世代などで', other: 'その他' },
     sessionExpired: 'セッションの有効期限が切れました。もう一度サインインしてください。', saveFailed: 'プロフィールを保存できませんでした。もう一度お試しください。',
+    loadFailed: 'プロフィールを読み込めませんでした。もう一度お試しください。', retry: 'もう一度試す',
     genders: { female: '女性', male: '男性', non_binary: 'ノンバイナリー', prefer_not_to_say: '回答しない' }, under18: '18歳未満',
   },
   busy: '少々お待ちください…',
@@ -176,6 +180,7 @@ const zhHans: AuthMessages = {
     travelOptions: { rarely: '几乎不旅行', yearly: '一年一两次', several: '一年数次', monthly: '大约每月一次', often: '比这更频繁' },
     householdOptions: { alone: '独自居住', partner: '和伴侣', children: '和孩子', parents: '和父母', extended: '和更多家人', other: '其他' },
     sessionExpired: '登录已过期，请重新登录。', saveFailed: '无法保存个人资料，请重试。',
+    loadFailed: '无法读取个人资料，请重试。', retry: '重试',
     genders: { female: '女性', male: '男性', non_binary: '非二元', prefer_not_to_say: '不愿透露' }, under18: '18岁以下',
   },
   busy: '请稍候…',
