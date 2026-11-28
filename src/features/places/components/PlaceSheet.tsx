@@ -3,6 +3,7 @@ import { type ReactNode } from 'react'
 import type { RegionProgress } from '@/data/journey'
 import type { PlaceExtras } from '@/data/places'
 import NearbyPlaces, { type NearbyPlace } from '@/features/places/components/NearbyPlaces'
+import PlaceReviews from '@/features/reviews/components/PlaceReviews'
 import PlaceGallery from '@/features/places/components/PlaceGallery'
 import PlaceHero from '@/features/places/components/PlaceHero'
 import PlaceSafety, { type SafetyScope } from '@/features/places/components/PlaceSafety'
@@ -58,6 +59,8 @@ type PlaceSheetProps = {
   compact?: boolean
   /** Extra content under the identity (the check-in status, actions). */
   children?: ReactNode
+  /** Curated things to do, shown after the official links. */
+  activities?: readonly { title: string; detail: string }[]
   /**
    * When set, the photograph opens into the memories this place was offered.
    * A sideways drag moves through them. Omitted, only the place's own
@@ -72,12 +75,11 @@ type PlaceSheetProps = {
  *
  *   photo → name → visited or not → what it is → who is here today →
  *   how much of the region you have explored → what is on → hours, fees →
- *   safety → the official site and where every fact came from.
+ *   visitor notes → the official site and where every fact came from.
  *
  * The same warm paper and graphite as the Touch Memory Card, with the
- * photograph giving it a face. Every statement is sourced: LINKA's short
- * words about the place, and — kept visibly apart — official safety
- * information, which LINKA only ever links to.
+ * photograph giving it a face. Official safety stays off this profile; the
+ * dev emergency preview can still place it first, under its own notice.
  */
 export default function PlaceSheet({
   place,
@@ -93,6 +95,7 @@ export default function PlaceSheet({
   others = [],
   onOpenOther,
   children,
+  activities = [],
   placeId = null,
 }: PlaceSheetProps) {
   const copy = useMessages()
@@ -208,9 +211,7 @@ export default function PlaceSheet({
           </p>
         )}
 
-        {!compact && !safetyFirst && (extras.safety.length > 0 || extras.safetyFailed) && (
-          <PlaceSafety extras={extras} scope={scope} tabIndex={tabIndex} emphasised={false} />
-        )}
+        {!compact && placeId && <PlaceReviews placeId={placeId} />}
 
         {!compact && place.officialUrl && (
           <a
@@ -246,6 +247,19 @@ export default function PlaceSheet({
         {!compact && others.length > 0 && onOpenOther && (
           <Section title={copy.sheet.otherPlaces}>
             <NearbyPlaces places={others} onOpen={onOpenOther} tabIndex={tabIndex} />
+          </Section>
+        )}
+
+        {!compact && activities.length > 0 && (
+          <Section title={copy.place.activities}>
+            <ul className="space-y-2.5 border-l border-graphite/10 pl-3">
+              {activities.map((activity) => (
+                <li key={activity.title}>
+                  <p className="text-[0.76rem] tracking-[0.02em] text-graphite">{activity.title}</p>
+                  <p className="mt-0.5 text-[0.7rem] font-light leading-snug text-graphite-soft">{activity.detail}</p>
+                </li>
+              ))}
+            </ul>
           </Section>
         )}
 
