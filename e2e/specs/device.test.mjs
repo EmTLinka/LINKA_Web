@@ -28,7 +28,7 @@ const pages = () => [
   [`/community/suggestions/${ids.shukunegi}`, (p) => p.getByText('Became a LINKA Place ✓').waitFor({ timeout: 20000 })],
   ['/community/suggest', (p) => p.getByRole('button', { name: 'Send to LINKA' }).waitFor({ timeout: 20000 })],
   ['/moments', (p) => p.getByText('A quiet morning with the ibis.').waitFor({ timeout: 20000 })],
-  ['/moments/new', (p) => p.getByRole('button', { name: 'Save to my journal' }).waitFor({ timeout: 20000 })],
+  ['/moments/new', (p) => p.getByRole('button', { name: 'Save', exact: true }).waitFor({ timeout: 20000 })],
   ['/me', (p) => p.getByRole('heading', { name: 'My suggestions' }).waitFor({ timeout: 20000 })],
   ['/place/shukunegi', (p) => p.getByText('This place joined LINKA from a traveller’s suggestion.').waitFor({ timeout: 20000 })],
 ]

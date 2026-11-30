@@ -8,6 +8,7 @@ import { CommunityPicture } from '@/features/community/components/CommunityCard'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 import { formatCalendarDate } from '@/lib/i18n/locale'
 import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
+import { useMemoryMessages } from '@/lib/i18n/useMemoryMessages'
 
 /**
  * Below a place's own page: where it came from, if the community suggested
@@ -19,14 +20,13 @@ import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
  */
 export default function PlaceCommunity({ placeId, slug, visitedOn }: { placeId: string; slug: string; visitedOn: string | null }) {
   const cc = useCommunityMessages()
+  const mt = useMemoryMessages().map
   const { locale } = useLocale()
   const { user } = useAuth()
   const list = useCommunityList()
   const memories = useMyMemories(Boolean(user))
   const origin = (list.data ?? []).find((s) => s.status === 'published' && s.place_id === placeId) ?? null
   const past = (memories.data ?? []).filter((m) => m.kind === 'past' && m.place_id === placeId)
-
-  if (!origin && !user) return null
 
   return (
     <div className="px-5 pt-2">
@@ -47,6 +47,12 @@ export default function PlaceCommunity({ placeId, slug, visitedOn }: { placeId: 
           </div>
           <Stamp top="FROM THE COMMUNITY" bottom="LINKA" tone="moss" size={58} className="absolute -right-2 -top-4" />
         </section>
+      )}
+
+      {!user && (
+        <Link to={`/moments/new?place=${encodeURIComponent(slug)}`} className="mt-6 flex min-h-11 items-center justify-center rounded-full text-[0.8rem] text-graphite ring-1 ring-graphite/20">
+          ＋ {mt.addHere}
+        </Link>
       )}
 
       {user && (
@@ -73,7 +79,7 @@ export default function PlaceCommunity({ placeId, slug, visitedOn }: { placeId: 
               </Link>
             )}
             <Link to={`/moments/new?place=${encodeURIComponent(slug)}`} className="inline-flex min-h-10 items-center rounded-full px-4 text-[0.74rem] text-graphite ring-1 ring-graphite/20">
-              ＋ {cc.placeCommunity.addPast}
+              ＋ {mt.addHere}
             </Link>
           </div>
         </section>

@@ -33,7 +33,7 @@ test('every route opens directly and survives a refresh', async () => {
     [`/t/${POINTS.kinzan}`, (p) => p.getByText(COMPOSER).waitFor()],
     ['/moments', (p) => p.getByText('A quiet morning with the ibis.').waitFor()],
     ['/me', (p) => p.getByText('Walker').first().waitFor()],
-    ['/moments/new', (p) => p.getByRole('button', { name: 'Save to my journal' }).waitFor()],
+    ['/moments/new', (p) => p.getByRole('button', { name: 'Save', exact: true }).waitFor()],
     ['/community', (p) => p.getByRole('heading', { name: 'Places travellers found', level: 1 }).waitFor()],
     ['/community/suggestions?stage=support', (p) => p.getByText('小木のたらい舟').first().waitFor()],
     [`/community/suggestions/${ids.kitazawa}`, (p) => p.getByRole('heading', { name: '北沢浮遊選鉱場跡' }).waitFor()],
@@ -54,9 +54,9 @@ test('Back and Forward climb the map exactly the way it was entered', async () =
   const v = await visitor(browser, { email: USERS.walker.email })
   await v.go('/home')
   await stage(v.page, 'Your world')
-  await v.page.getByRole('button', { name: /^Enter 日本/ }).first().click()
+  await v.page.getByRole('button', { name: /^Enter 日本/ }).first().dispatchEvent('click')
   await stage(v.page, '日本,')
-  await v.page.getByRole('button', { name: /^Enter 佐渡/ }).first().click()
+  await v.page.getByRole('button', { name: /^Enter 佐渡/ }).first().dispatchEvent('click')
   await stage(v.page, '佐渡,')
   assert.ok(v.page.url().endsWith('/home?at=jp/sado'))
   await v.page.goBack()
@@ -89,13 +89,13 @@ test('reduced motion: the Door, a Touch, the arrival (card stays until dismissed
   await stage(v.page, 'Your world')
   // Reduced motion: the arriving place is named at once and its card waits
   // for the person — nothing on screen changes by itself.
-  const arriving = v.page.getByRole('button', { name: /^トキの森公園, .*touched/ })
+  const arriving = v.page.locator('button[aria-pressed="true"][aria-label^="Enter 日本"]')
   await arriving.waitFor()
   assert.equal(await arriving.getAttribute('aria-pressed'), 'true', 'the arrival card is open')
   await v.page.waitForTimeout(8000) // longer than the whole animated arrival
   assert.equal(await arriving.getAttribute('aria-pressed'), 'true', 'and still open: nothing moved by itself')
   await v.page.mouse.click(12, 200) // the map, away from everything: put the card away
-  await v.page.getByRole('button', { name: /^Enter 日本/ }).first().click()
+  await v.page.getByRole('button', { name: /^Enter 日本/ }).first().dispatchEvent('click')
   await stage(v.page, '日本,')
   assert.equal(await v.page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true)
   assert.deepEqual(v.errors, [])

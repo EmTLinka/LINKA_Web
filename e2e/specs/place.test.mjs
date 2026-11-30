@@ -20,7 +20,7 @@ after(async () => {
   await stack?.stop()
 })
 
-const PRIVATE = /\/rest\/v1\/(visits|memories|touch_events|place_suggestions|rpc\/record_touch)|\/storage\/v1\//
+const PRIVATE = /\/rest\/v1\/(visits|memories|memory_ideas|user_places|touch_events|place_suggestions|rpc\/record_touch)|\/storage\/v1\//
 
 /** Straight-line distances computed here, independently of the app. */
 function expectedNearby(origin) {
@@ -45,18 +45,6 @@ const readNearby = (page) => page.evaluate(() => {
   return section && {
     items: [...section.querySelectorAll('li button')].map((b) => `${b.querySelector('span[lang="ja"]').textContent}|${b.lastElementChild.textContent}`),
     note: section.querySelector('p')?.textContent,
-  }
-})
-
-const safetyCard = (page) => page.evaluate(() => {
-  const s = document.querySelector('section[aria-label="Safety"], section[aria-label="安全・防災"], section[aria-label="安全与防灾"]')
-  const outside = [...s.querySelectorAll('a, button')].filter((el) => !el.closest('dialog'))
-  return {
-    https: outside.filter((a) => a.href?.startsWith('http')).length,
-    tel: outside.filter((a) => a.href?.startsWith('tel:')).map((a) => `${a.getAttribute('href')}|${a.textContent}`),
-    action: outside.filter((b) => b.tagName === 'BUTTON').map((b) => b.textContent),
-    text: s.innerText,
-    open: s.querySelector('dialog').open,
   }
 })
 
@@ -86,19 +74,7 @@ test('guest: the whole public place, and no private request', async () => {
   assert.equal(await page.locator('summary', { hasText: 'Sources' }).count(), 1)
   assert.equal(await page.getByText('Not visited yet').count(), 1, 'a guest has visited nothing')
 
-  // Safety: summary, then the full official list.
-  const card = await safetyCard(page)
-  assert.equal(card.https, 1)
-  assert.deepEqual(card.tel, ['tel:110|110警察 / Police', 'tel:119|119消防・救急 / Fire / Ambulance'])
-  assert.ok(!card.text.includes('#7119') && card.text.includes('does not show live warning status'))
-  assert.ok(card.text.includes('Source: 日本政府観光局 (JNTO)'))
-  await page.getByRole('button', { name: 'View all' }).click()
-  const expected = sql(`select count(*) from safety_resources where place_id is null or place_id in (select id from places where slug in ('toki-no-mori', 'sado'))`)
-  const sheet = await page.evaluate(() => { const d = document.querySelector('dialog[open]'); return d && { rows: d.querySelectorAll('li').length, text: d.innerText.toLowerCase() } })
-  assert.equal(String(sheet.rows), expected)
-  for (const text of ['#7119', '050-3816-2787', 'hazard maps', 'evacuation sites', 'as of']) assert.ok(sheet.text.includes(text), `sheet has ${text}`)
-  await page.keyboard.press('Escape')
-  assert.equal((await safetyCard(page)).open, false)
+  // Official safety stays off this profile (see PlaceSheet).
 
   // Nearby: straight-line distance, nearest first, said to be straight-line.
   const nearby = await readNearby(page)
@@ -122,14 +98,11 @@ test('language switching: interface and content follow; official names stay; fal
   await guest.page.locator('h2', { hasText: '佐渡金山' }).first().waitFor({ timeout: 20000 })
   await guest.page.getByText('Sado Gold Mine', { exact: true }).first().waitFor()
 
-  await guest.page.getByRole('button', { name: /^Language:/ }).click()
-  await guest.page.getByRole('button', { name: '日本語' }).click()
+  // All three languages are in view, each its own button.
+  await guest.page.getByRole('group', { name: 'Language' }).getByRole('button', { name: '日本語' }).click()
   await guest.page.getByText('世界遺産「佐渡島の金山」').first().waitFor()
-  assert.deepEqual((await safetyCard(guest.page)).tel, ['tel:110|110警察 / Police', 'tel:119|119消防・救急 / Fire / Ambulance'], 'emergency labels stay Japanese + English')
-  assert.deepEqual((await safetyCard(guest.page)).action, ['すべて見る'])
   assert.equal((await readNearby(guest.page)).note, 'この場所からの直線距離')
 
-  await guest.page.getByRole('button', { name: /^言語:/ }).click()
   await guest.page.getByRole('button', { name: '简体中文' }).click()
   await guest.page.locator('h2', { hasText: '佐渡金山' }).first().waitFor()
   // No Chinese description exists: the fallback is shown and said, never invented.

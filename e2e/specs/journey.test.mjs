@@ -64,7 +64,7 @@ test('photo: uploaded into the owner\'s folder, attached to the visit\'s memory,
   const memory = sql(`select id from memories where visit_id = '${first.visit_id}'`)
   const [path, cover, photo] = sql(`select storage_path || '|' || (select cover_photo_id from memories where id = '${memory}') || '|' || id
                                     from memory_photos where memory_id = '${memory}'`).split('|')
-  assert.ok(path.startsWith(`${USERS.walker.id}/${memory}/`))
+  assert.ok(path.startsWith(`m/${memory}/`), 'filed under the memory, not the account')
   assert.equal(cover, photo)
   assert.ok(stack.storedPaths().includes(path))
   // …and it can be read back through a signed URL.

@@ -42,6 +42,14 @@ select t.fails(
 );
 reset role;
 
+-- With the add-memory migration a shared memory is public only once reviewed.
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_name = 'memories' and column_name = 'review_status') then
+    update public.memories set review_status = 'approved' where visibility = 'public';
+  end if;
+end $$;
+
 select t.as_user(null);
 set role anon;
 select t.ok(

@@ -61,6 +61,74 @@ export type Database = {
         }
         Relationships: []
       }
+      content_reports: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          memory_id: string | null
+          place_id: string | null
+          status: string
+          user_id: string | null
+        }
+        Insert: {
+          body: string
+          kind: string
+          memory_id?: string | null
+          place_id?: string | null
+        }
+        Update: {
+          status?: string
+        }
+        Relationships: []
+      }
+      memory_ideas: {
+        Row: {
+          body: string
+          consented_at: string | null
+          created_at: string
+          memory_id: string
+          share_consent: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          memory_id: string
+          share_consent?: boolean
+        }
+        Update: {
+          body?: string
+          share_consent?: boolean
+        }
+        Relationships: []
+      }
+      user_places: {
+        Row: {
+          created_at: string
+          id: string
+          latitude: number | null
+          longitude: number | null
+          name: string
+          suggestion_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          name: string
+        }
+        Update: {
+          latitude?: number | null
+          longitude?: number | null
+          name?: string
+          suggestion_id?: string | null
+        }
+        Relationships: []
+      }
       memories: {
         Row: {
           cover_photo_id: string | null
@@ -78,6 +146,9 @@ export type Database = {
           user_id: string
           visibility: string
           visit_id: string | null
+          review_status: string
+          share_note: boolean
+          user_place_id: string | null
         }
         Insert: {
           cover_photo_id?: string | null
@@ -95,6 +166,9 @@ export type Database = {
           user_id?: string
           visibility?: string
           visit_id?: string | null
+          review_status?: string
+          share_note?: boolean
+          user_place_id?: string | null
         }
         Update: {
           cover_photo_id?: string | null
@@ -112,6 +186,9 @@ export type Database = {
           user_id?: string
           visibility?: string
           visit_id?: string | null
+          review_status?: string
+          share_note?: boolean
+          user_place_id?: string | null
         }
         Relationships: [
           {
@@ -886,6 +963,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          bio: string | null
           age_range: string | null
           avatar_url: string | null
           created_at: string
@@ -903,6 +981,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          bio?: string | null
           age_range?: string | null
           avatar_url?: string | null
           created_at?: string
@@ -920,6 +999,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          bio?: string | null
           age_range?: string | null
           avatar_url?: string | null
           created_at?: string
@@ -1235,6 +1315,48 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_place_ideas: {
+        Args: never
+        Returns: {
+          consented_on: string
+          idea: string
+          latitude: number | null
+          longitude: number | null
+          place_id: string | null
+          place_name: string | null
+          place_slug: string | null
+        }[]
+      }
+      admin_reports: {
+        Args: never
+        Returns: {
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          memory_id: string | null
+          place_name: string | null
+          place_slug: string | null
+        }[]
+      }
+      admin_resolve_report: { Args: { p_hide?: boolean; p_id: string }; Returns: undefined }
+      admin_review_memory: { Args: { p_approve: boolean; p_memory_id: string; p_seen: string }; Returns: undefined }
+      admin_review_queue: {
+        Args: never
+        Returns: {
+          memory_id: string
+          note: string | null
+          own: boolean
+          photos: Json
+          place_name: string
+          submitted_at: string
+        }[]
+      }
+      place_traveller_memories: {
+        Args: { p_place_id: string }
+        Returns: { memory_id: string; note: string | null; photos: Json }[]
+      }
+      record_place_view: { Args: { p_place_id: string }; Returns: undefined }
       complete_profile_details: { Args: never; Returns: string }
       community_suggestion: {
         Args: { p_id: string }

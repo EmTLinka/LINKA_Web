@@ -14,6 +14,11 @@ type LocalMapProps = {
   frame: WorldFrame
   map: LocalMapData
   pockets: readonly Pocket[]
+  /**
+   * Places the person has memories of: a lighter wash, never the full colour
+   * and never the :))) mark, which only a physical Touch gives.
+   */
+  memories?: readonly Pocket[]
   /** 0 → 1: the warm paper coming in underneath. */
   paper: number
   /** 0 → 1: the island's own line coming up on the paper. */
@@ -32,6 +37,7 @@ const TOKI = '#efc2b1'
 const SHORE = '#d8d3ca'
 
 const EDGE_SEEDS = [3, 17, 43] as const
+const NO_MEMORIES: readonly Pocket[] = []
 
 /**
  * The local map: an island drawn by hand on warm paper.
@@ -49,6 +55,7 @@ export default function LocalMap({
   frame,
   map,
   pockets,
+  memories = NO_MEMORIES,
   paper,
   ink,
   resolved,
@@ -69,6 +76,8 @@ export default function LocalMap({
 
   // The island's detail is drawn once the camera has arrived — never during
   // the move in — and is kept where it was while the camera leaves again.
+  const remembered = memories.map((pocket) => ({ ...pocket, ...project(frame, pocket.lng, pocket.lat) }))
+
   const [detailFrame, setDetailFrame] = useState<WorldFrame | null>(resolved ? frame : null)
   if (resolved && detailFrame !== frame) setDetailFrame(frame)
   const detail = useMemo(() => (detailFrame ? drawDetail(detailFrame, map) : null), [detailFrame, map])
@@ -159,6 +168,15 @@ export default function LocalMap({
               </Stage>
             </g>
           )}
+
+          {/* Where memories are kept: the land lit a little, spreading from the place. */}
+          <g clipPath={url('land')} data-memory-light>
+            {remembered.map((pocket) => (
+              <g key={pocket.id} style={opening(pocket, resolved)}>
+                <circle cx={pocket.x} cy={pocket.y} r={reach * 0.82} fill={url('wash')} opacity="0.72" filter={fx(`edge-${pocket.variant}`)} />
+              </g>
+            ))}
+          </g>
 
           {/* Watercolour where a touch has been, spreading from the place itself. */}
           <g clipPath={url('land')}>

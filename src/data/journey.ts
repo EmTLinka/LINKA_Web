@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 
 import { useAuth } from '@/features/auth/useAuth'
 import { fetchMyMemories, type MemoryRecord } from '@/features/memories/api'
+import { fetchMyPlaces, type UserPlace } from '@/features/memories/extras'
 import { fetchMyTouchFixes, fetchMyVisits, type VisitRow } from '@/features/places/api'
 import type { LocalizedPlace } from '@/features/places/localize'
 import { fetchMySuggestions, type MySuggestionRow } from '@/features/community/api'
@@ -37,6 +38,18 @@ const keys = {
   touches: (userId: string) => privateKey(userId, 'touches'),
   memories: (userId: string) => privateKey(userId, 'memories'),
   suggestions: (userId: string) => privateKey(userId, 'suggestions'),
+  places: (userId: string) => privateKey(userId, 'user-places'),
+}
+
+/** The person's own places (private), for entries LINKA has no page for. */
+export function useMyPlaces(enabled = true) {
+  const { user } = useAuth()
+  return useResource(user && enabled ? keys.places(user.id) : null, fetchMyPlaces)
+}
+
+export function userPlaceSaved(userId: string, place: UserPlace) {
+  update<UserPlace[]>(keys.places(userId), (list = []) => [place, ...list.filter((p) => p.id !== place.id)])
+  invalidate(keys.places(userId))
 }
 
 export function useMyVisits() {
@@ -71,6 +84,11 @@ export function memorySaved(userId: string, memory: MemoryRecord) {
   update<MemoryRecord[]>(keys.memories(userId), (list = []) =>
     list.some((m) => m.id === memory.id) ? list.map((m) => (m.id === memory.id ? memory : m)) : [memory, ...list],
   )
+}
+
+/** Entries or their photographs changed: read them again, wherever they are shown. */
+export function memoriesChanged(userId: string) {
+  invalidate(keys.memories(userId))
 }
 
 export function suggestionsChanged(userId: string) {
@@ -186,7 +204,10 @@ export function buildJourney(index: PlaceIndex, visits: readonly VisitRow[], mem
 
   const journalPlaces = new Set([
     ...firstVisit.keys(),
-    ...past.map((p) => p.place?.id ?? `label:${(p.label ?? '').trim().toLowerCase()}`),
+    // One's own place counts once however it is named; an entry with no place yet counts none.
+    ...past.flatMap((p) =>
+      p.place ? [p.place.id] : p.memory.user_place_id ? [p.memory.user_place_id] : p.label ? [`label:${p.label.trim().toLowerCase()}`] : [],
+    ),
   ])
   const kept = memories.filter((m) => m.kind === 'past' || m.note || m.mood || m.memory_photos.length > 0)
   return {

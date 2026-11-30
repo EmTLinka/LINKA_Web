@@ -2,16 +2,15 @@ import { useMemo, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { GRAIN, Postcard, SketchCover, Stamp } from '@/components/notebook/Notebook'
+import BrandHeader from '@/components/ui/BrandHeader'
 import { useCommunityList, useMySupports } from '@/data/community'
 import { signOut } from '@/features/auth/api'
 import { useAuth } from '@/features/auth/useAuth'
 import { CommunityPicture, StageProgress } from '@/features/community/components/CommunityCard'
 import SignInGate from '@/features/journey/SignInGate'
 import { useJourney } from '@/features/journey/useJourney'
-import { PrivatePhoto } from '@/features/memories/PrivatePhoto'
-import { usePhotoUrls } from '@/features/memories/usePhotoUrls'
-import { COUNTRIES, flagOf } from '@/features/onboarding/data/nationalities'
-import { useProfileContext } from '@/features/onboarding/useProfileContext'
+import ProfileCard from '@/features/journey/ProfileCard'
+import { sweepDrafts } from '@/features/memories/draft'
 import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import AppShell from '@/layouts/AppShell'
 import { cn } from '@/lib/cn'
@@ -19,6 +18,7 @@ import { stageOf } from '@/lib/i18n/communityMessages'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 import { formatCalendarDate, LOCALE_NAMES, LOCALES } from '@/lib/i18n/locale'
 import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
+import { useMemoryMessages } from '@/lib/i18n/useMemoryMessages'
 import { useMessages } from '@/lib/i18n/useMessages'
 
 /**
@@ -36,19 +36,13 @@ import { useMessages } from '@/lib/i18n/useMessages'
 export default function MeScreen() {
   const copy = useMessages()
   const cc = useCommunityMessages()
+  const t = useMemoryMessages().me
   const navigate = useNavigate()
   const journey = useJourney()
   const { user, session } = useAuth()
-  const { profile } = useProfileContext()
   const { locale, setLocale } = useLocale()
   const supports = useMySupports()
   const community = useCommunityList()
-
-  const recent = useMemo(
-    () => journey.moments.flatMap((m) => (m.memory ? [...m.memory.memory_photos].sort((a, b) => a.position - b.position) : [])).slice(0, 4),
-    [journey.moments],
-  )
-  const thumbs = usePhotoUrls(recent)
 
   const publicById = useMemo(() => new Map((community.data ?? []).map((s) => [s.id, s])), [community.data])
   const mySuggestions = journey.suggestions
@@ -63,7 +57,6 @@ export default function MeScreen() {
       .map((s) => ({ id: s.id, name: s.name, area: s.public_area, at: s.published_at, cover: s.cover_path, count: s.support_count })),
   ]
 
-  const nationality = COUNTRIES.find((c) => c.code === profile?.nationality)
   const languages = (
     <div className="flex gap-2">
       {LOCALES.map((option) => (
@@ -89,7 +82,8 @@ export default function MeScreen() {
       <div className="h-full overflow-y-auto overscroll-contain bg-paper-lit">
         <div aria-hidden className="pointer-events-none fixed inset-0" style={{ backgroundImage: GRAIN }} />
         <div className="relative mx-auto max-w-md px-5 pb-36 pt-[max(2.25rem,env(safe-area-inset-top))]">
-          <h1 className="text-[0.7rem] uppercase tracking-[0.26em] text-graphite-soft">{copy.me.title}</h1>
+          <BrandHeader />
+          <h1 className="mt-4 text-[0.7rem] uppercase tracking-[0.26em] text-graphite-soft">{copy.me.title}</h1>
           {!session ? (
             <>
               <SignInGate />
@@ -112,18 +106,15 @@ export default function MeScreen() {
                   </button>
                 </div>
               )}
-              <p className="mt-3 text-[1.55rem] font-extralight tracking-[0.06em] text-graphite">
-                {profile?.display_name}
-                {nationality && <span className="ml-2 text-[1.1rem]">{flagOf(nationality.code)}</span>}
-              </p>
+              <ProfileCard />
 
               {/* The passport page: verified set apart with its :))) mark. */}
               <dl className="mt-6 grid grid-cols-4 gap-2">
                 {(
                   [
-                    [copy.me.places, journey.stats.places, true],
-                    [copy.me.regions, journey.stats.regions, false],
-                    [copy.me.memories, journey.stats.memories, false],
+                    [t.verified, journey.stats.places, true],
+                    [t.places, journey.stats.journalPlaces, false],
+                    [t.records, journey.stats.memories, false],
                     [copy.me.photos, journey.stats.photos, false],
                   ] as const
                 ).map(([label, value, verified]) => (
@@ -173,16 +164,9 @@ export default function MeScreen() {
                 )}
               </Section>
 
-              <Section title={copy.me.myMemories}>
-                {recent.length > 0 && (
-                  <div className="mb-3 grid grid-cols-4 gap-1.5">
-                    {recent.map((photo) => (
-                      <PrivatePhoto key={photo.id} photo={photo} urls={thumbs} className="aspect-square w-full rounded-lg object-cover" />
-                    ))}
-                  </div>
-                )}
+              <div className="mt-6">
                 <LinkRow to="/moments">{copy.me.seeMoments}</LinkRow>
-              </Section>
+              </div>
 
               <div className="mt-12 flex items-center gap-3">
                 <span aria-hidden className="h-px flex-1 bg-[repeating-linear-gradient(90deg,#a79f94_0_3px,transparent_3px_6px)]" />
@@ -276,11 +260,16 @@ export default function MeScreen() {
                 <h2 className="mb-4 text-[0.6rem] uppercase tracking-[0.22em] text-graphite-faint">{cc.mine.settings}</h2>
                 <p className="mb-2 text-[0.6rem] uppercase tracking-[0.2em] text-graphite-soft">{copy.me.language}</p>
                 {languages}
-                <p className="mb-1 mt-5 text-[0.6rem] uppercase tracking-[0.2em] text-graphite-soft">{copy.me.profile}</p>
+                <p className="mb-1 mt-5 text-[0.6rem] uppercase tracking-[0.2em] text-graphite-soft">{t.account}</p>
                 <p className="text-[0.78rem] text-graphite-soft">{user?.email ?? user?.phone}</p>
                 <button
                   type="button"
-                  onClick={() => void signOut().then(() => navigate('/', { replace: true }))}
+                  onClick={() => {
+                    // An unfinished entry belonging to this account does not stay on the device for the next one.
+                    void sweepDrafts(user?.id ?? null)
+                      .then(signOut)
+                      .then(() => navigate('/', { replace: true }))
+                  }}
                   className="mt-6 min-h-11 w-full rounded-full text-[0.78rem] text-graphite-soft ring-1 ring-graphite/15"
                 >
                   {copy.me.signOut}

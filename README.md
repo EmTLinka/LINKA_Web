@@ -103,7 +103,7 @@ Supabase の Redirect URLs には、その公開用の `https://….workers.dev`
 
 NFC の URL は `/t/:publicId`。場所を先に見せ、記録はサインイン後。`record_touch` が訪問を書く。
 
-ナビは Map `/home`、Moments `/moments`、Me `/me`。場所の追加は画面の「+」ではなく、物理 Touch Point。
+ナビは Map `/home`、Moments `/moments`、Me `/me`。チェックイン（訪問の記録）は物理 Touch Point だけ。思い出の追加は画面から（Home の「思い出を追加」、地図の「+」、場所カード）で、訪問にはならない。
 
 言語は `ja` / `en` / `zh-Hans`。`place_translations.locale` と `profiles.preferred_locale` と同じキー。
 
@@ -123,6 +123,8 @@ NFC の URL は `/t/:publicId`。場所を先に見せ、記録はサインイ�
 | `/auth/password` | RequireSession | コード確認直後のパスワード設定 |
 | `/onboarding` | RequireSession + RequirePassword | ニックネームなど |
 | `/home` `/moments` `/me` `/community…` | MemberOrGuest | ゲストも地図と Community は読める。個人の旅はゲート |
+| `/moments/new` | MemberOrGuest | ゲストも書ける。下書きは端末の IndexedDB（7日）。保存時にログイン |
+| `/admin/review` | 画面と DB 関数の両方で admin | 公開確認、匿名提案の一覧と CSV、訂正・通報。URL 直打ち |
 
 開発用プレビュー（モック。クラウドに書かない）:
 
@@ -175,6 +177,21 @@ OTP は One-Time Password。新規登録のコード送信は `POST /auth/v1/otp
 - NFC の URL を知っていればタッチできる。物理証明ではない（署名タグは後のスプリント、と SQL に書いてある）
 
 リポジトリの SQL と、クラウドに当たっているマイグレーションは別。harden が未適用だと、古い「自分で admin」穴が残る。
+
+---
+
+## 思い出（add memory）
+
+- 1件 = 1か所 + 写真（最大12枚）+ 言葉。`memories.kind = 'past'`。地図と Moments は同じ行を読む
+- 場所は LINKA の場所、本人だけの `user_places`、名前だけ、または未定。未定は地図に出さない
+- 写真は端末で 2048px JPEG に再エンコードしてから保持・送信する（EXIF/GPS は送らない）。撮影日と位置は候補に使うだけ
+- 公開は本人が選び、`review_status = 'approved'` になってから場所ページの「旅人の思い出」に出る。内容を変えると再確認
+- 小さな提案は `memory_ideas`。匿名で届ける同意は別（初期値オフ）
+- 閲覧は `place_view_counts`（匿名の日次件数）。思い出の追加・閲覧はチェックインや統計の訪問者にならない
+
+**デプロイ順:** `supabase/migrations_pending/20261130100000_add_memory.sql` を適用してから、このアプリを出す。戻すときはアプリを先に戻し、同名の `.down.sql`。詳細は `docs/add-memory.md`。
+
+外部の地図検索・ジオコーディングは使っていない。場所の検索は LINKA の場所と本人の場所だけ。
 
 ---
 

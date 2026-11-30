@@ -1,20 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { useMyMemories } from '@/data/journey'
-import { usePlaces } from '@/data/places'
-import { useAuth } from '@/features/auth/useAuth'
-import { formatJournalDate } from '@/features/journal/model'
-import { thumbPathOf } from '@/features/memories/photos'
-import { usePhotoUrls } from '@/features/memories/usePhotoUrls'
-import type { MemoryPinData } from '@/features/world/components/MemoryPin'
+import MemoryPlaceCard from '@/features/home/MemoryPlaceCard'
+import { useMapMemories } from '@/features/home/useMapMemories'
+import DraftLink from '@/features/journey/DraftLink'
 import MyWorld from '@/features/world/components/MyWorld'
 import { useMyWorld } from '@/features/world/data/useMyWorld'
 import { useWorldPath } from '@/features/world/useWorldPath'
 import AppShell from '@/layouts/AppShell'
-import { useLocale } from '@/lib/i18n/LocaleContext'
+import { useMemoryMessages } from '@/lib/i18n/useMemoryMessages'
 import { useMessages } from '@/lib/i18n/useMessages'
-import { CommunityScreen, ReviewsScreen } from '@/routes/lazyScreens'
+import { CommunityScreen, MemoryEditorScreen } from '@/routes/lazyScreens'
 
 /** Set by the Touch screen when it hands a fresh check-in over to My World. */
 export type HomeArrivalState = { arrivalPlaceId?: string } | null
@@ -22,47 +18,51 @@ export type HomeArrivalState = { arrivalPlaceId?: string } | null
 /**
  * Home is My World.
  *
- * It reads only the user's own world and LINKA's published places. Preview
- * scenarios never reach this screen — they live behind the dev-only
- * /preview/my-world route.
+ * The globe, with the two things to do from it — explore Sado, add a memory —
+ * and the way to everyone's discoveries. It reads only the user's own world
+ * and LINKA's published places; preview scenarios never reach this screen.
  *
- * The world waits for its data on its own paper rather than drawing empty and
- * re-framing: the globe is framed around the places a user has touched, so
- * drawing before they arrive would visibly move it.
- *
- * The journal's memories are a second, quieter layer, shown only on a local
- * map — so they are fetched only once someone is on one, never while the
- * globe is turning — placed beside the land they belong to, never colouring it.
- * Community is fetched when someone reaches for its entry, not before: parsing
- * it on idle landed in the middle of map flights.
+ * Memories are a second layer on the country and local maps — fetched only
+ * once someone is on one, never while the globe is turning.
  */
 export default function HomeScreen() {
   const { snapshot, discovery, ready } = useMyWorld()
   const { path, enter, back } = useWorldPath()
-  const { state, pathname, search } = useLocation() as { state: HomeArrivalState; pathname: string; search: string }
+  const { state } = useLocation() as { state: HomeArrivalState }
   const navigate = useNavigate()
   const copy = useMessages()
+  const t = useMemoryMessages()
   // Read once: Back and Forward must not replay an arrival.
   const [arrivalPlaceId] = useState(() => state?.arrivalPlaceId ?? null)
   // A place whose card opens on arrival — by slug (a Place page's "explore on
   // the map") or by id (older links, another card's nearby place).
   const [params] = useSearchParams()
   const [openPlace] = useState(() => params.get('place'))
-  const reviewsTo = `/reviews?from=${encodeURIComponent(`${pathname}${search}`)}`
   const openPlaceId = openPlace ? (discovery.find((p) => p.slug === openPlace)?.id ?? openPlace) : null
-  const memoryPins = useMemoryPins(ready && path.length === 2)
+
+  // The memory card: opened from the map, or by a "View on map" link. Moving to
+  // another level puts it away.
+  const levelKey = path.join('/')
+  const [card, setCard] = useState<{ key: string | null; level: string }>(() => ({ key: params.get('memory'), level: levelKey }))
+  if (card.level !== levelKey) setCard({ key: null, level: levelKey })
+  const selected = card.level === levelKey ? card.key : null
+  const select = (key: string | null) => {
+    setCard({ key, level: levelKey })
+    // A link's `memory` is used once.
+    if (params.has('memory')) {
+      const search = new URLSearchParams(params)
+      search.delete('memory')
+      navigate({ search: search.toString().replace(/%2F/g, '/') }, { replace: true })
+    }
+  }
+
+  const memoryPlaces = useMapMemories(path.length > 0)
+  const selectedPlace = path.length > 0 ? (memoryPlaces.find((p) => p.key === selected) ?? null) : null
+
+  const primary = 'pointer-events-auto flex min-h-13 w-full items-center justify-center gap-2 rounded-full text-[0.96rem] tracking-[0.1em] outline-none focus-visible:ring-2 focus-visible:ring-graphite/50'
 
   return (
     <AppShell>
-      <Link
-        to={reviewsTo}
-        onPointerEnter={ReviewsScreen.warm}
-        onTouchStart={ReviewsScreen.warm}
-        onFocus={ReviewsScreen.warm}
-        className="absolute right-4 z-20 inline-flex min-h-11 items-center rounded-full bg-graphite px-4 text-[0.86rem] tracking-[0.06em] text-paper-lit shadow-[0_1px_2px_rgba(51,48,43,0.16),0_8px_18px_-12px_rgba(51,48,43,0.45)] outline-none top-[calc(max(2.25rem,env(safe-area-inset-top))+6.1rem)] focus-visible:ring-2 focus-visible:ring-graphite/40"
-      >
-        {copy.reviews.title}
-      </Link>
       {ready ? (
         <MyWorld
           snapshot={snapshot}
@@ -72,79 +72,66 @@ export default function HomeScreen() {
           path={path}
           onEnter={enter}
           onBack={back}
-          memoryPins={memoryPins}
-          onOpenMemory={(id) => navigate(`/moments/${id}`)}
+          memoryPins={memoryPlaces}
+          selectedMemory={selected}
+          onSelectMemory={select}
+          actions={
+            <div className="mx-auto flex w-full max-w-[17rem] flex-col items-center gap-2.5">
+              <DraftLink className="w-full" />
+              <button type="button" onClick={() => enter(['jp', 'sado'])} className={`${primary} bg-graphite text-paper-lit shadow-[0_10px_22px_-14px_rgba(51,48,43,0.8)]`}>
+                {t.home.explore} <span aria-hidden>→</span>
+              </button>
+              <Link
+                to="/moments/new"
+                onPointerEnter={MemoryEditorScreen.warm}
+                onTouchStart={MemoryEditorScreen.warm}
+                onFocus={MemoryEditorScreen.warm}
+                className={`${primary} bg-paper-lit/90 text-graphite ring-1 ring-graphite/25 backdrop-blur-sm`}
+              >
+                <svg aria-hidden viewBox="0 0 22 18" className="h-[1.05rem] w-5">
+                  <path d="M1.5 4.5h4L7.2 2h7.6l1.7 2.5h4v11.500h-19z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+                  <circle cx="11" cy="10" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.3" />
+                </svg>
+                {t.home.add}
+              </Link>
+              <Link
+                to="/community"
+                onPointerEnter={CommunityScreen.warm}
+                onTouchStart={CommunityScreen.warm}
+                onFocus={CommunityScreen.warm}
+                className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[0.8rem] tracking-[0.08em] text-graphite outline-none focus-visible:ring-2 focus-visible:ring-graphite/40"
+              >
+                {t.home.discoveries} <span aria-hidden>›</span>
+              </Link>
+            </div>
+          }
+          addButton={
+            <Link
+              to="/moments/new"
+              aria-label={t.map.add}
+              onFocus={MemoryEditorScreen.warm}
+              onTouchStart={MemoryEditorScreen.warm}
+              className="flex size-14 items-center justify-center rounded-full bg-graphite text-[1.7rem] font-extralight leading-none text-paper-lit shadow-[0_10px_22px_-10px_rgba(51,48,43,0.75)] outline-none focus-visible:ring-2 focus-visible:ring-graphite/50"
+            >
+              ＋
+            </Link>
+          }
           corner={
             <Link
               to="/community"
               onPointerEnter={CommunityScreen.warm}
               onTouchStart={CommunityScreen.warm}
               onFocus={CommunityScreen.warm}
-              className="flex min-h-11 items-center gap-2 rounded-full bg-paper-lit/90 py-1.5 pl-2 pr-3.5 shadow-[0_1px_2px_rgba(51,48,43,0.12),0_8px_18px_-12px_rgba(51,48,43,0.5)] ring-1 ring-graphite/10 backdrop-blur-sm outline-none focus-visible:ring-2 focus-visible:ring-graphite/40"
+              className="flex min-h-11 items-center gap-1.5 rounded-full bg-paper-lit/90 px-3.5 text-[0.68rem] tracking-[0.08em] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.12)] ring-1 ring-graphite/10 outline-none backdrop-blur-sm focus-visible:ring-2 focus-visible:ring-graphite/40"
             >
-              <span aria-hidden className="flex size-7 items-center justify-center rounded-full ring-1 ring-[#a4543a]/50">
-                <svg viewBox="0 0 14 14" className="size-3.5 text-[#a4543a]">
-                  <path d="M3 11.5V2.6M3 2.8c2.4-1 4.2 1 6.6 0v4.4c-2.4 1-4.2-1-6.6 0" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" strokeLinecap="round" />
-                </svg>
-              </span>
-              <span className="leading-tight">
-                <span className="block text-[0.7rem] tracking-[0.1em] text-graphite">{copy.communityEntry.title}</span>
-                <span className="block text-[0.52rem] tracking-[0.06em] text-graphite-soft">{copy.communityEntry.second}</span>
-              </span>
+              {copy.communityEntry.title} <span aria-hidden>›</span>
             </Link>
           }
         />
       ) : (
         <div className="h-full bg-canvas" />
       )}
+      {ready && selectedPlace && <MemoryPlaceCard key={selectedPlace.key} place={selectedPlace} onClose={() => select(null)} />}
     </AppShell>
-  )
-}
-
-/**
- * Past journal entries at LINKA places, one pin per place (the newest entry
- * opens). An entry in the person's own words has no point on the map, so it
- * stays in Moments only. Nothing here reads or writes visits.
- */
-function useMemoryPins(onLocalMap: boolean): MemoryPinData[] {
-  const { user } = useAuth()
-  const { locale } = useLocale()
-  // Once asked for, kept: going back up to Japan and down again needs no new request.
-  const [wanted, setWanted] = useState(false)
-  if (onLocalMap && user && !wanted) setWanted(true)
-  const memories = useMyMemories(wanted)
-  const { index } = usePlaces()
-
-  const grouped = useMemo(() => {
-    const byPlace = new Map<string, NonNullable<typeof memories.data>>()
-    for (const m of memories.data ?? []) {
-      if (m.kind !== 'past' || !m.place_id) continue
-      byPlace.set(m.place_id, [...(byPlace.get(m.place_id) ?? []), m])
-    }
-    return [...byPlace].flatMap(([placeId, list]) => {
-      const place = index?.byId.get(placeId)
-      if (!place) return []
-      const newest = [...list].sort((a, b) => (b.remembered_on ?? '').localeCompare(a.remembered_on ?? ''))[0]
-      const cover = newest.memory_photos.find((p) => p.id === newest.cover_photo_id) ?? newest.memory_photos[0] ?? null
-      return [{ newest, place, cover, count: list.length }]
-    })
-  }, [memories.data, index])
-
-  const covers = useMemo(() => grouped.flatMap((g) => (g.cover ? [g.cover] : [])), [grouped])
-  const urls = usePhotoUrls(covers)
-
-  return useMemo(
-    () =>
-      grouped.map(({ newest, place, cover, count }) => ({
-        id: newest.id,
-        placeId: place.id,
-        lat: place.lat,
-        lng: place.lng,
-        name: place.name,
-        date: newest.remembered_on ? formatJournalDate(newest.remembered_on, (newest.date_precision as 'day') ?? 'day', locale) : '',
-        count,
-        photo: cover ? (urls[thumbPathOf(cover.storage_path)] ?? urls[cover.storage_path] ?? null) : null,
-      })),
-    [grouped, urls, locale],
   )
 }

@@ -1,8 +1,13 @@
+import { useEffect } from 'react'
+import { Link } from 'react-router-dom'
+
 import PlaceSheet from '@/features/places/components/PlaceSheet'
+import { recordPlaceView } from '@/features/memories/extras'
 import { nearbyPlaces } from '@/features/places/nearby'
 import { usePlaceExtras } from '@/data/places'
 import type { DiscoveryPlace } from '@/features/world/model/types'
 import { cn } from '@/lib/cn'
+import { useMemoryMessages } from '@/lib/i18n/useMemoryMessages'
 import { useMessages } from '@/lib/i18n/useMessages'
 
 type DiscoveryCardProps = {
@@ -30,14 +35,19 @@ type DiscoveryCardProps = {
 export default function DiscoveryCard({ place, shown, onClose, visitedOn = null, others = [], onOpenOther }: DiscoveryCardProps) {
   const copy = useMessages()
   const tab = shown ? 0 : -1
+  const addHere = useMemoryMessages().map.addHere
   const extras = usePlaceExtras(shown ? place.id : null, place.regionId ?? null)
+  // Only real published places (they have a page) count a view.
+  useEffect(() => {
+    if (shown && place.slug) recordPlaceView(place.id)
+  }, [shown, place.id, place.slug])
 
   return (
     <section
       aria-label={visitedOn ? place.name : copy.a11y.discoverable(place.name, place.nameLatin)}
       aria-hidden={!shown}
       className={cn(
-        'absolute inset-x-3 bottom-[calc(4.9rem+env(safe-area-inset-bottom))] max-h-[74dvh] overflow-y-auto overscroll-contain rounded-2xl pb-5',
+        'absolute inset-x-3 bottom-[calc(4.9rem+env(safe-area-inset-bottom))] max-h-[min(74dvh,calc(100dvh-17rem-env(safe-area-inset-bottom)))] overflow-y-auto overscroll-contain rounded-2xl pb-5',
         'bg-[rgba(252,249,242,0.96)] backdrop-blur-[12px]',
         'shadow-[0_0_0_0.5px_rgba(51,48,43,0.07),0_12px_36px_-14px_rgba(80,112,128,0.3)]',
         'transition-[opacity,translate] duration-500 ease-calm',
@@ -84,7 +94,18 @@ export default function DiscoveryCard({ place, shown, onClose, visitedOn = null,
           }))}
           onOpenOther={onOpenOther}
           activities={place.activities}
-        />
+        >
+          {/* From the map, with this place already chosen. */}
+          {place.slug && (
+            <Link
+              to={`/moments/new?place=${encodeURIComponent(place.slug)}`}
+              tabIndex={tab}
+              className="mt-4 flex min-h-11 items-center justify-center rounded-full bg-graphite text-[0.82rem] text-paper-lit"
+            >
+              ＋ {addHere}
+            </Link>
+          )}
+        </PlaceSheet>
       </div>
     </section>
   )

@@ -2,6 +2,7 @@ import type { JourneyEntry } from '@/data/journey'
 import { formatJournalDate } from '@/features/journal/model'
 import type { MemoryPhotoRow, MemoryRecord } from '@/features/memories/api'
 import { formatCalendarDate, type Locale } from '@/lib/i18n/locale'
+import { MEMORY_MESSAGES } from '@/lib/i18n/memoryMessages'
 
 /** What a journal entry shows, from either kind — a verified visit or a past entry. */
 export type EntryFace = {
@@ -37,7 +38,7 @@ export function faceOf(entry: JourneyEntry, locale: Locale): EntryFace {
   const stamp = entry.date ? (entry.precision === 'year' ? entry.date.slice(0, 4) : entry.precision === 'month' ? entry.date.slice(0, 7).replace('-', '.') : entry.date.replaceAll('-', '.')) : null
   return {
     verified: false,
-    name: entry.place?.name ?? entry.label ?? '',
+    name: entry.place?.name ?? entry.label ?? MEMORY_MESSAGES[locale].editor.pending,
     second: entry.place?.nameLatin ?? null,
     slug: entry.place?.slug ?? null,
     date: entry.date ? formatJournalDate(entry.date, entry.precision, locale) : null,

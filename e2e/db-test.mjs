@@ -2,6 +2,7 @@
 // Database tests, on the local test cluster only.
 //
 //   npm run test:db                                  every test in e2e/sql/tests
+//   (a pending `<version>_<test>.sql` is applied before the test of that name)
 //   node e2e/db-test.mjs --test community_journal    one test
 //   node e2e/db-test.mjs --pending <file>.sql --test <name>
 //                                                    a migration not yet in supabase/migrations
@@ -48,6 +49,12 @@ function downFor(test) {
   return readdirSync(PENDING).find((f) => f.endsWith(`_${test}.down.sql`)) ?? null
 }
 
+/** A migration still in migrations_pending is applied before the test that bears its name. */
+function pendingFor(test) {
+  if (values.pending) return values.pending
+  return readdirSync(PENDING).find((f) => f.endsWith(`_${test}.sql`)) ?? null
+}
+
 const tests = values.test
   ? [values.test]
   : readdirSync(TESTS).filter((f) => f.endsWith('.sql') && !f.startsWith('_') && !f.endsWith('.down.sql')).map((f) => f.replace(/\.sql$/, '')).sort()
@@ -56,13 +63,15 @@ startPostgres()
 let failed = false
 let passes = 0
 try {
-  buildTemplate()
+  // SQL tests apply their own pending file, so the template is the applied history only.
+  buildTemplate({ pending: false })
   for (const test of tests) {
     console.log(`\n${test}`)
     resetDatabase()
-    if (values.pending) {
-      const applied = run(join(PENDING, values.pending))
-      console.log(`${applied.ok ? '✔' : '✖'} applied pending ${values.pending}`)
+    const pending = pendingFor(test)
+    if (pending) {
+      const applied = run(join(PENDING, pending))
+      console.log(`${applied.ok ? '✔' : '✖'} applied pending ${pending}`)
       if (!applied.ok) {
         print(applied)
         failed = true

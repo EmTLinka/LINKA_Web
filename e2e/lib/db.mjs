@@ -64,7 +64,7 @@ export function stopPostgres() {
  * point in history where that data really existed, so the visits migration
  * transforms it exactly as it transformed production.
  */
-export function buildTemplate() {
+export function buildTemplate({ pending = true } = {}) {
   sql(`drop database if exists ${DB.test} with (force)`, 'postgres')
   sql(`drop database if exists ${DB.template} with (force)`, 'postgres')
   sql(`create database ${DB.template}`, 'postgres')
@@ -79,11 +79,18 @@ export function buildTemplate() {
     sqlFile(join(ROOT, 'supabase/migrations', file), DB.template)
   }
   if (!seeded) sqlFile(join(E2E, 'sql/seed-legacy.sql'), DB.template)
-  // E2E_PENDING=<file in supabase/migrations_pending>: test the app against a
-  // migration that is not applied anywhere yet (forward compatibility).
-  if (process.env.E2E_PENDING) {
-    sqlFile(join(ROOT, 'supabase/migrations_pending', process.env.E2E_PENDING), DB.template)
-    migrations.push(process.env.E2E_PENDING)
+  sqlFile(join(E2E, 'sql/seed-current.sql'), DB.template)
+  // The app is tested with the forward migrations waiting in
+  // supabase/migrations_pending, which it needs and which are applied nowhere
+  // else. E2E_PENDING=<file> applies just that one; E2E_PENDING=none, none.
+  if (pending) {
+    const dir = join(ROOT, 'supabase/migrations_pending')
+    const only = process.env.E2E_PENDING
+    const files = only === 'none' ? [] : only ? [only] : readdirSync(dir).filter((f) => f.endsWith('.sql') && !f.endsWith('.down.sql')).sort()
+    for (const file of files) {
+      sqlFile(join(dir, file), DB.template)
+      migrations.push(file)
+    }
   }
   return migrations
 }

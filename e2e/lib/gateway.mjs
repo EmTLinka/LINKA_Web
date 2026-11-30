@@ -14,6 +14,25 @@ import { readFileSync } from 'node:fs'
 import http from 'node:http'
 
 import { JWT_SECRET, PASSWORD, PHOTO, PORTS, USERS } from './config.mjs'
+import { sql } from './db.mjs'
+
+/**
+ * The memory-photos policies, asked of the real database: `m/<memory id>/…`
+ * belongs to that memory's author; anyone may sign a photograph of a shared
+ * (and, with the review migration, approved) memory; staff may sign submitted ones.
+ */
+const SAFE_PATH = /^[A-Za-z0-9/._-]+$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+function ownsMemoryFolder(path, sub) {
+  const [root, id] = path.split('/')
+  return root === 'm' && UUID.test(id ?? '') && UUID.test(sub ?? '') && sql(`select count(*) from memories where id = '${id}' and user_id = '${sub}'`) === '1'
+}
+function mayReadAsOther(path, sub) {
+  if (!SAFE_PATH.test(path)) return false
+  if (sql(`select memory_photo_is_shared('${path}')`) === 't') return true
+  return UUID.test(sub ?? '') && sql(`select count(*) from profiles where id = '${sub}' and role = 'admin'`) === '1' &&
+    sql(`select count(*) from memory_photos ph join memories m on m.id = ph.memory_id where ph.storage_path = '${path}' and m.visibility = 'public'`) !== '0'
+}
 
 const b64 = (value) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url')
 
@@ -159,13 +178,15 @@ export function startGateway() {
         return bytes ? send(res, 200, bytes, 'image/jpeg') : send(res, 404, { message: 'not found' })
       }
       const claims = claimsOf(req)
-      if (!claims?.sub) return send(res, 401, { message: 'unauthorized' })
-      const own = (p) => p.split('/')[0] === claims.sub
+      const signing = signed && req.method === 'POST'
+      if (!claims?.sub && !(signing && claims && bucket === 'memory-photos')) return send(res, 401, { message: 'unauthorized' })
+      const own = (p) => Boolean(claims.sub) && (p.split('/')[0] === claims.sub || (bucket === 'memory-photos' && ownsMemoryFolder(p, claims.sub)))
+      const mayRead = (p) => own(p) || (bucket === 'memory-photos' && mayReadAsOther(p, claims.sub))
       if (signed && req.method === 'POST') {
         const { paths } = JSON.parse(raw.toString())
         // As Supabase Storage: an object that does not exist is not signed.
         const exists = (p) => files.has(p) || p.endsWith('/legacy.jpg')
-        return send(res, 200, paths.map((p) => (own(p) && exists(p)
+        return send(res, 200, paths.map((p) => (mayRead(p) && exists(p)
           ? { path: p, signedURL: `/object/sign/${bucket}/${p}?token=e2e`, error: null }
           : { path: p, signedURL: null, error: 'Either the object does not exist or you do not have access to it' })))
       }

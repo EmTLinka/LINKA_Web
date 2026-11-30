@@ -175,3 +175,17 @@ export async function savePreferredLocale(userId: string, locale: string): Promi
 
   return data
 }
+
+/** Me: the nickname and the short introduction. A blank nickname is refused, a blank introduction cleared. */
+export async function saveProfileText(userId: string, input: { displayName: string; bio: string }): Promise<Profile> {
+  const name = normalizeDisplayName(input.displayName)
+  if (!name) throw new Error('A nickname is required.')
+  const { data, error } = await (await getSupabase())
+    .from('profiles')
+    .update({ display_name: name, bio: input.bio.trim().slice(0, 300) || null })
+    .eq('id', userId)
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}

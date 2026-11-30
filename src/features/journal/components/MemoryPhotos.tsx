@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import { memorySaved } from '@/data/journey'
 import { useAuth } from '@/features/auth/useAuth'
 import { addMemoryPhoto, removeMemoryPhoto, reorderPhotos, setCover, type MemoryPhotoRow, type MemoryRecord } from '@/features/memories/api'
+import { ACCEPT_PHOTOS, fileProblem, MAX_PHOTOS } from '@/features/memories/limits'
 import PhotoViewer from '@/features/memories/PhotoViewer'
 import { orderedPhotos } from '@/features/journal/entry'
 import { PrivatePhoto } from '@/features/memories/PrivatePhoto'
 import { usePhotoUrls } from '@/features/memories/usePhotoUrls'
 import { cn } from '@/lib/cn'
 import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
+import { useMemoryMessages } from '@/lib/i18n/useMemoryMessages'
 import { useMessages } from '@/lib/i18n/useMessages'
 
 type Upload = { key: string; file: File; preview: string; state: 'waiting' | 'uploading' | 'failed' }
@@ -41,6 +43,8 @@ export default function MemoryPhotos({
   const [editing, setEditing] = useState(false)
   const [uploads, setUploads] = useState<Upload[]>([])
   const [problem, setProblem] = useState(false)
+  const [refused, setRefused] = useState<string[]>([])
+  const t = useMemoryMessages().editor
   const [batch, setBatch] = useState({ total: 0, done: 0 })
   const fileRef = useRef<HTMLInputElement>(null)
   const latest = useRef(memory)
@@ -76,7 +80,17 @@ export default function MemoryPhotos({
   }
 
   function add(files: FileList | null) {
-    const picked = Array.from(files ?? []).map((file) => ({
+    // The same limits the editor and the server apply.
+    const errors: string[] = []
+    const allowed = Array.from(files ?? []).filter((file) => {
+      const bad = fileProblem(file)
+      if (bad) errors.push(bad === 'type' ? t.typeError(file.name) : t.sizeError(file.name))
+      return !bad
+    })
+    const room = Math.max(0, MAX_PHOTOS - photos.length - uploads.length)
+    if (allowed.length > room) errors.push(t.tooMany(MAX_PHOTOS))
+    setRefused(errors)
+    const picked = allowed.slice(0, room).map((file) => ({
       key: `${file.name}-${file.size}-${Math.random()}`,
       file,
       preview: URL.createObjectURL(file),
@@ -202,7 +216,7 @@ export default function MemoryPhotos({
           <label className="flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 border border-dashed border-graphite/30 text-center text-[0.6rem] leading-tight text-graphite-soft focus-within:border-graphite/60">
             <span aria-hidden className="text-[1.2rem] leading-none">＋</span>
             {copy.memory.addPhoto}
-            <input ref={fileRef} type="file" accept="image/*,.heic,.heif" multiple className="sr-only" onChange={(e) => add(e.target.files)} />
+            <input ref={fileRef} type="file" accept={ACCEPT_PHOTOS} multiple className="sr-only" onChange={(e) => add(e.target.files)} />
           </label>
         </li>
       </ol>
@@ -213,6 +227,7 @@ export default function MemoryPhotos({
         </p>
       )}
       {uploads.some((u) => u.state === 'failed') && <p role="alert" className="mt-2 text-[0.66rem] text-[#a0442c]">{copy.memory.uploadFailed}</p>}
+      {refused.length > 0 && <p role="alert" className="mt-2 text-[0.66rem] text-[#a0442c]">{refused.join(' ')}</p>}
       {problem && <p role="alert" className="mt-2 text-[0.66rem] text-[#a0442c]">{copy.memory.failed}</p>}
 
       {shown && viewing !== null && urls[shown.storage_path] && (

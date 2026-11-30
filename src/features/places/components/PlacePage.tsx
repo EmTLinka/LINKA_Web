@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import LanguageSwitcher from '@/components/ui/LanguageSwitcher'
+import BrandHeader from '@/components/ui/BrandHeader'
 import { regionOf, usePlaceExtras, type PlaceIndex } from '@/data/places'
 import PlaceSheet from '@/features/places/components/PlaceSheet'
 import type { LocalizedPlace } from '@/features/places/localize'
@@ -66,12 +66,12 @@ export function PlaceView({
   )
 }
 
-/** The paper page a place is shown on, with the language in the corner. */
+/** The paper page a place is shown on: the logo and the languages above it, never over its photograph. */
 export function PlacePageShell({ children }: { children: ReactNode }) {
   return (
     <main className="relative min-h-dvh w-full bg-paper-lit pt-[env(safe-area-inset-top)]">
       <div className="relative mx-auto w-full max-w-md">
-        <LanguageSwitcher className="absolute right-2 top-2 z-10 rounded-full bg-paper-lit/80 backdrop-blur-sm" />
+        <BrandHeader className="px-4 pt-2" />
         {children}
       </div>
     </main>

@@ -15,7 +15,12 @@ insert into memories (kind, place_id, note, mood, remembered_on, date_precision)
 insert into memories (kind, place_label, note, remembered_on, date_precision)
   values ('past', '京都・哲学の道', 'A walk in spring.', '2018-04-01', 'month');
 select t.ok((select count(*) from memories where kind = 'past') = 2, 'A past entries saved (LINKA place, and own words)');
-select t.fails($$insert into memories (kind, note) values ('past', 'nowhere')$$, '23514', 'A a past entry needs a place or a label');
+-- The add-memory migration allows "place to be added later": the rule holds only before it.
+select case
+  when to_regclass('public.user_places') is null
+    then t.fails($$insert into memories (kind, note) values ('past', 'nowhere')$$, '23514', 'A a past entry needs a place or a label')
+  else t.ok(true, 'A a past entry may wait for its place (add_memory)')
+end;
 select 1 from record_touch('e2eKinzanGate0000003');
 select t.ok((select count(*) from visits) = 1, 'A (walker now has one verified visit)');
 select t.fails($$insert into memories (kind, visit_id, place_id) select 'past', id, place_id from visits limit 1$$, '23514', 'A a past entry cannot claim a visit');
@@ -282,7 +287,7 @@ select t.ok(not has_function_privilege('authenticated', 'community_rate_limit()'
   and not has_function_privilege('authenticated', 'place_suggestion_support_guard()', 'EXECUTE'), 'B7 guard and rate-limit functions are not callable');
 
 -- ═══ B8. Rate limits (server-side) ═════════════════════════════════════════
-select t.ok((select string_agg(action || ' ' || max_count || '/' || window_length, ', ' order by action, window_length) from community_rate_limits)
+select t.ok((select string_agg(action || ' ' || max_count || '/' || window_length, ', ' order by action, window_length) from community_rate_limits where action like 'suggestion%')
   = 'suggestion_photo 20/1 day, suggestion_submit 3/1 day, suggestion_submit 10/30 days, suggestion_support 30/01:00:00, suggestion_support 60/1 day', 'B8 default limits');
 
 -- Submissions: walker submitted 2 today (B1); a 3rd passes, a 4th is refused.

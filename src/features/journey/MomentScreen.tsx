@@ -1,16 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { GRAIN, SketchCover, Stamp, Tape } from '@/components/notebook/Notebook'
 import LoadFailed from '@/components/ui/LoadFailed'
-import { memoryRemoved, memorySaved, type JourneyEntry } from '@/data/journey'
+import { memorySaved, useMyPlaces, type JourneyEntry } from '@/data/journey'
 import { useAuth } from '@/features/auth/useAuth'
 import { MOOD_TINT } from '@/features/journal/mood'
 import MemoryPhotos from '@/features/journal/components/MemoryPhotos'
 import { faceOf } from '@/features/journal/entry'
+import DeleteMemory from '@/features/journey/DeleteMemory'
+import ShareState from '@/features/journey/ShareState'
 import SignInGate from '@/features/journey/SignInGate'
 import { useJourney } from '@/features/journey/useJourney'
-import { deletePastMemory, saveMemory, setMemoryVisibility, type MemoryRecord } from '@/features/memories/api'
+import { saveMemory, setSharing, type MemoryRecord } from '@/features/memories/api'
+import { entryPlaceOf, mapHrefOf } from '@/features/memories/entryPlace'
+import { fetchIdea, type MemoryIdea } from '@/features/memories/extras'
 import MemoryComposer from '@/features/memories/MemoryComposer'
 import PhotoViewer from '@/features/memories/PhotoViewer'
 import { PrivatePhoto } from '@/features/memories/PrivatePhoto'
@@ -20,6 +24,7 @@ import { MOOD_EMOJI } from '@/lib/i18n/journeyMessages'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 import { HTML_LANG } from '@/lib/i18n/locale'
 import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
+import { useMemoryMessages } from '@/lib/i18n/useMemoryMessages'
 import { useMessages } from '@/lib/i18n/useMessages'
 
 /**
@@ -75,6 +80,7 @@ export default function MomentScreen() {
 function MomentPage({ entry }: { entry: JourneyEntry }) {
   const copy = useMessages()
   const cc = useCommunityMessages()
+  const mc = useMemoryMessages().editor
   const { locale } = useLocale()
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -84,19 +90,19 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
   const cover = face.photos[0]
   const urls = usePhotoUrls(cover ? [cover] : [])
   const [viewing, setViewing] = useState(false)
-  const [deleting, setDeleting] = useState<'idle' | 'confirm' | 'busy' | 'failed'>('idle')
-
-  async function remove() {
-    if (!memory || !user) return
-    setDeleting('busy')
-    try {
-      await deletePastMemory(memory)
-      memoryRemoved(user.id, memory.id)
-      navigate('/moments', { replace: true })
-    } catch {
-      setDeleting('failed')
+  const mt = useMemoryMessages().moments
+  const myPlaces = useMyPlaces()
+  const map = mapHrefOf(entryPlaceOf(entry, myPlaces.data ?? []))
+  const [idea, setIdea] = useState<MemoryIdea | null>(null)
+  const memoryId = memory?.id ?? null
+  useEffect(() => {
+    if (!memoryId) return
+    let active = true
+    fetchIdea(memoryId).then((next) => active && setIdea(next), () => {})
+    return () => {
+      active = false
     }
-  }
+  }, [memoryId])
 
   return (
     <article>
@@ -181,33 +187,33 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
         />
       </div>
 
+      {idea && memory && (
+        <section className="mx-5 mt-8 rounded-2xl bg-mist/60 px-4 py-3.5">
+          <h2 className="text-[0.82rem] text-graphite">{mc.ideaTitle}</h2>
+          <p className="mt-1.5 whitespace-pre-wrap text-[0.84rem] font-light leading-relaxed text-graphite">{idea.body}</p>
+          <p className="mt-2 text-[0.66rem] leading-snug text-graphite-soft">{idea.share_consent ? mc.ideaConsentExplain : mc.ideaPrivate}</p>
+        </section>
+      )}
+
       {entry.kind === 'past' && memory?.place_id && <ShareOnPlace memory={memory} />}
 
-      {entry.kind === 'past' && (
-        <div className="mt-10 flex flex-col gap-2 px-5">
-          <Link to={`/moments/${entry.id}/edit`} className="flex min-h-12 items-center justify-center rounded-full text-[0.84rem] text-graphite ring-1 ring-graphite/20">
+      <div className="mt-8 flex flex-wrap items-center gap-3 px-5">
+        <ShareState memory={memory} />
+        {map && (
+          <Link to={map} className="flex min-h-11 items-center text-[0.76rem] text-graphite underline decoration-graphite/25 underline-offset-4">
+            {mt.viewMap}
+          </Link>
+        )}
+      </div>
+
+      <div className="mt-4 flex flex-col items-center gap-2 px-5">
+        {entry.kind === 'past' && (
+          <Link to={`/moments/${entry.id}/edit`} className="flex min-h-12 w-full items-center justify-center rounded-full text-[0.84rem] text-graphite ring-1 ring-graphite/20">
             {cc.diary.edit}
           </Link>
-          {deleting === 'confirm' || deleting === 'busy' ? (
-            <div className="mt-2 rounded-xl bg-white/75 p-4 ring-1 ring-graphite/10">
-              <p className="text-[0.8rem] text-graphite">{cc.diary.deleteConfirm}</p>
-              <div className="mt-3 flex gap-2">
-                <button type="button" disabled={deleting === 'busy'} onClick={() => void remove()} className="min-h-11 rounded-full bg-[#a0442c] px-4 text-[0.78rem] text-white disabled:opacity-50">
-                  {deleting === 'busy' ? cc.diary.deleting : cc.diary.delete}
-                </button>
-                <button type="button" onClick={() => setDeleting('idle')} className="min-h-11 rounded-full px-4 text-[0.78rem] text-graphite ring-1 ring-graphite/20">
-                  {cc.pastForm.cancel}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setDeleting('confirm')} className="min-h-11 text-[0.74rem] text-[#a0442c]/85 underline decoration-[#a0442c]/25 underline-offset-4">
-              {cc.diary.delete}
-            </button>
-          )}
-          {deleting === 'failed' && <p role="alert" className="text-center text-[0.7rem] text-[#a0442c]">{cc.diary.deleteFailed}</p>}
-        </div>
-      )}
+        )}
+        {memory && <DeleteMemory memory={memory} onDeleted={() => entry.kind === 'past' && navigate('/moments', { replace: true })} />}
+      </div>
 
       {viewing && cover && urls[cover.storage_path] && (
         <PhotoViewer src={urls[cover.storage_path]} alt={copy.memory.photoAlt(face.name)} width={cover.width} height={cover.height} onClose={() => setViewing(false)} />
@@ -217,51 +223,43 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
 }
 
 /**
- * A journal entry at a LINKA place can offer its photographs to that place,
- * the same choice a visit's memory makes. Checked, they join the place profile.
+ * A journal entry at a LINKA place can be offered to that place — photographs
+ * and words — and taken back. Offering it submits it for review.
  */
 function ShareOnPlace({ memory }: { memory: MemoryRecord }) {
+  const t = useMemoryMessages().editor
   const copy = useMessages()
   const { user } = useAuth()
   const [busy, setBusy] = useState(false)
-  const [skipped, setSkipped] = useState(false)
-  const shared = memory.visibility === 'public'
+  const [failed, setFailed] = useState(false)
+  // The tick moves at once; if the server refuses, it goes back and says so.
+  const [asked, setAsked] = useState<boolean | null>(null)
+  const shared = asked ?? memory.visibility === 'public'
+  // Shared before words could be offered: still photographs only, and said so.
+  const photosOnly = memory.visibility === 'public' && memory.share_note === false
 
   async function toggle(next: boolean) {
-    const asked = next ? 'public' : 'private'
     setBusy(true)
-    setSkipped(false)
+    setFailed(false)
+    setAsked(next)
     try {
-      const saved = await setMemoryVisibility(memory.id, asked)
-      if (saved && user) {
-        memorySaved(user.id, {
-          ...saved,
-          memory_photos: saved.memory_photos?.length ? saved.memory_photos : memory.memory_photos,
-        })
-      }
-      setSkipped(!saved || saved.visibility !== asked)
+      const saved = await setSharing(memory.id, next)
+      if (user) memorySaved(user.id, saved)
     } catch {
-      setSkipped(true)
+      setFailed(true)
     } finally {
+      setAsked(null)
       setBusy(false)
     }
   }
 
   return (
     <div className="mt-8 px-5">
-      <label className="flex items-start gap-2.5 text-[0.78rem] leading-snug text-graphite">
-        <input
-          type="checkbox"
-          checked={shared}
-          disabled={busy}
-          onChange={(event) => void toggle(event.target.checked)}
-          className="mt-0.5 size-4 shrink-0 accent-graphite"
-        />
-        <span>{copy.memory.share}</span>
+      <label className="flex min-h-11 items-center gap-2.5 text-[0.8rem] leading-snug text-graphite">
+        <input type="checkbox" checked={shared} disabled={busy} onChange={(event) => void toggle(event.target.checked)} className="size-4 shrink-0 accent-graphite" />
+        <span>{photosOnly ? copy.memory.share : t.shareAll}</span>
       </label>
-      <p className="mt-2 text-[0.64rem] leading-relaxed text-graphite-faint">
-        {skipped ? copy.memory.shareNotSaved : shared ? copy.memory.shared : copy.memory.private}
-      </p>
+      <p className="text-[0.66rem] leading-relaxed text-graphite-soft">{failed ? t.failedShare : photosOnly ? copy.memory.shared : t.shareExplain}</p>
     </div>
   )
 }

@@ -36,8 +36,10 @@ export const preloadAccount = () => AuthEntryScreen.preload()
 export const MomentsScreen = lazyWithPreload(() => import('@/features/journey/MomentsScreen'))
 export const MeScreen = lazyWithPreload(() => import('@/features/journey/MeScreen'))
 export const MomentScreen = lazyWithPreload(() => import('@/features/journey/MomentScreen'))
-/** A journal entry of the person's own (a past memory): added from Moments. */
-export const PastMemoryScreen = lazyWithPreload(() => import('@/features/journey/PastMemoryScreen'))
+/** Adding and editing a memory — open to a guest until they save. */
+export const MemoryEditorScreen = lazyWithPreload(() => import('@/features/editor/MemoryEditorScreen'))
+/** Staff only: reviewing shared memories, consented ideas and reports. Opened by its URL. */
+export const ReviewQueueScreen = lazyWithPreload(() => import('@/features/admin/ReviewQueueScreen'))
 
 /**
  * Community — reached from the map and from Me, never from the Door, so none
@@ -51,8 +53,6 @@ export const SuggestPlaceScreen = lazyWithPreload(() => import('@/features/commu
 
 /** Staff page for adding a place. Opened by its URL only; nothing warms it on idle. */
 export const AddPlaceScreen = lazyWithPreload(() => import('@/features/admin/AddPlaceScreen'))
-/** Visitor notes: read on each place profile, written on this one screen. */
-export const ReviewsScreen = lazyWithPreload(() => import('@/features/reviews/screens/ReviewsScreen'))
 
 /**
  * DEV PREVIEW ONLY — the emergency-notice demonstration on a real place.
@@ -98,13 +98,13 @@ export function firstRouteReady(pathname: string): Promise<unknown> {
   if (pathname.startsWith('/t/')) return TouchScreen.preload()
   if (pathname.startsWith('/place/')) return PlaceScreen.preload()
   if (pathname === '/admin/addplaces') return AddPlaceScreen.preload()
+  if (pathname === '/admin/review') return ReviewQueueScreen.preload()
   if (MyWorldPreviewScreen && pathname.startsWith('/preview/')) return MyWorldPreviewScreen.preload()
   if (pathname.startsWith('/home')) HomeScreen.warm()
-  if (pathname === '/moments/new' || pathname.endsWith('/edit')) PastMemoryScreen.warm()
+  if (pathname === '/moments/new' || pathname.endsWith('/edit')) MemoryEditorScreen.warm()
   else if (pathname.startsWith('/moments/')) MomentScreen.warm()
   else if (pathname.startsWith('/moments')) MomentsScreen.warm()
   if (pathname.startsWith('/me')) MeScreen.warm()
-  if (pathname.startsWith('/reviews')) ReviewsScreen.warm()
   if (pathname === '/community') CommunityScreen.warm()
   else if (pathname === '/community/suggest') SuggestPlaceScreen.warm()
   else if (pathname.startsWith('/community/suggestions/')) SuggestionScreen.warm()

@@ -6,11 +6,14 @@ import { usePlaces } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
 import { PlacePageShell, PlaceSkeleton, PlaceView } from '@/features/places/components/PlacePage'
 import { useVisitContext } from '@/features/places/useVisitContext'
+import { recordPlaceView } from '@/features/memories/extras'
 import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import { useMessages } from '@/lib/i18n/useMessages'
 
 /** Community context and the reader's own journal: after the page, in its own chunk. */
 const PlaceCommunity = lazy(() => import('@/features/places/components/PlaceCommunity'))
+const PlaceTravellers = lazy(() => import('@/features/places/components/PlaceTravellers'))
+const PlaceReport = lazy(() => import('@/features/places/components/PlaceReport'))
 
 /**
  * /place/:slug — the canonical public page of a LINKA place.
@@ -39,6 +42,12 @@ export default function PlaceScreen() {
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [slug])
+
+  // Browsing is counted on its own (anonymous, per day) — never as a visit.
+  const placeId = place?.id ?? null
+  useEffect(() => {
+    if (placeId) recordPlaceView(placeId)
+  }, [placeId])
 
   if (!index) {
     return (
@@ -80,12 +89,16 @@ export default function PlaceScreen() {
         onOpenPlace={(other) => navigate(`/place/${other.slug}`)}
       />
       <Suspense fallback={null}>
+        <PlaceTravellers key={`t-${place.id}`} placeId={place.id} />
         <PlaceCommunity placeId={place.id} slug={place.slug} visitedOn={session ? (visit?.visitedOn ?? null) : null} />
       </Suspense>
       <div className="px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-6">
         <PaperButton quiet onClick={() => navigate(worldHref(worldPathOf(place), place.slug))}>
           {copy.landing.exploreMap}
         </PaperButton>
+        <Suspense fallback={null}>
+          <PlaceReport key={`r-${place.id}`} placeId={place.id} />
+        </Suspense>
       </div>
     </PlacePageShell>
   )

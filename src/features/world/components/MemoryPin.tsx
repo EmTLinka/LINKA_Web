@@ -1,71 +1,72 @@
+import { PIN, type PlacedPin } from '@/features/world/pinLayout'
 import { cn } from '@/lib/cn'
 
-/** A past journal entry placed on the map: where, and what to show. Never a visit. */
+/** One place's memories on the map: one cover, however many records. Never a visit. */
 export type MemoryPinData = {
-  /** The newest entry at this place — what the pin opens. */
-  id: string
-  placeId: string
+  /** `linka:<place id>` or `mine:<own place id>`. */
+  key: string
   lat: number
   lng: number
   name: string
-  date: string
   count: number
-  /** A thumbnail URL, when the entry has a photo. */
+  /** A thumbnail URL of the newest cover, when there is a photo. */
   photo: string | null
 }
 
 /**
- * A memory from the journal, taped onto the map: a small, slightly
- * translucent print with a strip of tape. It sits beside the land and never
- * colours it — only a LINKA Touch does that — and it reads as paper, not as
- * the :))) mark, so it can never be mistaken for a verified place.
+ * The cover photograph in a round frame, standing over its place with a thin
+ * stem to the point. A badge counts several records at one place; a group of
+ * places too close to show apart says how many.
  */
 export default function MemoryPin({
   pin,
-  at,
-  seed,
+  placed,
   shown,
   label,
+  selected,
   onOpen,
 }: {
   pin: MemoryPinData
-  at: { x: number; y: number }
-  seed: number
+  placed: PlacedPin
   shown: boolean
   label: string
+  selected: boolean
   onOpen: () => void
 }) {
-  const tilt = [-8, 6, -4, 9][seed % 4]
+  const group = placed.keys.length > 1
+  const { anchor, x, y } = placed
+  const badge = group ? `+${placed.keys.length - 1}` : pin.count > 1 ? String(pin.count) : null
+
   return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onOpen}
-      // Up and to the right of the place, clear of its own 44 px mark, so a tap
-      // on the place never lands on the memory (or the other way round).
-      style={{ left: at.x + 22, top: at.y - 54 }}
-      className={cn(
-        'absolute flex size-11 items-center justify-center outline-none transition-opacity duration-700 ease-calm focus-visible:ring-1 focus-visible:ring-graphite/30',
-        shown ? 'opacity-100 delay-500' : 'pointer-events-none opacity-0',
-      )}
-    >
-      <span
-        aria-hidden
-        className="relative block bg-white/85 p-[2px] pb-[4px] shadow-[0_1px_2px_rgba(51,48,43,0.18),0_6px_12px_-8px_rgba(51,48,43,0.5)] backdrop-blur-[1px]"
-        style={{ transform: `rotate(${tilt}deg)` }}
+    <>
+      <svg aria-hidden className={cn('pointer-events-none absolute left-0 top-0 size-px overflow-visible transition-opacity duration-700', shown ? 'opacity-100 delay-500' : 'opacity-0')}>
+        <line x1={x} y1={y} x2={anchor.x} y2={anchor.y} stroke="#33302b" strokeOpacity="0.45" strokeWidth="1" />
+        <circle cx={anchor.x} cy={anchor.y} r="3.5" fill="#33302b" />
+      </svg>
+      <button
+        type="button"
+        data-memory-pin={pin.key}
+        aria-label={label}
+        aria-pressed={selected}
+        onClick={onOpen}
+        style={{ left: x - PIN / 2, top: y - PIN / 2, width: PIN, height: PIN }}
+        className={cn(
+          'absolute rounded-full bg-paper-lit p-[2px] shadow-[0_1px_2px_rgba(51,48,43,0.2),0_8px_16px_-8px_rgba(51,48,43,0.55)] outline-none transition-[opacity,scale] duration-700 ease-calm focus-visible:ring-2 focus-visible:ring-graphite/50',
+          selected && 'z-10 scale-110 ring-2 ring-graphite/60',
+          shown ? 'opacity-100 delay-500' : 'pointer-events-none opacity-0',
+        )}
       >
         {pin.photo ? (
-          <img src={pin.photo} alt="" loading="lazy" decoding="async" className="block h-[22px] w-[28px] object-cover opacity-90" />
+          <img src={pin.photo} alt="" loading="lazy" decoding="async" className="block size-full rounded-full object-cover" />
         ) : (
-          <span className="block h-[22px] w-[28px] bg-[repeating-linear-gradient(transparent_0_5px,rgba(111,104,96,0.18)_5px_6px)] bg-[#f6f1e8]" />
+          <span aria-hidden className="flex size-full items-center justify-center rounded-full bg-meadow text-[0.9rem] text-graphite">✎</span>
         )}
-        <span className="absolute -top-1.5 left-1/2 block h-[6px] w-4 -translate-x-1/2 rotate-[-4deg] bg-[rgba(240,214,140,0.72)]" />
-        {pin.count > 1 && (
-          <span className="absolute -bottom-2 -right-2 flex size-4 items-center justify-center rounded-full bg-paper-lit text-[0.5rem] tabular-nums text-graphite ring-1 ring-graphite/20">
-            {pin.count}
+        {badge && (
+          <span aria-hidden className="absolute -right-1 -top-1 flex h-[1.15rem] min-w-[1.15rem] items-center justify-center rounded-full bg-graphite px-1 text-[0.58rem] tabular-nums text-paper-lit">
+            {badge}
           </span>
         )}
-      </span>
-    </button>
+      </button>
+    </>
   )
 }

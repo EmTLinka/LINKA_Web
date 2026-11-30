@@ -27,7 +27,8 @@ import {
   MomentScreen,
   MomentsScreen,
   MyWorldPreviewScreen,
-  PastMemoryScreen,
+  MemoryEditorScreen,
+  ReviewQueueScreen,
   PlaceScreen,
   Preview4CScreen,
   CommunityScreen,
@@ -36,7 +37,6 @@ import {
   SuggestPlaceScreen,
   TouchScreen,
   AddPlaceScreen,
-  ReviewsScreen,
 } from '@/routes/lazyScreens'
 import ReturnSync from '@/routes/ReturnSync'
 
@@ -61,6 +61,9 @@ export default function App() {
       HomeScreen.warm()
       MomentsScreen.warm()
       MeScreen.warm()
+      // An expired unfinished entry is removed from this device.
+      // Quietly: a navigation may cancel the request, and it runs again next time.
+      import('@/features/memories/draft').then((m) => m.sweepDrafts()).catch(() => {})
     })
   }, [])
 
@@ -154,7 +157,7 @@ export default function App() {
                   path="/moments/new"
                   element={
                     <Suspense fallback={pageFallback}>
-                      <PastMemoryScreen />
+                      <MemoryEditorScreen />
                     </Suspense>
                   }
                 />
@@ -162,7 +165,7 @@ export default function App() {
                   path="/moments/:id/edit"
                   element={
                     <Suspense fallback={pageFallback}>
-                      <PastMemoryScreen />
+                      <MemoryEditorScreen />
                     </Suspense>
                   }
                 />
@@ -194,14 +197,9 @@ export default function App() {
                     </Suspense>
                   }
                 />
-                <Route
-                  path="/reviews"
-                  element={
-                    <Suspense fallback={pageFallback}>
-                      <ReviewsScreen />
-                    </Suspense>
-                  }
-                />
+                {/* Visitor notes are no longer offered: a place has one way in, adding a memory.
+                    The notes already written stay in the database. */}
+                <Route path="/reviews" element={<Navigate to="/moments/new" replace />} />
                 <Route
                   path="/community/suggest"
                   element={
@@ -214,6 +212,15 @@ export default function App() {
 
               {/* Sprint 1A entrance, kept reachable for visual comparison only. */}
               {/* Staff only. No link points here; the URL is typed. */}
+              <Route
+                path="/admin/review"
+                element={
+                  <Suspense fallback={pageFallback}>
+                    <ReviewQueueScreen />
+                  </Suspense>
+                }
+              />
+
               <Route
                 path="/admin/addplaces"
                 element={

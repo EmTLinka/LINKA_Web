@@ -71,10 +71,12 @@ export function frameWorld(
   places: readonly WorldPlace[],
   width: number,
   height: number,
+  /** Home's own composition: the same globe, smaller and higher, leaving room for its actions beneath. */
+  withActions = false,
 ): WorldFrame {
-  const base = Math.min(width * 0.72, height * 0.42)
+  const base = withActions ? Math.min(width * 0.62, height * 0.285) : Math.min(width * 0.72, height * 0.42)
   const cx = width / 2
-  const cy = height * 0.56
+  const cy = height * (withActions ? 0.49 : 0.56)
 
   if (places.length === 0) {
     return { cx, cy, r: base, lng0: QUIET_CENTRE.lng, lat0: QUIET_CENTRE.lat }

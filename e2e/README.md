@@ -17,7 +17,9 @@ npm run test:db                            # every SQL test, on the real migrati
 npm run test:db -- --test <name>           # one (e2e/sql/tests/<name>.sql)
 npm run test:db -- --pending <file>.sql --test <name>
                                            # a migration not yet in supabase/migrations
-E2E_PENDING=<file>.sql npm run test:e2e    # the app against a pending migration
+E2E_PENDING=<file>.sql npm run test:e2e    # the app against one pending migration
+                                           # (by default all pending forward ones apply;
+                                           # E2E_PENDING=none applies none)
 ```
 
 ## Prerequisites (once)
