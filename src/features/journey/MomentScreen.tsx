@@ -132,7 +132,7 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
             </span>
           )}
         </p>
-        <h1 lang="ja" className="mt-2 text-[1.8rem] font-extralight leading-snug tracking-[0.1em] text-graphite">{face.name}</h1>
+        <h1 lang={HTML_LANG[locale]} className="mt-2 text-[1.8rem] font-extralight leading-snug tracking-[0.1em] text-graphite">{face.name}</h1>
         {face.second && <p className="text-[0.58rem] uppercase tracking-[0.24em] text-graphite-soft">{face.second}</p>}
         <p className="mt-3 max-w-sm text-[0.7rem] font-light leading-relaxed text-graphite-soft">{face.verified ? cc.diary.verifiedExplain : cc.diary.pastExplain}</p>
         {face.slug && (

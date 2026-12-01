@@ -20,8 +20,8 @@ import { useMessages } from '@/lib/i18n/useMessages'
 
 /** A photo's position is only a hint if a LINKA place is this close. */
 const NEAR_METRES = 3000
-const THIS_YEAR = new Date().getFullYear()
-const TODAY = new Date().toISOString().slice(0, 10)
+const d = new Date()
+const TODAY = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 type Picked = TrayPhoto & { file: File }
 /** What a photo said: its date, and its position — matched to a LINKA place when shown, not when read. */
@@ -356,7 +356,7 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
           className="flex min-h-14 w-full items-center gap-3 py-3 text-left"
         >
           <PinIcon />
-          <span className={cn('min-w-0 flex-1 truncate text-[0.95rem]', placeName ? 'text-graphite' : 'text-graphite')}>
+          <span className={cn('min-w-0 flex-1 truncate text-[0.95rem]', placeName ? 'text-graphite' : 'text-graphite-faint')}>
             {placeName || t.addPlaceLater}
           </span>
           <ChevronIcon className={cn('transition-transform', placeOpen && 'rotate-90')} />
@@ -437,7 +437,7 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
             value={date.slice(0, 4)}
             onChange={(e) => setDate(e.target.value)}
             min={1900}
-            max={THIS_YEAR}
+            max={String(d.getFullYear())}
             placeholder={t.dateEmpty}
             className="min-h-11 min-w-0 flex-1 bg-transparent text-[0.95rem] text-graphite outline-none placeholder:text-graphite-faint"
           />

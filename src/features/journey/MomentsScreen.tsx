@@ -8,7 +8,7 @@ import { regionOf, usePlaces } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
 import SignInGate from '@/features/journey/SignInGate'
 import { useJourney } from '@/features/journey/useJourney'
-import { deletePastMemory, saveMemory } from '@/features/memories/api'
+import { deletePastMemory, removeMemoryPhoto, saveMemory } from '@/features/memories/api'
 import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import AppShell from '@/layouts/AppShell'
 import { MOOD_EMOJI, type Mood } from '@/lib/i18n/journeyMessages'
@@ -200,9 +200,10 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
   const { user } = useAuth()
   const [deleting, setDeleting] = useState<'idle' | 'confirm' | 'busy' | 'failed'>('idle')
   const memory = entry.memory
-  const place = entry.kind === 'visit' ? entry.place : entry.place
+  const place = entry.place
   const name = entry.kind === 'visit' ? entry.place.name : (entry.place?.name ?? entry.label ?? '')
   const written = Boolean(memory?.note?.trim() || memory?.mood)
+  const hasPhotos = (memory?.memory_photos.length ?? 0) > 0
   const shared = memory?.visibility === 'public'
   const date = dayLabel(entry, locale)
   const mapHref = place ? worldHref(worldPathOf(place), place.slug) : null
@@ -216,12 +217,26 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
         await deletePastMemory(entry.memory)
         memoryRemoved(user.id, entry.memory.id)
       } else if (memory) {
+        // The visit stays. The words, the mood and the photos are what placed
+        // the pin, so all three go — a photo left behind would keep the pin.
         const saved = await saveMemory(memory, { visitId: entry.visit.id, placeId: entry.visit.place_id }, {
           note: '',
           mood: null,
           visibility: memory.visibility === 'public' ? 'public' : 'private',
         })
-        memorySaved(user.id, { ...saved.memory, memory_photos: memory.memory_photos })
+        const left = [...memory.memory_photos]
+        try {
+          while (left.length > 0) {
+            await removeMemoryPhoto(left[0])
+            left.shift()
+          }
+        } finally {
+          memorySaved(user.id, {
+            ...saved.memory,
+            memory_photos: left,
+            cover_photo_id: left.some((photo) => photo.id === saved.memory.cover_photo_id) ? saved.memory.cover_photo_id : null,
+          })
+        }
       }
       setDeleting('idle')
     } catch {
@@ -284,7 +299,7 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
             <TextLink to={writeHref}>{cc.diary.writeMemory}</TextLink>
           )}
           {mapHref && <TextLink to={mapHref}>{cc.diary.seeMap}</TextLink>}
-          {(entry.kind === 'past' || written) && (
+          {(entry.kind === 'past' || written || hasPhotos) && (
             <button type="button" onClick={() => setDeleting('confirm')} className="text-[#c4564a] underline decoration-[#c4564a]/40 underline-offset-4">
               {cc.diary.remove}
             </button>

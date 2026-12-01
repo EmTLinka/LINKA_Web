@@ -343,7 +343,7 @@ const en: CommunityAppMessages = {
     seeMap: 'See on the map',
     published: 'Public',
     remove: 'Delete',
-    clearConfirm: 'Clear what you wrote about this day? The LINKA Touch stays.',
+    clearConfirm: 'Delete what you wrote and the photos from this day? The LINKA Touch stays.',
     filterEmpty: 'Nothing in this year or area.',
   },
   pastForm: {
@@ -550,7 +550,7 @@ const ja: CommunityAppMessages = {
     seeMap: '地図で見る',
     published: '公開中',
     remove: '削除',
-    clearConfirm: 'この日に書いたことを消しますか？タッチの記録は残ります。',
+    clearConfirm: 'この日に書いたことと写真を消しますか？タッチの記録は残ります。',
     filterEmpty: 'この条件の思い出はありません。',
   },
   pastForm: {
@@ -753,7 +753,7 @@ const zhHans: CommunityAppMessages = {
     seeMap: '在地图上看',
     published: '公开中',
     remove: '删除',
-    clearConfirm: '清掉这一天写下的内容吗？LINKA 触碰记录会留下。',
+    clearConfirm: '删除这一天写下的内容和照片吗？LINKA 触碰记录会留下。',
     filterEmpty: '这个条件下没有回忆。',
   },
   pastForm: {
