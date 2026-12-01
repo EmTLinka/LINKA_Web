@@ -56,7 +56,7 @@ export default function BottomNav({ activeId = 'map' }: { activeId?: NavId | nul
 }
 
 function NavIcon({ id, active }: { id: NavId; active: boolean }) {
-  const stroke = active ? 'currentColor' : 'currentColor'
+  const stroke = 'currentColor'
   return (
     <svg aria-hidden viewBox="0 0 24 24" className={cn('size-5', active ? 'text-graphite' : 'text-graphite-faint')}>
       {id === 'map' && (

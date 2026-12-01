@@ -670,7 +670,7 @@ export default function MyWorld({
       {/* The map as it was, copied at the start of a flight and zoomed away on the GPU. */}
       <div ref={ghostRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
 
-      <WorldHeader location={location} isQuiet={isQuiet} onBack={onBack} onHome={onHome} />
+      <WorldHeader location={location} onBack={onBack} onHome={onHome} />
 
       {corner && (
         <div
@@ -688,10 +688,9 @@ export default function MyWorld({
           role="radiogroup"
           aria-label={copy.a11y.layer}
           className={cn(
-            // Bottom right, over the sea: the island's places and names keep
-            // the rest (its southern tip sits bottom left), and clear of the
-            // navigation, whose paper panel lies over the map's bottom edge.
-            'absolute bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.6rem)] right-4 flex rounded-full bg-paper-lit/85 p-0.5 shadow-[0_1px_2px_rgba(51,48,43,0.12)] ring-1 ring-graphite/10 backdrop-blur-sm transition-opacity duration-500',
+            // Under the language switch, right edge aligned with it. The
+            // switch is min-h-11; the gap below it is the sea above the island.
+            'absolute right-4 top-[calc(max(1.45rem,calc(env(safe-area-inset-top)-0.8rem))+3.35rem)] z-10 flex rounded-full bg-paper-lit/85 p-0.5 shadow-[0_1px_2px_rgba(51,48,43,0.12)] ring-1 ring-graphite/10 backdrop-blur-sm transition-opacity duration-500',
             isResolved && !(selectedMark || openDiscovery || sheetId) ? 'opacity-100' : 'pointer-events-none opacity-0',
           )}
         >

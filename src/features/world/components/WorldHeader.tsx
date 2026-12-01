@@ -8,7 +8,6 @@ import { useMessages } from '@/lib/i18n/useMessages'
 
 type WorldHeaderProps = {
   location: WorldLocation
-  isQuiet: boolean
   onBack: () => void
   /** From a country or an island, the logo returns to the world map. */
   onHome?: () => void
@@ -45,13 +44,13 @@ export default function WorldHeader({ location, onBack, onHome }: WorldHeaderPro
         </button>
       )}
       <Layer shown={location.level === 0}>
-        <p className="mt-14 text-[1.28rem] font-light leading-[1.55] tracking-[0.08em] text-graphite/80 md:mt-16 md:text-[1.45rem]">
+        <h1 className="mt-14 text-[1.28rem] font-light leading-[1.55] tracking-[0.08em] text-graphite/80 md:mt-16 md:text-[1.45rem]">
           {copy.home.tagline.split('\n').map((line, i) => (
             <span key={i} className="block">
               {line}
             </span>
           ))}
-        </p>
+        </h1>
       </Layer>
 
       {country && (
@@ -82,12 +81,20 @@ export default function WorldHeader({ location, onBack, onHome }: WorldHeaderPro
           </button>
 
           <h1 className="mt-0.5 flex items-baseline gap-3">
-            <span className="text-[1.45rem] font-light leading-none tracking-[0.16em] text-graphite">
-              {(area ?? country).name}
-            </span>
-            <span className="text-[0.62rem] uppercase tracking-[0.28em] text-graphite-soft">
-              {regionSecondName(area ?? country, copy)}
-            </span>
+            {area?.id === 'sado' ? (
+              <span className="text-[1.75rem] font-light leading-none tracking-[0.04em] text-graphite">
+                {copy.world.mySado}
+              </span>
+            ) : (
+              <>
+                <span className="text-[1.45rem] font-light leading-none tracking-[0.16em] text-graphite">
+                  {(area ?? country).name}
+                </span>
+                <span className="text-[0.62rem] uppercase tracking-[0.28em] text-graphite-soft">
+                  {regionSecondName(area ?? country, copy)}
+                </span>
+              </>
+            )}
           </h1>
         </Layer>
       )}
