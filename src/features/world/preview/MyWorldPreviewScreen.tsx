@@ -12,13 +12,13 @@ import AppShell from '@/layouts/AppShell'
  * development builds.
  */
 export default function MyWorldPreviewScreen() {
-  const { path, enter, back } = useWorldPath()
+  const { path, enter, back, home } = useWorldPath()
   const { snapshot, discovery, ready } = useMyWorld()
 
   return (
     <AppShell>
       {ready && (
-        <MyWorld snapshot={snapshot} discovery={discovery} path={path} onEnter={enter} onBack={back} />
+        <MyWorld snapshot={snapshot} discovery={discovery} path={path} onEnter={enter} onBack={back} onHome={home} />
       )}
     </AppShell>
   )

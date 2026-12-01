@@ -33,6 +33,13 @@ type BaseMessages = {
   layers: { verified: string; memories: string; all: string }
   /** The way from the map into Community. */
   communityEntry: { title: string; second: string }
+  /** The resting globe: a line of type, and the three ways on. */
+  home: {
+    tagline: string
+    seeSado: string
+    addMemory: string
+    discoveries: string
+  }
   place: {
     notVisited: string
     visitedOn: (date: string) => string
@@ -107,6 +114,12 @@ const en: BaseMessages = {
   },
   layers: { verified: 'LINKA', memories: 'Memories', all: 'All' },
   communityEntry: { title: 'Community', second: 'Places travellers found' },
+  home: {
+    tagline: 'Memories of a journey\nbecome a map.',
+    seeSado: 'See Sado',
+    addMemory: 'Add a memory',
+    discoveries: "Everyone's discoveries",
+  },
   place: {
     notVisited: 'Not visited yet',
     visitedOn: (date) => `Touched ${date}`,
@@ -171,6 +184,12 @@ const ja: BaseMessages = {
   },
   layers: { verified: 'LINKA', memories: '思い出', all: 'すべて' },
   communityEntry: { title: 'コミュニティ', second: 'みんなが見つけた場所' },
+  home: {
+    tagline: '旅の記憶が、\n地図になる。',
+    seeSado: '佐渡を見る',
+    addMemory: '思い出を追加',
+    discoveries: 'みんなの発見',
+  },
   place: {
     notVisited: 'まだ訪れていません',
     visitedOn: (date) => `${date}にタッチ`,
@@ -235,6 +254,12 @@ const zhHans: BaseMessages = {
   },
   layers: { verified: 'LINKA', memories: '回忆', all: '全部' },
   communityEntry: { title: '社区', second: '大家发现的地方' },
+  home: {
+    tagline: '旅途的记忆，\n变成一张地图。',
+    seeSado: '看看佐渡',
+    addMemory: '添加回忆',
+    discoveries: '大家的发现',
+  },
   place: {
     notVisited: '尚未到访',
     visitedOn: (date) => `${date}触碰`,

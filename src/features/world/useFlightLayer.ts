@@ -63,7 +63,14 @@ export function useFlightLayer({
 
     const { k, tx, ty } = flightTransform(flight.from, flight.to, width, height)
     const d = flight.duration
-    const curve = 'cubic-bezier(0.45, 0, 0.2, 1)'
+    // Rush: starts moving at once and keeps gathering speed. One step stays quieter.
+    const curve = flight.rush ? 'cubic-bezier(0.32, 0.2, 0.55, 1)' : 'cubic-bezier(0.45, 0, 0.2, 1)'
+    const layerFade = flight.rush
+      ? `opacity ${Math.round(d * 0.4)}ms cubic-bezier(0.4, 0, 0.2, 1) ${Math.round(d * 0.38)}ms`
+      : `opacity ${Math.round(d * 0.5)}ms ease ${Math.round(d * 0.3)}ms`
+    const ghostFade = flight.rush
+      ? `opacity ${Math.round(d * 0.34)}ms ease-in ${Math.round(d * 0.45)}ms`
+      : `opacity ${Math.round(d * 0.5)}ms ease ${Math.round(d * 0.35)}ms`
     const copy = ghost.firstElementChild as HTMLElement | null
 
     layer.style.transition = 'none'
@@ -78,11 +85,11 @@ export function useFlightLayer({
     }
     void layer.offsetWidth // commit the start state before transitioning
 
-    layer.style.transition = `transform ${d}ms ${curve}, opacity ${Math.round(d * 0.5)}ms ease ${Math.round(d * 0.3)}ms`
+    layer.style.transition = `transform ${d}ms ${curve}, ${layerFade}`
     layer.style.transform = 'translate3d(0, 0, 0) scale(1)'
     layer.style.opacity = '1'
     if (copy) {
-      copy.style.transition = `transform ${d}ms ${curve}, opacity ${Math.round(d * 0.5)}ms ease ${Math.round(d * 0.35)}ms`
+      copy.style.transition = `transform ${d}ms ${curve}, ${ghostFade}`
       copy.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${k.toFixed(5)})`
       copy.style.opacity = '0'
     }

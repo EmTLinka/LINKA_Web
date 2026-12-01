@@ -27,7 +27,7 @@ import {
 import { boundsPoints, fitPoints, smoothstep, type View } from '@/features/world/geo/camera'
 import { kmToPx, variantOf } from '@/features/world/geo/draw'
 import { touchDepths } from '@/features/world/touchDepth'
-import { frameWorld, landPaths, project, unproject } from '@/features/world/geo/orthographic'
+import { frameHome, landPaths, project, unproject } from '@/features/world/geo/orthographic'
 import { areaAt, countryAt } from '@/features/world/geo/regions'
 import {
   NO_DISCOVERY,
@@ -57,6 +57,8 @@ type MyWorldProps = {
   path?: WorldPath
   onEnter?: (path: WorldPath) => void
   onBack?: () => void
+  /** The logo: leave an island or a country for the world map. */
+  onHome?: () => void
   /**
    * Places that can be discovered before they are visited. Production has no
    * source for these yet and passes none; the dev preview passes samples.
@@ -113,6 +115,7 @@ export default function MyWorld({
   path = NO_PATH,
   onEnter = noop,
   onBack = noop,
+  onHome = noop,
   discovery = NO_DISCOVERY,
   openPlaceId = null,
   memoryPins = NO_PINS,
@@ -157,7 +160,7 @@ export default function MyWorld({
 
   // ─── the camera ─────────────────────────────────────────────────────────────
 
-  const worldFrame = useMemo(() => frameWorld(places, width, height), [places, width, height])
+  const worldFrame = useMemo(() => frameHome(width, height), [width, height])
 
   const target = useMemo<View | null>(() => {
     if (width === 0) return null
@@ -667,7 +670,7 @@ export default function MyWorld({
       {/* The map as it was, copied at the start of a flight and zoomed away on the GPU. */}
       <div ref={ghostRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
 
-      <WorldHeader location={location} isQuiet={isQuiet} onBack={onBack} />
+      <WorldHeader location={location} isQuiet={isQuiet} onBack={onBack} onHome={onHome} />
 
       {corner && (
         <div
@@ -760,9 +763,9 @@ function countryBox(width: number, height: number) {
   return { x0: 22, y0: 150, x1: width - 22, y1: height - 118 }
 }
 
-/** The island, with room around it. */
+/** The island, large: the zoom arrives close, with just enough sea for the names. */
 function localBox(width: number, height: number) {
-  return { x0: 46, y0: 138, x1: width - 46, y1: height - 112 }
+  return { x0: 28, y0: 116, x1: width - 28, y1: height - 108 }
 }
 
 /** A tap on the island, with a margin so the small shape is not the only target. */

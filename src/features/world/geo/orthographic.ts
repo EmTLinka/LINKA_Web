@@ -60,6 +60,21 @@ export function unproject(frame: WorldFrame, x: number, y: number): { lng: numbe
 }
 
 /**
+ * The globe as Home shows it: the whole sphere, centred on the screen, Japan
+ * near the middle of the disc. Touches still paint on it; they do not pull
+ * the camera in.
+ */
+export function frameHome(width: number, height: number): WorldFrame {
+  return {
+    cx: width / 2,
+    cy: height / 2,
+    r: Math.min(width * 0.46, height * 0.4),
+    lng0: 136,
+    lat0: 32,
+  }
+}
+
+/**
  * Choose the frame for a set of places.
  *
  *   none : the quiet world, large and resting low on the screen

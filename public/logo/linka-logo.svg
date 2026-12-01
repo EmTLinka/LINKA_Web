@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="104 140 830 256" role="img" aria-label="LINKA :)))">
+  <g fill="#304d60">
+    <path d="M108 198H123.5V314.5H191V329H108Z"/>
+    <path d="M221 198H237V329H221Z"/>
+    <path d="M273.8 198H291.5L367 295.5V198H382.2V329H365L289 231V329H273.8Z"/>
+    <path d="M418 198H433.5V255L494 198H518.5L466 257L520.5 329H500L449 263L433.5 280V329H418Z"/>
+    <path d="M599.5 198H619L682.5 329H665.5L609.3 216L555 329H538Z"/>
+    <ellipse cx="610" cy="287.5" rx="9" ry="5.6" opacity=".82"/>
+    <circle cx="735.5" cy="234.5" r="9.8"/>
+    <circle cx="736" cy="301.5" r="9"/>
+  </g>
+  <g fill="none" stroke="#304d60" stroke-width="13.2" stroke-linecap="round">
+    <path d="M782.5 191A153 153 0 0 1 781.5 345"/>
+    <path d="M836.3 169A190 190 0 0 1 834.3 367"/>
+    <path d="M887.3 149A217 217 0 0 1 885.5 388"/>
+  </g>
+</svg>
