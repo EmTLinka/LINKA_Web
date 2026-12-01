@@ -14,8 +14,6 @@ type BaseMessages = {
     title: string
     /** Zero touches only — a whisper, not an empty state. */
     quiet: string
-    /** The Sado map's own title. The island on Japan's map stays 佐渡. */
-    mySado: string
   }
   a11y: {
     world: string
@@ -114,7 +112,7 @@ type BaseMessages = {
 }
 
 const en: BaseMessages = {
-  world: { title: 'My World', quiet: 'Your world appears where you touch.', mySado: 'My Sado' },
+  world: { title: 'My World', quiet: 'Your world appears where you touch.' },
   a11y: {
     world: 'Your world',
     quietWorld: 'Your world has not been revealed yet.',
@@ -196,7 +194,7 @@ const en: BaseMessages = {
 }
 
 const ja: BaseMessages = {
-  world: { title: 'マイワールド', quiet: 'タッチした場所から、あなたの世界が現れます。', mySado: '私の佐渡' },
+  world: { title: 'マイワールド', quiet: 'タッチした場所から、あなたの世界が現れます。' },
   a11y: {
     world: 'あなたの世界',
     quietWorld: 'あなたの世界はまだ現れていません。',
@@ -278,7 +276,7 @@ const ja: BaseMessages = {
 }
 
 const zhHans: BaseMessages = {
-  world: { title: '我的世界', quiet: '你触碰过的地方，会成为你的世界。', mySado: '我的佐渡' },
+  world: { title: '我的世界', quiet: '你触碰过的地方，会成为你的世界。' },
   a11y: {
     world: '你的世界',
     quietWorld: '你的世界还没有显现。',

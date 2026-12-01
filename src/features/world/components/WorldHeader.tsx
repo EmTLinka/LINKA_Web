@@ -25,6 +25,7 @@ export default function WorldHeader({ location, onBack, onHome }: WorldHeaderPro
   const copy = useMessages()
   const country = location.level === 0 ? null : location.country
   const area = location.level === 2 ? location.area : null
+  const mapTitle = area ? copy.localMaps[area.id] : undefined
 
   return (
     <header className="pointer-events-none absolute inset-x-0 top-0 px-7 pt-[max(2.25rem,env(safe-area-inset-top))]">
@@ -81,9 +82,9 @@ export default function WorldHeader({ location, onBack, onHome }: WorldHeaderPro
           </button>
 
           <h1 className="mt-0.5 flex items-baseline gap-3">
-            {area?.id === 'sado' ? (
+            {mapTitle ? (
               <span className="text-[1.75rem] font-light leading-none tracking-[0.04em] text-graphite">
-                {copy.world.mySado}
+                {mapTitle}
               </span>
             ) : (
               <>
