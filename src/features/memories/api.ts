@@ -385,9 +385,13 @@ export async function deletePastMemory(memory: MemoryRecord): Promise<void> {
   if (memory.kind !== 'past') throw new Error('Only a journal entry can be deleted.')
   const supabase = await getSupabase()
   const paths = memory.memory_photos.flatMap((p) => [p.storage_path, thumbPathOf(p.storage_path)])
+  // `m/<memory id>/` may be deleted only while this row still exists
+  // (`memory_photo_folder_owned`). Storage refuses the key afterwards and
+  // returns an empty list instead of an error, which would leave the files.
+  // A failed removal must not keep the journal entry.
+  if (paths.length > 0) await supabase.storage.from(BUCKET).remove(paths).catch(() => {})
   const { error } = await supabase.from('memories').delete().eq('id', memory.id)
   if (error) throw error
-  if (paths.length > 0) await supabase.storage.from(BUCKET).remove(paths).catch(() => {})
 }
 
 const signed = new Map<string, { url: string; expires: number }>()
