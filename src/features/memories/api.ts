@@ -1,7 +1,7 @@
 import { onPrivateReset } from '@/data/store'
 import { preparePhoto, randomName, thumbPathOf } from '@/features/memories/photos'
 import type { Mood } from '@/lib/i18n/journeyMessages'
-import { getSupabase } from '@/lib/supabase'
+import { getSupabase, type LinkaSupabaseClient } from '@/lib/supabase'
 import type { Tables, TablesUpdate } from '@/types/database.types'
 
 /**
@@ -315,19 +315,55 @@ export async function setMemoryVisibility(id: string, visibility: 'private'): Pr
 }
 
 /**
+ * Every file this journal entry owns.
+ *
+ * The photograph rows name the pictures, including older keys that start with
+ * the account id. A file under `m/<memory id>/` can also exist without a row —
+ * an upload that never got its row — and that folder can be removed only
+ * while the memory row still exists.
+ */
+async function pathsForMemory(supabase: LinkaSupabaseClient, memory: MemoryRecord): Promise<string[]> {
+  const paths = new Set<string>()
+  for (const photo of memory.memory_photos) {
+    paths.add(photo.storage_path)
+    paths.add(thumbPathOf(photo.storage_path))
+  }
+  const folder = `m/${memory.id}`
+  const limit = 100
+  for (let offset = 0; ; offset += limit) {
+    const { data, error } = await supabase.storage.from(BUCKET).list(folder, {
+      limit,
+      offset,
+      sortBy: { column: 'name', order: 'asc' },
+    })
+    if (error) throw error
+    const files = data ?? []
+    for (const file of files) {
+      // A folder has no object id. A leading dot is the bucket's own placeholder.
+      if (!file.id || !file.name || file.name.startsWith('.')) continue
+      paths.add(`${folder}/${file.name}`)
+    }
+    if (files.length < limit) break
+  }
+  return [...paths]
+}
+
+/**
  * Delete a past journal entry and its photos. (A verified visit is not
  * deleted: the visit stays, and clearing its memory removes the words, the
  * mood and the photos.)
+ *
+ * Files go first. `remove` does not throw when Storage refuses: the refusal
+ * is `error`, and the row has to stay so a retry can still reach `m/<id>/`.
  */
 export async function deletePastMemory(memory: MemoryRecord): Promise<void> {
   if (memory.kind !== 'past') throw new Error('Only a journal entry can be deleted.')
   const supabase = await getSupabase()
-  const paths = memory.memory_photos.flatMap((p) => [p.storage_path, thumbPathOf(p.storage_path)])
-  // `m/<memory id>/` may be deleted only while this row still exists
-  // (`memory_photo_folder_owned`). Storage refuses the key afterwards and
-  // returns an empty list instead of an error, which would leave the files.
-  // A failed removal must not keep the journal entry.
-  if (paths.length > 0) await supabase.storage.from(BUCKET).remove(paths).catch(() => {})
+  const paths = await pathsForMemory(supabase, memory)
+  if (paths.length > 0) {
+    const { error } = await supabase.storage.from(BUCKET).remove(paths)
+    if (error) throw error
+  }
   const { error } = await supabase.from('memories').delete().eq('id', memory.id)
   if (error) throw error
 }

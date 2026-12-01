@@ -193,8 +193,6 @@ export default function App() {
                     </Suspense>
                   }
                 />
-                {/* Reviews are folded into memories for now. */}
-                <Route path="/reviews" element={<Navigate to="/moments/new" replace />} />
                 <Route
                   path="/community/suggest"
                   element={
