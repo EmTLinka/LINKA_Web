@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+import MemoryDraftNotice from '@/features/memories/MemoryDraftNotice'
 import { useMessages } from '@/lib/i18n/useMessages'
 import { CommunityScreen, PastMemoryScreen } from '@/routes/lazyScreens'
 
@@ -15,6 +16,7 @@ export default function GlobeHome({ onSeeSado }: { onSeeSado: () => void }) {
     <div className="pointer-events-none absolute inset-0 z-10">
       <div className="absolute inset-x-0 bottom-[max(6.75rem,16%)] flex translate-y-[50px] justify-center px-6">
         <div className="flex w-full max-w-[16.5rem] flex-col items-center gap-2.5">
+          <MemoryDraftNotice variant="overlay" />
           <button type="button" onClick={onSeeSado} className={`${button} bg-graphite text-paper-lit shadow-[0_10px_22px_-14px_rgba(51,48,43,0.85)]`}>
             {t.seeSado} <span aria-hidden>→</span>
           </button>

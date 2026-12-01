@@ -54,6 +54,13 @@ type BaseMessages = {
     addMemory: string
     discoveries: string
   }
+  /** An unfinished journal entry kept on this device. */
+  draft: {
+    notice: string
+    continue: string
+    dismiss: string
+    resumed: string
+  }
   place: {
     notVisited: string
     visitedOn: (date: string) => string
@@ -146,6 +153,12 @@ const en: BaseMessages = {
     addMemory: 'Add a memory',
     discoveries: "Everyone's discoveries",
   },
+  draft: {
+    notice: 'An unfinished memory is waiting',
+    continue: 'Continue writing',
+    dismiss: 'Discard the draft',
+    resumed: 'Continuing a draft kept on this device',
+  },
   place: {
     notVisited: 'Not visited yet',
     visitedOn: (date) => `Touched ${date}`,
@@ -228,6 +241,12 @@ const ja: BaseMessages = {
     addMemory: '思い出を追加',
     discoveries: 'みんなの発見',
   },
+  draft: {
+    notice: '書きかけの思い出があります',
+    continue: '続きを書く',
+    dismiss: '下書きを消す',
+    resumed: 'この端末に残した下書きの続きです',
+  },
   place: {
     notVisited: 'まだ訪れていません',
     visitedOn: (date) => `${date}にタッチ`,
@@ -309,6 +328,12 @@ const zhHans: BaseMessages = {
     seeSado: '看看佐渡',
     addMemory: '添加回忆',
     discoveries: '大家的发现',
+  },
+  draft: {
+    notice: '有一篇未写完的回忆',
+    continue: '继续写',
+    dismiss: '删除草稿',
+    resumed: '继续写保存在这台设备上的草稿',
   },
   place: {
     notVisited: '尚未到访',

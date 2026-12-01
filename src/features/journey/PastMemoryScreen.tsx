@@ -9,6 +9,8 @@ import { readPhotoMetadata } from '@/features/journal/photoMetadata'
 import { submitSuggestion } from '@/features/community/api'
 import SignInGate from '@/features/journey/SignInGate'
 import { addMemoryPhoto, savePastMemory, type MemoryRecord } from '@/features/memories/api'
+import { discardMemoryDraft, loadDraftPhotos, type MemoryDraftText } from '@/features/memories/draft'
+import { useMemoryDraft, usePersistMemoryDraft } from '@/features/memories/useMemoryDraft'
 import { formatDistance, straightLineMeters } from '@/features/places/nearby'
 import AppShell from '@/layouts/AppShell'
 import { cn } from '@/lib/cn'
@@ -45,12 +47,16 @@ type Precision = 'day' | 'month' | 'year'
  *
  * Saved as `kind = 'past'` with no visit — it cannot colour the map, count
  * as a verified place or change progress.
+ *
+ * Until it is saved, a new entry stays on this device for 30 days. The globe
+ * home says so, and opening the form again continues from that draft.
  */
 export default function PastMemoryScreen() {
   const { id } = useParams()
   const cc = useCommunityMessages()
-  const { session } = useAuth()
+  const { session, user } = useAuth()
   const memories = useMyMemories()
+  const draft = useMemoryDraft(!id && user ? user.id : null)
   const existing = id ? (memories.data?.find((m) => m.id === id && m.kind === 'past') ?? null) : null
 
   return (
@@ -79,7 +85,7 @@ export default function PastMemoryScreen() {
               <p className="mt-16 text-center text-[0.86rem] font-light text-graphite-soft">{cc.diary.notFound}</p>
             </>
           ) : (
-            <PastMemoryForm key={existing?.id ?? 'new'} existing={existing} />
+            <PastMemoryForm key={existing?.id ?? 'new'} existing={existing} draft={existing ? null : draft} />
           )}
         </div>
       </div>
@@ -87,7 +93,7 @@ export default function PastMemoryScreen() {
   )
 }
 
-function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
+function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; draft: MemoryDraftText | null }) {
   const copy = useMessages()
   const cc = useCommunityMessages()
   const t = cc.addPast
@@ -99,28 +105,33 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
   // From a place's page: "Add a memory of this place" arrives with it chosen.
   const [params] = useSearchParams()
   const fromPage = params.get('place')
+  // The first render's draft. Later saves refresh the stored copy and must not reset the form.
+  const initialDraft = useRef(existing ? null : draft).current
+  const resumed = initialDraft !== null
+  const savedAway = useRef(false)
 
   const [photos, setPhotos] = useState<Picked[]>([])
+  const [photosReady, setPhotosReady] = useState(!initialDraft?.photoCount)
   const [hint, setHint] = useState<Hint | null>(null)
   const [readNothing, setReadNothing] = useState(false)
-  const [placeId, setPlaceId] = useState<string | null>(existing?.place_id ?? null)
-  const [prefilled, setPrefilled] = useState(false)
+  const [placeId, setPlaceId] = useState<string | null>(existing?.place_id ?? initialDraft?.placeId ?? null)
+  const [prefilled, setPrefilled] = useState(resumed)
   if (!existing && !prefilled && fromPage && index) {
     setPrefilled(true)
     const place = index.bySlug.get(fromPage)
     if (place?.kind === 'destination') setPlaceId(place.id)
   }
-  const [label, setLabel] = useState(existing?.place_label ?? '')
+  const [label, setLabel] = useState(existing?.place_label ?? initialDraft?.label ?? '')
   const [query, setQuery] = useState('')
-  const [precision, setPrecision] = useState<Precision>((existing?.date_precision as Precision | undefined) ?? 'day')
-  const [date, setDate] = useState(existing?.remembered_on ?? '')
-  const [mood, setMood] = useState<Mood | null>(existing?.mood ?? null)
-  const [note, setNote] = useState(existing?.note ?? '')
+  const [precision, setPrecision] = useState<Precision>((existing?.date_precision as Precision | undefined) ?? initialDraft?.precision ?? 'day')
+  const [date, setDate] = useState(existing?.remembered_on ?? initialDraft?.date ?? '')
+  const [mood, setMood] = useState<Mood | null>(existing?.mood ?? initialDraft?.mood ?? null)
+  const [note, setNote] = useState(existing?.note ?? initialDraft?.note ?? '')
   const [placeOpen, setPlaceOpen] = useState(false)
-  const [idea, setIdea] = useState(existing?.idea ?? '')
+  const [idea, setIdea] = useState(existing?.idea ?? initialDraft?.idea ?? '')
   const [ideaOpen, setIdeaOpen] = useState(true)
   const [examplesOpen, setExamplesOpen] = useState(true)
-  const [sendAnon, setSendAnon] = useState(false)
+  const [sendAnon, setSendAnon] = useState(initialDraft?.sendAnon ?? false)
   const [state, setState] = useState<'idle' | 'saving' | 'uploading' | 'failed'>('idle')
   const [uploaded, setUploaded] = useState(0)
   const [whereError, setWhereError] = useState(false)
@@ -132,6 +143,28 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
     previews.current = photos
   }, [photos])
   useEffect(() => () => previews.current.forEach((p) => URL.revokeObjectURL(p.src)), [])
+  useEffect(() => {
+    const count = initialDraft?.photoCount ?? 0
+    if (!count || !user?.id) return
+    let active = true
+    void loadDraftPhotos(user.id).then((files) => {
+      if (!active) return
+      setPhotos(files.map((file) => ({ key: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`, src: URL.createObjectURL(file), file })))
+      setPhotosReady(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [initialDraft, user?.id])
+  usePersistMemoryDraft({
+    userId: user?.id,
+    active: !existing,
+    restored: resumed,
+    settled: photosReady && (resumed || !fromPage || index !== undefined),
+    pause: savedAway,
+    fields: { placeId, label, precision, date, mood, note, idea, sendAnon },
+    photos: photos.map((photo) => photo.file),
+  })
 
   // Destinations only (not regions), as the place picker offers them.
   const places = useMemo(() => (index?.all ?? []).filter((p) => p.kind === 'destination'), [index])
@@ -206,7 +239,12 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
         idea,
         visibility: 'private',
       })
-      if (user) memorySaved(user.id, memory)
+      // The entry is a memory now. The device draft must not keep offering it.
+      savedAway.current = true
+      if (user) {
+        memorySaved(user.id, memory)
+        discardMemoryDraft(user.id)
+      }
       let failed = 0
       if (photos.length > 0 && user) {
         setState('uploading')
@@ -286,6 +324,7 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
         <BackLink to={existing ? `/moments/${existing.id}` : '/moments'} label={cc.diary.back} />
         <h1 className="text-[1.05rem] tracking-[0.12em] text-graphite">{existing ? f.editTitle : t.title}</h1>
       </header>
+      {resumed && <p className="mt-3 text-center text-[0.72rem] font-light leading-relaxed text-graphite-soft">{copy.draft.resumed}</p>}
 
       {!existing && (
         <section className="mt-4">

@@ -9,6 +9,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import SignInGate from '@/features/journey/SignInGate'
 import { useJourney } from '@/features/journey/useJourney'
 import { deletePastMemory, removeMemoryPhoto, saveMemory } from '@/features/memories/api'
+import MemoryDraftNotice from '@/features/memories/MemoryDraftNotice'
 import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import AppShell from '@/layouts/AppShell'
 import { MOOD_EMOJI, type Mood } from '@/lib/i18n/journeyMessages'
@@ -104,6 +105,8 @@ export default function MomentsScreen() {
               </Link>
             )}
           </div>
+
+          <MemoryDraftNotice variant="page" />
 
           {!session && <SignInGate />}
 
