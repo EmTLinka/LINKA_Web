@@ -74,7 +74,7 @@ export default function PlaceMemorySheet({
     <section
       role="dialog"
       aria-label={place.name}
-      className="absolute inset-x-3 z-30 flex max-h-[74dvh] flex-col overflow-hidden rounded-2xl bg-paper-lit pb-4 shadow-[0_0_0_0.5px_rgba(51,48,43,0.07),0_12px_36px_-14px_rgba(80,112,128,0.3)] bottom-[calc(4.9rem+env(safe-area-inset-bottom))]"
+      className="absolute bottom-[calc(4.9rem+env(safe-area-inset-bottom))] left-1/2 z-30 flex w-3/4 max-h-[74dvh] -translate-x-1/2 flex-col overflow-hidden rounded-2xl bg-paper-lit pb-4 shadow-[0_0_0_0.5px_rgba(51,48,43,0.07),0_12px_36px_-14px_rgba(80,112,128,0.3)]"
     >
       <header className="flex items-start gap-3 px-4 pb-3 pt-4">
         <span className={cn('size-14 shrink-0 overflow-hidden rounded-xl', thumb ? 'bg-white' : 'bg-[#d7ebc8]')}>

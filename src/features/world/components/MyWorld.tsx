@@ -336,23 +336,18 @@ export default function MyWorld({
       ? discovery.filter((place) => areaOf(country, place)?.id === shownArea.id)
       : []
   }, [discovery, shownArea])
-  // Published places from the database. Visited ones are the marks above;
-  // the rest are drawn at every scale, on the same hardcoded coast.
+  // Published places from the database. Visited ones are the marks above.
+  // The open circles are only readable on the island: at country scale they
+  // pile onto the same shore and show through the map.
   const discoverable = useMemo(() => {
-    if (view === null) return []
+    if (view === null || location.level !== 2) return []
     const visited = new Set(places.map((place) => place.id))
-    let candidates = discovery.filter(({ id }) => !visited.has(id))
-    if (location.level === 1) {
-      const countryId = location.country.id
-      candidates = candidates.filter((place) => countryOf(place)?.id === countryId)
-    } else if (location.level === 2) {
-      const inArea = new Set(areaDiscovery.map((place) => place.id))
-      candidates = candidates.filter((place) => inArea.has(place.id))
-    }
-    return candidates
+    const inArea = new Set(areaDiscovery.map((place) => place.id))
+    return discovery
+      .filter(({ id }) => !visited.has(id) && inArea.has(id))
       .map((place) => ({ place, at: project(view, place.lng, place.lat) }))
       .filter(({ at }) => at.visible && onScreen(at, width, height))
-  }, [areaDiscovery, discovery, location, places, view, width, height])
+  }, [areaDiscovery, discovery, location.level, places, view, width, height])
 
   // The journal's memories in this area, beside (never on) the land's colour.
   const areaMemories = useMemo(() => {
