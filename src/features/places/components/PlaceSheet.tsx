@@ -3,7 +3,6 @@ import { type ReactNode } from 'react'
 import type { RegionProgress } from '@/data/journey'
 import type { PlaceExtras } from '@/data/places'
 import NearbyPlaces, { type NearbyPlace } from '@/features/places/components/NearbyPlaces'
-import PlaceGallery from '@/features/places/components/PlaceGallery'
 import PlaceHero from '@/features/places/components/PlaceHero'
 import PlaceSafety, { type SafetyScope } from '@/features/places/components/PlaceSafety'
 import type { Hero, LocalizedText, Practical } from '@/features/places/localize'
@@ -60,11 +59,7 @@ type PlaceSheetProps = {
   children?: ReactNode
   /** Curated things to do, shown after the official links. */
   activities?: readonly { title: string; detail: string }[]
-  /**
-   * When set, the photograph opens into the memories this place was offered.
-   * A sideways drag moves through them. Omitted, only the place's own
-   * photograph is shown.
-   */
+  /** Set on a real place page. The name sits on the photograph. */
   placeId?: string | null
 }
 
@@ -109,25 +104,17 @@ export default function PlaceSheet({
 
   return (
     <article className="text-graphite">
-      {placeId ? (
-        <PlaceGallery
-          placeId={placeId}
-          hero={place.hero}
-          priority={heroPriority}
-          tabIndex={tabIndex}
-          overlay={
-            <PlaceIdentity
-              place={place}
-              visitedOn={visitedOn}
-              locale={locale}
-              onPhoto
-              fallbacks={fallbacks}
-            />
-          }
-        />
-      ) : (
-        place.hero && <PlaceHero hero={place.hero} priority={heroPriority} tabIndex={tabIndex} />
+      {place.hero && placeId && (
+        <div className="relative mx-5 mt-4 overflow-hidden rounded-2xl bg-[#e9e4da]">
+          <div className="relative aspect-[16/10]">
+            <PlaceHero hero={place.hero} priority={heroPriority} tabIndex={tabIndex} fill />
+          </div>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/60 to-transparent px-4 pb-4 pt-20">
+            <PlaceIdentity place={place} visitedOn={visitedOn} locale={locale} onPhoto fallbacks={fallbacks} />
+          </div>
+        </div>
       )}
+      {place.hero && !placeId && <PlaceHero hero={place.hero} priority={heroPriority} tabIndex={tabIndex} />}
 
       <div className={cn('px-5', place.hero || placeId ? 'pt-4' : 'pt-5')}>
         {notice}
@@ -137,7 +124,7 @@ export default function PlaceSheet({
           </div>
         )}
 
-        {!placeId && (
+        {!(place.hero && placeId) && (
           <PlaceIdentity place={place} visitedOn={visitedOn} locale={locale} fallbacks={fallbacks} />
         )}
 

@@ -116,7 +116,6 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
   const [date, setDate] = useState(existing?.remembered_on ?? '')
   const [mood, setMood] = useState<Mood | null>(existing?.mood ?? null)
   const [note, setNote] = useState(existing?.note ?? '')
-  const [shared, setShared] = useState(existing?.visibility === 'public')
   const [placeOpen, setPlaceOpen] = useState(false)
   const [idea, setIdea] = useState(existing?.idea ?? '')
   const [ideaOpen, setIdeaOpen] = useState(true)
@@ -205,7 +204,7 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
         note,
         mood,
         idea,
-        visibility: placeId && shared ? 'public' : 'private',
+        visibility: 'private',
       })
       if (user) memorySaved(user.id, memory)
       let failed = 0
@@ -224,8 +223,6 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
         }
       }
       // A photo that could not be added can be added again on the page itself, which says so.
-      const asked = placeId && shared ? 'public' : 'private'
-      const shareSkipped = Boolean(placeId && memory.visibility !== asked)
       // Consent sends the idea alone. The diary note stays on the memory.
       let suggestionSkipped = false
       const ideaText = idea.trim()
@@ -249,7 +246,7 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
       }
       navigate(`/moments/${memory.id}`, {
         replace: true,
-        state: failed > 0 || shareSkipped || suggestionSkipped ? { photosFailed: failed || undefined, shareSkipped, suggestionSkipped } : null,
+        state: failed > 0 || suggestionSkipped ? { photosFailed: failed || undefined, suggestionSkipped } : null,
       })
     } catch {
       setState('failed')
@@ -374,10 +371,7 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setPlaceId(null)
-                    setShared(false)
-                  }}
+                  onClick={() => setPlaceId(null)}
                   className="min-h-10 shrink-0 rounded-full px-3.5 text-[0.72rem] text-graphite ring-1 ring-graphite/20"
                 >
                   {f.change}
@@ -563,20 +557,6 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
         )}
       </section>
 
-      <label className="relative mt-4 inline-flex">
-        <LockIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <select
-          value={placeId && shared ? 'place' : 'private'}
-          onChange={(event) => setShared(event.target.value === 'place')}
-          aria-label={t.onlyMe}
-          className="appearance-none rounded-full bg-white py-2.5 pl-9 pr-8 text-[0.86rem] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/10 outline-none"
-        >
-          <option value="private">{t.onlyMe}</option>
-          {placeId && <option value="place">{t.onPlace}</option>}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-      </label>
-
       {!existing && (
         <label className="mt-4 flex items-center gap-2.5 text-[0.84rem] text-graphite">
           <input
@@ -664,15 +644,6 @@ function ChevronDown({ className }: { className?: string }) {
   return (
     <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 text-graphite-soft', className)}>
       <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-function LockIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 text-[#e0a15a]', className)}>
-      <rect x="6" y="11" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   )
 }
