@@ -146,14 +146,6 @@ export default function PlaceMemorySheet({
                     </span>
                     <span className="min-w-0 flex-1">
                       {line && <span className="block truncate text-[0.92rem] text-graphite">{line}</span>}
-                      <span
-                        className={cn(
-                          'mt-1 inline-block rounded-full px-2.5 py-0.5 text-[0.68rem]',
-                          memory.visibility === 'public' ? 'bg-[#d7ebc8] text-graphite' : 'bg-graphite/8 text-graphite-soft',
-                        )}
-                      >
-                        {memory.visibility === 'public' ? copy.memoryMap.published : copy.memoryMap.onlyMe}
-                      </span>
                     </span>
                     <span aria-hidden className="text-graphite-faint">›</span>
                   </Link>

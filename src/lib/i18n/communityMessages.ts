@@ -110,8 +110,12 @@ export type CommunityMessages = {
     addPlaceLater: string
     dateEmpty: string
     notePrompt: string
-    wishPlaceholder: string
-    wishes: { guide: string; rest: string; restroom: string; food: string; other: string }
+    ideaTitle: string
+    ideaPrompt: string
+    ideaPlaceholder: string
+    ideaExamplesLabel: string
+    ideaExamples: readonly [string, string, string]
+    ideaPrivate: string
     onlyMe: string
     onPlace: string
     sendAnonymously: string
@@ -273,14 +277,16 @@ const en: CommunityMessages = {
     addPlaceLater: 'Add a place (you can do this later)',
     dateEmpty: 'Year / month / day',
     notePrompt: 'What was that time like?',
-    wishPlaceholder: 'I wish this place had…',
-    wishes: {
-      guide: 'A sign or a guide',
-      rest: 'Somewhere to rest',
-      restroom: 'A restroom',
-      food: 'Somewhere to eat',
-      other: 'Something else',
-    },
+    ideaTitle: 'If this place had…',
+    ideaPrompt: 'A small idea that would make this place easier to enjoy? Even a single line.',
+    ideaPlaceholder: 'A sign in English, and more people could find their way.',
+    ideaExamplesLabel: 'Examples',
+    ideaExamples: [
+      'A sign in English, and more people could find their way.',
+      'A small sign toward the entrance, and it would be easier to find.',
+      'Knowing how to check the next bus would help.',
+    ],
+    ideaPrivate: 'An idea you have not agreed to share stays with you. Publishing the diary does not publish it.',
     onlyMe: 'Only me',
     onPlace: 'On this place',
     sendAnonymously: 'Send the suggestion to the area, anonymously',
@@ -416,14 +422,16 @@ const ja: CommunityMessages = {
     addPlaceLater: '場所を追加（あとでもOK）',
     dateEmpty: '年/月/日',
     notePrompt: 'どんな時間でしたか？',
-    wishPlaceholder: 'ここに、こんなものがあったら。',
-    wishes: {
-      guide: '案内があったら',
-      rest: '休める場所があったら',
-      restroom: 'トイレがあったら',
-      food: '食べられる場所があったら',
-      other: 'その他',
-    },
+    ideaTitle: 'ここに、こんなものがあったら。',
+    ideaPrompt: 'この場所をもっと楽しむための、小さなアイデアはありますか？もしあれば、ひとことだけでも。',
+    ideaPlaceholder: '案内板に英語があると、もっと知れそう。',
+    ideaExamplesLabel: '例',
+    ideaExamples: [
+      '案内板に英語があると、もっと知れそう。',
+      '入口への小さな標識があると、見つけやすそう。',
+      '次のバスの調べ方が分かると、助かりそう。',
+    ],
+    ideaPrivate: '同意しない提案は、あなただけが読めます。日記を公開しても提案は公開されません。',
     onlyMe: '自分だけ',
     onPlace: 'この場所に載せる',
     sendAnonymously: '提案を匿名で地域に届ける',
@@ -559,14 +567,16 @@ const zhHans: CommunityMessages = {
     addPlaceLater: '添加地点（之后也可以）',
     dateEmpty: '年/月/日',
     notePrompt: '那是一段怎样的时间？',
-    wishPlaceholder: '如果这里有这样的东西就好了。',
-    wishes: {
-      guide: '如果有指引',
-      rest: '如果有地方可以休息',
-      restroom: '如果有洗手间',
-      food: '如果有地方可以吃东西',
-      other: '其他',
-    },
+    ideaTitle: '如果这里有这样的东西就好了。',
+    ideaPrompt: '有什么能让这个地方更好玩的小想法吗？哪怕只有一句话。',
+    ideaPlaceholder: '如果指示牌上有英语，也许会更容易了解。',
+    ideaExamplesLabel: '例子',
+    ideaExamples: [
+      '如果指示牌上有英语，也许会更容易了解。',
+      '如果入口有一块小标志，也许会更容易找到。',
+      '如果能查到下一班巴士，会帮上忙。',
+    ],
+    ideaPrivate: '没有同意公开的想法只有你能看到。即使公开日记，这个想法也不会公开。',
     onlyMe: '仅自己',
     onPlace: '显示在这个地点',
     sendAnonymously: '匿名把建议送给当地',

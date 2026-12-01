@@ -43,30 +43,13 @@ export type Database = {
           },
         ]
       }
-      community_rate_limits: {
-        Row: {
-          action: string
-          max_count: number
-          window_length: string
-        }
-        Insert: {
-          action: string
-          max_count: number
-          window_length: string
-        }
-        Update: {
-          action?: string
-          max_count?: number
-          window_length?: string
-        }
-        Relationships: []
-      }
       memories: {
         Row: {
           cover_photo_id: string | null
           created_at: string
           date_precision: string
           id: string
+          idea: string | null
           kind: string
           mood: string | null
           note: string | null
@@ -84,6 +67,7 @@ export type Database = {
           created_at?: string
           date_precision?: string
           id?: string
+          idea?: string | null
           kind?: string
           mood?: string | null
           note?: string | null
@@ -101,6 +85,7 @@ export type Database = {
           created_at?: string
           date_precision?: string
           id?: string
+          idea?: string | null
           kind?: string
           mood?: string | null
           note?: string | null
@@ -1318,17 +1303,6 @@ export type Database = {
           touch_event_id: string
           touched_at: string
           visit_id: string
-        }[]
-      }
-      shared_memory_photos: {
-        Args: { p_place_id: string }
-        Returns: {
-          height: number
-          id: string
-          memory_id: string
-          position: number
-          storage_path: string
-          width: number
         }[]
       }
       resolve_touch_point: {

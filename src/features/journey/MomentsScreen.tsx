@@ -9,6 +9,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import SignInGate from '@/features/journey/SignInGate'
 import { useJourney } from '@/features/journey/useJourney'
 import { deletePastMemory, removeMemoryPhoto, saveMemory } from '@/features/memories/api'
+import MemoryDraftNotice from '@/features/memories/MemoryDraftNotice'
 import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import AppShell from '@/layouts/AppShell'
 import { MOOD_EMOJI, type Mood } from '@/lib/i18n/journeyMessages'
@@ -104,6 +105,8 @@ export default function MomentsScreen() {
               </Link>
             )}
           </div>
+
+          <MemoryDraftNotice variant="page" />
 
           {!session && <SignInGate />}
 
@@ -204,7 +207,6 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
   const name = entry.kind === 'visit' ? entry.place.name : (entry.place?.name ?? entry.label ?? '')
   const written = Boolean(memory?.note?.trim() || memory?.mood)
   const hasPhotos = (memory?.memory_photos.length ?? 0) > 0
-  const shared = memory?.visibility === 'public'
   const date = dayLabel(entry, locale)
   const mapHref = place ? worldHref(worldPathOf(place), place.slug) : null
   const writeHref = entry.kind === 'past' ? `/moments/${entry.id}/edit` : `/moments/${entry.id}`
@@ -222,7 +224,6 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
         const saved = await saveMemory(memory, { visitId: entry.visit.id, placeId: entry.visit.place_id }, {
           note: '',
           mood: null,
-          visibility: memory.visibility === 'public' ? 'public' : 'private',
         })
         const left = [...memory.memory_photos]
         try {
@@ -259,14 +260,10 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[0.78rem] text-graphite">
-        {shared ? (
-          <span className="rounded-full bg-[#d7ebc8] px-2.5 py-1">{cc.diary.published}</span>
-        ) : (
-          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-graphite/10">
-            <LockIcon />
-            {cc.addPast.onlyMe}
-          </span>
-        )}
+        <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-graphite/10">
+          <LockIcon />
+          {cc.addPast.onlyMe}
+        </span>
         {entry.kind === 'visit' ? (
           <span>
             <span aria-hidden className="touchpoint-mark mr-1">:)))</span>

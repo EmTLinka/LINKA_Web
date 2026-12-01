@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 
 import { resetPrivateData } from '@/data/store'
 import { AuthContext, type AuthContextValue } from '@/features/auth/AuthContext'
+import { discardAllMemoryDrafts } from '@/features/memories/draft'
 import { getSupabase } from '@/lib/supabase'
 
 /**
@@ -23,10 +24,15 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
     // Whenever the account changes — signed out, signed in, or a different
     // person — everything private cached for the previous one is dropped
-    // before the new session is published.
+    // before the new session is published, including an unfinished memory
+    // kept only on this device. The first restore does not: a reload is not
+    // a sign-out.
     const setSession = (next: Session | null) => {
       const nextUserId = next?.user.id ?? null
-      if (userIdRef.current !== undefined && userIdRef.current !== nextUserId) resetPrivateData()
+      if (userIdRef.current !== undefined && userIdRef.current !== nextUserId) {
+        resetPrivateData()
+        discardAllMemoryDrafts()
+      }
       userIdRef.current = nextUserId
       setSessionState(next)
     }

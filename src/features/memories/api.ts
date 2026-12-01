@@ -1,17 +1,14 @@
 import { onPrivateReset } from '@/data/store'
 import { preparePhoto, randomName, thumbPathOf } from '@/features/memories/photos'
 import type { Mood } from '@/lib/i18n/journeyMessages'
-import { getSupabase } from '@/lib/supabase'
+import { getSupabase, type LinkaSupabaseClient } from '@/lib/supabase'
 import type { Tables, TablesUpdate } from '@/types/database.types'
 
 /**
  * A person's own memories: the note, the mood and the photographs of a visit.
  *
- * A memory is private unless its author marks it public. RLS lets a user read
- * and write only their own rows. Anyone may read the photographs of a public
- * memory — not its note, mood, dates, author or visit — and sign a URL for
- * one of those photographs. Every other object in `memory-photos` stays in
- * that user's folder.
+ * A memory stays with its author. RLS lets a user read and write only their
+ * own rows. Photographs are shown through short-lived signed URLs.
  */
 
 export type MemoryPhotoRow = Pick<Tables<'memory_photos'>, 'id' | 'storage_path' | 'width' | 'height' | 'position'>
@@ -44,6 +41,7 @@ export type MemoryRecord = Pick<
   | 'remembered_on'
   | 'date_precision'
   | 'visibility'
+  | 'idea'
 > & {
   /** Present once the mood migration is applied. */
   mood?: Mood | null
@@ -65,55 +63,6 @@ export async function fetchMyMemories(): Promise<MemoryRecord[]> {
     .order('created_at', { ascending: false })
   if (error) throw error
   return data as unknown as MemoryRecord[]
-}
-
-/** Photographs a memory's author offered to a place. The words stay with the author. */
-export type PublicMemory = {
-  id: string
-  memory_photos: MemoryPhotoRow[]
-}
-
-/**
- * Photographs of one place that their authors marked public, oldest memory first.
- * Private memories are not in this result — the database refuses them. The note
- * is not part of this read.
- */
-export async function fetchPublicMemories(placeId: string): Promise<PublicMemory[]> {
-  const supabase = await getSupabase()
-  const shared = await supabase.rpc('shared_memory_photos', { p_place_id: placeId })
-  if (!shared.error) return groupSharedPhotos(shared.data ?? [])
-  // The photograph-only function is not on this database yet. Read the pictures
-  // without the note; the place's own photograph does not come from here.
-  const { data, error } = await supabase
-    .from('memories')
-    .select('id, memory_photos!memory_photos_memory_id_fkey(id, storage_path, width, height, position)')
-    .eq('place_id', placeId)
-    .eq('visibility', 'public')
-    .order('created_at', { ascending: true })
-  if (error) throw error
-  return (data ?? []).flatMap((memory) => {
-    const photos = [...(memory.memory_photos ?? [])].sort((a, b) => a.position - b.position)
-    return photos.length > 0 ? [{ id: memory.id, memory_photos: photos }] : []
-  })
-}
-
-function groupSharedPhotos(
-  photos: { id: string; memory_id: string; storage_path: string; width: number; height: number; position: number }[],
-): PublicMemory[] {
-  const memories: PublicMemory[] = []
-  for (const photo of photos) {
-    const row: MemoryPhotoRow = {
-      id: photo.id,
-      storage_path: photo.storage_path,
-      width: photo.width,
-      height: photo.height,
-      position: photo.position,
-    }
-    const last = memories[memories.length - 1]
-    if (last?.id === photo.memory_id) last.memory_photos.push(row)
-    else memories.push({ id: photo.memory_id, memory_photos: [row] })
-  }
-  return memories
 }
 
 export async function fetchMemoryForVisit(visitId: string): Promise<MemoryRecord | null> {
@@ -174,25 +123,25 @@ export type VisitRef = { visitId: string; placeId: string }
  *
  * If the server cannot store a mood yet, the note and photos are still saved
  * and the caller is told (`moodSkipped`) so it can say so — never silently.
- * A rejected visibility write is retried without that column, which leaves the
- * stored value. `shareSkipped` is true when that value is not the one asked for,
- * including a public memory that could not be made private.
+ * Every save writes `private`. A rejected visibility write is retried without
+ * that column, which leaves the stored value. `shareSkipped` is true when an
+ * existing public row could not be made private.
  */
 export async function saveMemory(
   existing: MemoryRecord | null,
   visit: VisitRef,
-  input: { note: string; mood: Mood | null; visibility?: MemoryVisibility },
+  input: { note: string; mood: Mood | null },
 ): Promise<SavedMemory> {
   const supabase = await getSupabase()
   let target = existing
-  let fields = input
+  let fields: { note: string; mood: Mood | null; visibility: 'private' } = { ...input, visibility: 'private' }
   const write = (withMood: boolean, withVisibility: boolean) => {
-    const values: { note: string | null; mood?: Mood | null; visibility?: MemoryVisibility } = {
+    const values: { note: string | null; mood?: Mood | null; visibility?: 'private' } = {
       note: fields.note.trim() || null,
     }
     if (withMood && (fields.mood || target?.mood)) values.mood = fields.mood
-    // Omitted, the column keeps its default (`private`) or the value already stored.
-    if (withVisibility && fields.visibility) values.visibility = fields.visibility
+    // Omitted, the column keeps whatever is already stored.
+    if (withVisibility) values.visibility = 'private'
     // `mood` joins the generated types once its migration is applied.
     const row = values as TablesUpdate<'memories'>
     const query = target
@@ -210,7 +159,7 @@ export async function saveMemory(
       fields = {
         note: input.note.trim() ? input.note : (target.note ?? ''),
         mood: input.mood ?? target.mood ?? null,
-        visibility: input.visibility ?? (target.visibility === 'public' ? 'public' : undefined),
+        visibility: 'private',
       }
       ;({ data, error } = await write(true, true))
     }
@@ -238,11 +187,8 @@ const BUCKET = 'memory-photos'
  * this device) and, next to it, a thumbnail for lists and the map. Becomes
  * the cover if the memory has none.
  *
- * The object key is `m/<memory id>/<file>`. It is not the author's account
- * id: a public place is given this key, and the same author at two places
- * must not be recognisable from it. Older photographs keep a key that starts
- * with the account id; those stay on the author's own row and are not offered
- * to the place.
+ * The object key is `m/<memory id>/<file>`, not the author's account id.
+ * Older photographs keep a key that starts with the account id.
  */
 export async function addMemoryPhoto(
   memory: MemoryRecord,
@@ -305,8 +251,8 @@ export type PastMemoryInput = {
   precision: 'day' | 'month' | 'year'
   note: string
   mood: Mood | null
-  /** Offered to the place profile. Only meaningful when `placeId` is a LINKA place. */
-  visibility?: MemoryVisibility
+  /** A short private idea for the place. Empty is stored as null. */
+  idea: string
 }
 
 /**
@@ -324,7 +270,8 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       date_precision: PastMemoryInput['precision']
       note: string | null
       mood: Mood | null
-      visibility?: MemoryVisibility
+      idea: string | null
+      visibility?: 'private'
     } = {
       place_id: input.placeId,
       place_label: input.placeId ? null : input.placeLabel?.trim() || null,
@@ -332,9 +279,9 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       date_precision: input.precision,
       note: input.note.trim() || null,
       mood: input.mood,
+      idea: input.idea.trim() || null,
     }
-    // No LINKA place means there is no profile to offer it to.
-    if (withVisibility) fields.visibility = input.placeId ? (input.visibility ?? 'private') : 'private'
+    if (withVisibility) fields.visibility = 'private'
     const query = existing
       ? supabase.from('memories').update(fields).eq('id', existing.id)
       : supabase.from('memories').insert({ ...fields, kind: 'past' })
@@ -345,22 +292,18 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
   if (isVisibilityRejected(error)) ({ data, error } = await write(false))
   if (error) throw error
   const saved = data as unknown as MemoryRecord
-  // No LINKA place has no profile to offer the photographs to.
-  const wanted: MemoryVisibility = input.placeId ? (input.visibility ?? 'private') : 'private'
-  if (saved.visibility === wanted) return saved
-  // The combined write can drop `visibility` (the column was not granted on
-  // that statement) and still save the entry. A visit memory sets it with its
-  // own update, which is what makes those photographs appear on the place.
-  // Do the same here, so a journal entry asked to be public actually is.
-  const fixed = await setMemoryVisibility(saved.id, wanted)
+  if (saved.visibility === 'private') return saved
+  // The combined write can drop `visibility` and still save the entry.
+  // A separate update is what makes an older public row private.
+  const fixed = await setMemoryVisibility(saved.id, 'private')
   return fixed ?? saved
 }
 
 /**
- * Set only whether this memory's photographs are offered to its place.
- * Returns null when the database refuses the column, leaving the stored value.
+ * Writes `private`. Returns null when the database refuses the column,
+ * leaving the stored value.
  */
-export async function setMemoryVisibility(id: string, visibility: MemoryVisibility): Promise<MemoryRecord | null> {
+export async function setMemoryVisibility(id: string, visibility: 'private'): Promise<MemoryRecord | null> {
   const { data, error } = await (await getSupabase())
     .from('memories')
     .update({ visibility })
@@ -372,17 +315,57 @@ export async function setMemoryVisibility(id: string, visibility: MemoryVisibili
 }
 
 /**
+ * Every file this journal entry owns.
+ *
+ * The photograph rows name the pictures, including older keys that start with
+ * the account id. A file under `m/<memory id>/` can also exist without a row —
+ * an upload that never got its row — and that folder can be removed only
+ * while the memory row still exists.
+ */
+async function pathsForMemory(supabase: LinkaSupabaseClient, memory: MemoryRecord): Promise<string[]> {
+  const paths = new Set<string>()
+  for (const photo of memory.memory_photos) {
+    paths.add(photo.storage_path)
+    paths.add(thumbPathOf(photo.storage_path))
+  }
+  const folder = `m/${memory.id}`
+  const limit = 100
+  for (let offset = 0; ; offset += limit) {
+    const { data, error } = await supabase.storage.from(BUCKET).list(folder, {
+      limit,
+      offset,
+      sortBy: { column: 'name', order: 'asc' },
+    })
+    if (error) throw error
+    const files = data ?? []
+    for (const file of files) {
+      // A folder has no object id. A leading dot is the bucket's own placeholder.
+      if (!file.id || !file.name || file.name.startsWith('.')) continue
+      paths.add(`${folder}/${file.name}`)
+    }
+    if (files.length < limit) break
+  }
+  return [...paths]
+}
+
+/**
  * Delete a past journal entry and its photos. (A verified visit is not
  * deleted: the visit stays, and clearing its memory removes the words, the
  * mood and the photos.)
+ *
+ * Files go first. `remove` does not throw when Storage refuses: the refusal
+ * is `error`, and the row has to stay so a retry can still reach `m/<id>/`.
  */
 export async function deletePastMemory(memory: MemoryRecord): Promise<void> {
   if (memory.kind !== 'past') throw new Error('Only a journal entry can be deleted.')
   const supabase = await getSupabase()
-  const paths = memory.memory_photos.flatMap((p) => [p.storage_path, thumbPathOf(p.storage_path)])
+  const paths = await pathsForMemory(supabase, memory)
+  if (paths.length > 0) {
+    const { error } = await supabase.storage.from(BUCKET).remove(paths)
+    if (error) throw error
+  }
   const { error } = await supabase.from('memories').delete().eq('id', memory.id)
   if (error) throw error
-  if (paths.length > 0) await supabase.storage.from(BUCKET).remove(paths).catch(() => {})
 }
 
 const signed = new Map<string, { url: string; expires: number }>()

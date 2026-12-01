@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { memorySaved, useMyMemories } from '@/data/journey'
-import { usePlaces } from '@/data/places'
+import { usePlaces, type PlaceIndex } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
 import type { TrayPhoto } from '@/features/journal/components/PhotoTray'
 import { readPhotoMetadata } from '@/features/journal/photoMetadata'
 import { submitSuggestion } from '@/features/community/api'
 import SignInGate from '@/features/journey/SignInGate'
 import { addMemoryPhoto, savePastMemory, type MemoryRecord } from '@/features/memories/api'
+import { discardMemoryDraft, loadDraftPhotos, writeMemoryDraftPhotos, writeMemoryDraftText, type MemoryDraftText } from '@/features/memories/draft'
+import { useMemoryDraft, usePersistMemoryDraft } from '@/features/memories/useMemoryDraft'
 import { formatDistance, straightLineMeters } from '@/features/places/nearby'
 import AppShell from '@/layouts/AppShell'
 import { cn } from '@/lib/cn'
@@ -20,6 +22,8 @@ import { useMessages } from '@/lib/i18n/useMessages'
 
 /** A photo's position is only a hint if a LINKA place is this close. */
 const NEAR_METRES = 3000
+/** Matches memories.idea: one short line, not the diary. */
+const IDEA_MAX = 200
 const d = new Date()
 const TODAY = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
@@ -27,8 +31,6 @@ type Picked = TrayPhoto & { file: File }
 /** What a photo said: its date, and its position — matched to a LINKA place when shown, not when read. */
 type Hint = { takenOn: string | null; coords: { lat: number; lng: number } | null }
 type Precision = 'day' | 'month' | 'year'
-const WISHES = ['guide', 'rest', 'restroom', 'food', 'other'] as const
-type Wish = (typeof WISHES)[number]
 
 /**
  * /moments/new and /moments/:id/edit — a journal entry: a place and a time
@@ -45,13 +47,38 @@ type Wish = (typeof WISHES)[number]
  *
  * Saved as `kind = 'past'` with no visit — it cannot colour the map, count
  * as a verified place or change progress.
+ *
+ * Until it is saved, a new entry stays on this device for 30 days. The globe
+ * home says so, and opening the form again continues from that draft.
  */
+/**
+ * A draft belongs to the place it was written for. Arriving from a place page
+ * for a different place starts empty, so the chosen place is what opens.
+ * `undefined` means the places are still loading and the form must wait.
+ */
+function draftForNewEntry(
+  draft: MemoryDraftText | null,
+  fromPage: string | null,
+  index: PlaceIndex | null,
+  placesFailed: boolean,
+): MemoryDraftText | null | undefined {
+  if (!draft || !fromPage) return draft
+  if (!index) return placesFailed ? null : undefined
+  const place = index.bySlug.get(fromPage)
+  const placeId = place?.kind === 'destination' ? place.id : null
+  return draft.placeId === placeId ? draft : null
+}
+
 export default function PastMemoryScreen() {
   const { id } = useParams()
+  const [params] = useSearchParams()
   const cc = useCommunityMessages()
-  const { session } = useAuth()
+  const { session, user } = useAuth()
   const memories = useMyMemories()
+  const { index, error: placesError } = usePlaces()
+  const draft = useMemoryDraft(!id && user ? user.id : null)
   const existing = id ? (memories.data?.find((m) => m.id === id && m.kind === 'past') ?? null) : null
+  const formDraft = id ? null : draftForNewEntry(draft, params.get('place'), index, placesError !== null)
 
   return (
     <AppShell active="moments">
@@ -78,8 +105,15 @@ export default function PastMemoryScreen() {
               </div>
               <p className="mt-16 text-center text-[0.86rem] font-light text-graphite-soft">{cc.diary.notFound}</p>
             </>
+          ) : formDraft === undefined ? (
+            <>
+              <div className="relative min-h-11">
+                <BackLink to="/moments" label={cc.diary.back} />
+              </div>
+              <div className="mt-6 h-72 animate-pulse rounded-sm bg-graphite/[0.04] motion-reduce:animate-none" />
+            </>
           ) : (
-            <PastMemoryForm key={existing?.id ?? 'new'} existing={existing} />
+            <PastMemoryForm key={existing?.id ?? 'new'} existing={existing} draft={formDraft} />
           )}
         </div>
       </div>
@@ -87,7 +121,7 @@ export default function PastMemoryScreen() {
   )
 }
 
-function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
+function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; draft: MemoryDraftText | null }) {
   const copy = useMessages()
   const cc = useCommunityMessages()
   const t = cc.addPast
@@ -99,27 +133,33 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
   // From a place's page: "Add a memory of this place" arrives with it chosen.
   const [params] = useSearchParams()
   const fromPage = params.get('place')
+  // The first render's draft. Later saves refresh the stored copy and must not reset the form.
+  const initialDraft = useRef(existing ? null : draft).current
+  const resumed = initialDraft !== null
+  const savedAway = useRef(false)
 
   const [photos, setPhotos] = useState<Picked[]>([])
+  const [photosReady, setPhotosReady] = useState(!initialDraft?.photoCount)
   const [hint, setHint] = useState<Hint | null>(null)
   const [readNothing, setReadNothing] = useState(false)
-  const [placeId, setPlaceId] = useState<string | null>(existing?.place_id ?? null)
-  const [prefilled, setPrefilled] = useState(false)
+  const [placeId, setPlaceId] = useState<string | null>(existing?.place_id ?? initialDraft?.placeId ?? null)
+  const [prefilled, setPrefilled] = useState(resumed)
   if (!existing && !prefilled && fromPage && index) {
     setPrefilled(true)
     const place = index.bySlug.get(fromPage)
     if (place?.kind === 'destination') setPlaceId(place.id)
   }
-  const [label, setLabel] = useState(existing?.place_label ?? '')
+  const [label, setLabel] = useState(existing?.place_label ?? initialDraft?.label ?? '')
   const [query, setQuery] = useState('')
-  const [precision, setPrecision] = useState<Precision>((existing?.date_precision as Precision | undefined) ?? 'day')
-  const [date, setDate] = useState(existing?.remembered_on ?? '')
-  const [mood, setMood] = useState<Mood | null>(existing?.mood ?? null)
-  const [note, setNote] = useState(existing?.note ?? '')
-  const [shared, setShared] = useState(existing?.visibility === 'public')
+  const [precision, setPrecision] = useState<Precision>((existing?.date_precision as Precision | undefined) ?? initialDraft?.precision ?? 'day')
+  const [date, setDate] = useState(existing?.remembered_on ?? initialDraft?.date ?? '')
+  const [mood, setMood] = useState<Mood | null>(existing?.mood ?? initialDraft?.mood ?? null)
+  const [note, setNote] = useState(existing?.note ?? initialDraft?.note ?? '')
   const [placeOpen, setPlaceOpen] = useState(false)
-  const [wish, setWish] = useState<Wish | ''>('')
-  const [sendAnon, setSendAnon] = useState(false)
+  const [idea, setIdea] = useState(existing?.idea ?? initialDraft?.idea ?? '')
+  const [ideaOpen, setIdeaOpen] = useState(true)
+  const [examplesOpen, setExamplesOpen] = useState(true)
+  const [sendAnon, setSendAnon] = useState(initialDraft?.sendAnon ?? false)
   const [state, setState] = useState<'idle' | 'saving' | 'uploading' | 'failed'>('idle')
   const [uploaded, setUploaded] = useState(0)
   const [whereError, setWhereError] = useState(false)
@@ -131,6 +171,28 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
     previews.current = photos
   }, [photos])
   useEffect(() => () => previews.current.forEach((p) => URL.revokeObjectURL(p.src)), [])
+  useEffect(() => {
+    const count = initialDraft?.photoCount ?? 0
+    if (!count || !user?.id) return
+    let active = true
+    void loadDraftPhotos(user.id).then((files) => {
+      if (!active) return
+      setPhotos(files.map((file) => ({ key: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`, src: URL.createObjectURL(file), file })))
+      setPhotosReady(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [initialDraft, user?.id])
+  usePersistMemoryDraft({
+    userId: user?.id,
+    active: !existing,
+    restored: resumed,
+    settled: photosReady && (resumed || !fromPage || index !== undefined),
+    pause: savedAway,
+    fields: { placeId, label, precision, date, mood, note, idea, sendAnon },
+    photos: photos.map((photo) => photo.file),
+  })
 
   // Destinations only (not regions), as the place picker offers them.
   const places = useMemo(() => (index?.all ?? []).filter((p) => p.kind === 'destination'), [index])
@@ -202,10 +264,14 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
         precision,
         note,
         mood,
-        visibility: placeId && shared ? 'public' : 'private',
+        idea,
       })
+      // The entry is a memory now. Keep the draft from being rewritten while the
+      // photographs upload; it is dropped only once that attempt is finished.
+      savedAway.current = true
       if (user) memorySaved(user.id, memory)
       let failed = 0
+      const failedPhotos: File[] = []
       if (photos.length > 0 && user) {
         setState('uploading')
         setUploaded(0)
@@ -216,24 +282,36 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
             memorySaved(user.id, memory)
           } catch {
             failed += 1
+            failedPhotos.push(photo.file)
           }
           setUploaded(i + 1)
         }
       }
+      if (user && !existing) {
+        if (failedPhotos.length === 0) discardMemoryDraft(user.id)
+        else {
+          // The words are saved. Only the photographs that did not upload stay
+          // on this device, so a later visit can still send them.
+          try {
+            await writeMemoryDraftPhotos(user.id, failedPhotos)
+            writeMemoryDraftText(user.id, { placeId, label, precision, date, mood, note, idea, sendAnon }, failedPhotos.length)
+          } catch {
+            // The memory itself is saved. The next page says the photographs did not all upload.
+          }
+        }
+      }
       // A photo that could not be added can be added again on the page itself, which says so.
-      const asked = placeId && shared ? 'public' : 'private'
-      const shareSkipped = Boolean(placeId && memory.visibility !== asked)
+      // Consent sends the idea alone. The diary note stays on the memory.
       let suggestionSkipped = false
-      if (!existing && sendAnon) {
+      const ideaText = idea.trim()
+      if (!existing && sendAnon && ideaText) {
         const placeName = (chosen?.name ?? label).trim()
-        const wishText = wish ? t.wishes[wish] : ''
-        const reason = [wishText, note.trim()].filter(Boolean).join('\n')
-        if (placeName && reason) {
+        if (placeName) {
           try {
             await submitSuggestion({
-              name: wishText || placeName,
+              name: placeName,
               area: chosen?.locality?.trim() || placeName,
-              reason,
+              reason: ideaText,
               referenceUrl: null,
               point: chosen ? { lng: chosen.lng, lat: chosen.lat } : null,
               attribution: 'anonymous',
@@ -246,7 +324,7 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
       }
       navigate(`/moments/${memory.id}`, {
         replace: true,
-        state: failed > 0 || shareSkipped || suggestionSkipped ? { photosFailed: failed || undefined, shareSkipped, suggestionSkipped } : null,
+        state: failed > 0 || suggestionSkipped ? { photosFailed: failed || undefined, suggestionSkipped } : null,
       })
     } catch {
       setState('failed')
@@ -286,6 +364,7 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
         <BackLink to={existing ? `/moments/${existing.id}` : '/moments'} label={cc.diary.back} />
         <h1 className="text-[1.05rem] tracking-[0.12em] text-graphite">{existing ? f.editTitle : t.title}</h1>
       </header>
+      {resumed && <p className="mt-3 text-center text-[0.72rem] font-light leading-relaxed text-graphite-soft">{copy.draft.resumed}</p>}
 
       {!existing && (
         <section className="mt-4">
@@ -371,10 +450,7 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setPlaceId(null)
-                    setShared(false)
-                  }}
+                  onClick={() => setPlaceId(null)}
                   className="min-h-10 shrink-0 rounded-full px-3.5 text-[0.72rem] text-graphite ring-1 ring-graphite/20"
                 >
                   {f.change}
@@ -508,45 +584,66 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
         ))}
       </div>
 
-      {!existing && (
-        <label className="relative mt-5 block">
-          <PinIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-graphite-soft" />
-          <select
-            value={wish}
-            onChange={(event) => setWish(event.target.value as Wish | '')}
-            aria-label={t.wishPlaceholder}
-            className="w-full appearance-none rounded-xl border border-graphite/10 bg-[#e7eef1] py-3.5 pl-10 pr-10 text-[0.92rem] text-graphite outline-none"
-          >
-            <option value="">{t.wishPlaceholder}</option>
-            {WISHES.map((id) => (
-              <option key={id} value={id}>{t.wishes[id]}</option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
-        </label>
-      )}
-
-      <label className="relative mt-4 inline-flex">
-        <LockIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <select
-          value={placeId && shared ? 'place' : 'private'}
-          onChange={(event) => setShared(event.target.value === 'place')}
-          aria-label={t.onlyMe}
-          className="appearance-none rounded-full bg-white py-2.5 pl-9 pr-8 text-[0.86rem] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/10 outline-none"
+      <section className="mt-5 rounded-2xl bg-[#e7eef1] px-4 py-3.5">
+        <button
+          type="button"
+          aria-expanded={ideaOpen}
+          onClick={() => setIdeaOpen((open) => !open)}
+          className="flex w-full items-center gap-2 text-left"
         >
-          <option value="private">{t.onlyMe}</option>
-          {placeId && <option value="place">{t.onPlace}</option>}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-      </label>
+          <IdeaIcon />
+          <span className="flex-1 text-[0.95rem] font-light text-graphite">{t.ideaTitle}</span>
+          <ChevronDown className={cn('transition-transform', ideaOpen && 'rotate-180')} />
+        </button>
+        {ideaOpen && (
+          <div className="mt-2.5">
+            <p className="text-[0.8rem] font-light leading-relaxed text-graphite-soft">{t.ideaPrompt}</p>
+            <textarea
+              value={idea}
+              onChange={(event) => setIdea(event.target.value)}
+              maxLength={IDEA_MAX}
+              rows={3}
+              placeholder={t.ideaPlaceholder}
+              aria-label={t.ideaTitle}
+              className="mt-3 block w-full resize-none rounded-xl border border-white/80 bg-white/80 px-3.5 py-3 text-[0.92rem] font-light leading-relaxed text-graphite outline-none placeholder:text-graphite-faint focus:border-graphite/20"
+            />
+            <button
+              type="button"
+              aria-expanded={examplesOpen}
+              onClick={() => setExamplesOpen((open) => !open)}
+              className="mt-3 flex items-center gap-1.5 text-[0.78rem] text-graphite-soft"
+            >
+              <ChevronDown className={cn('size-3.5 transition-transform', !examplesOpen && '-rotate-90')} />
+              {t.ideaExamplesLabel}
+            </button>
+            {examplesOpen && (
+              <ul className="mt-1.5 space-y-1">
+                {t.ideaExamples.map((example) => (
+                  <li key={example}>
+                    <button
+                      type="button"
+                      onClick={() => setIdea(example)}
+                      className="text-left text-[0.8rem] font-light leading-relaxed text-graphite-soft hover:text-graphite"
+                    >
+                      ・{example}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-[0.68rem] font-light leading-relaxed text-graphite-soft">{t.ideaPrivate}</p>
+          </div>
+        )}
+      </section>
 
       {!existing && (
         <label className="mt-4 flex items-center gap-2.5 text-[0.84rem] text-graphite">
           <input
             type="checkbox"
             checked={sendAnon}
+            disabled={idea.trim().length === 0}
             onChange={(event) => setSendAnon(event.target.checked)}
-            className="size-4 shrink-0 rounded-sm accent-graphite"
+            className="size-4 shrink-0 rounded-sm accent-graphite disabled:opacity-40"
           />
           <span>{t.sendAnonymously}</span>
         </label>
@@ -587,6 +684,15 @@ function BackLink({ to, label }: { to: string; label: string }) {
   )
 }
 
+function IdeaIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0 text-graphite-soft">
+      <circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M12 16.2v.4M9.6 10.2a2.4 2.4 0 1 1 3.7 2c-.7.5-1.3 1-1.3 1.9v.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function PinIcon({ className }: { className?: string }) {
   return (
     <svg aria-hidden viewBox="0 0 24 24" className={cn('size-5 shrink-0 text-graphite', className)}>
@@ -617,15 +723,6 @@ function ChevronDown({ className }: { className?: string }) {
   return (
     <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 text-graphite-soft', className)}>
       <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-function LockIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 text-[#e0a15a]', className)}>
-      <rect x="6" y="11" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   )
 }
