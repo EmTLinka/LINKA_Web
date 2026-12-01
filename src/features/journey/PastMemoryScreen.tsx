@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { memorySaved, useMyMemories } from '@/data/journey'
-import { usePlaces } from '@/data/places'
+import { usePlaces, type PlaceIndex } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
 import type { TrayPhoto } from '@/features/journal/components/PhotoTray'
 import { readPhotoMetadata } from '@/features/journal/photoMetadata'
 import { submitSuggestion } from '@/features/community/api'
 import SignInGate from '@/features/journey/SignInGate'
 import { addMemoryPhoto, savePastMemory, type MemoryRecord } from '@/features/memories/api'
-import { discardMemoryDraft, loadDraftPhotos, type MemoryDraftText } from '@/features/memories/draft'
+import { discardMemoryDraft, loadDraftPhotos, writeMemoryDraftPhotos, writeMemoryDraftText, type MemoryDraftText } from '@/features/memories/draft'
 import { useMemoryDraft, usePersistMemoryDraft } from '@/features/memories/useMemoryDraft'
 import { formatDistance, straightLineMeters } from '@/features/places/nearby'
 import AppShell from '@/layouts/AppShell'
@@ -51,13 +51,34 @@ type Precision = 'day' | 'month' | 'year'
  * Until it is saved, a new entry stays on this device for 30 days. The globe
  * home says so, and opening the form again continues from that draft.
  */
+/**
+ * A draft belongs to the place it was written for. Arriving from a place page
+ * for a different place starts empty, so the chosen place is what opens.
+ * `undefined` means the places are still loading and the form must wait.
+ */
+function draftForNewEntry(
+  draft: MemoryDraftText | null,
+  fromPage: string | null,
+  index: PlaceIndex | null,
+  placesFailed: boolean,
+): MemoryDraftText | null | undefined {
+  if (!draft || !fromPage) return draft
+  if (!index) return placesFailed ? null : undefined
+  const place = index.bySlug.get(fromPage)
+  const placeId = place?.kind === 'destination' ? place.id : null
+  return draft.placeId === placeId ? draft : null
+}
+
 export default function PastMemoryScreen() {
   const { id } = useParams()
+  const [params] = useSearchParams()
   const cc = useCommunityMessages()
   const { session, user } = useAuth()
   const memories = useMyMemories()
+  const { index, error: placesError } = usePlaces()
   const draft = useMemoryDraft(!id && user ? user.id : null)
   const existing = id ? (memories.data?.find((m) => m.id === id && m.kind === 'past') ?? null) : null
+  const formDraft = id ? null : draftForNewEntry(draft, params.get('place'), index, placesError !== null)
 
   return (
     <AppShell active="moments">
@@ -84,8 +105,15 @@ export default function PastMemoryScreen() {
               </div>
               <p className="mt-16 text-center text-[0.86rem] font-light text-graphite-soft">{cc.diary.notFound}</p>
             </>
+          ) : formDraft === undefined ? (
+            <>
+              <div className="relative min-h-11">
+                <BackLink to="/moments" label={cc.diary.back} />
+              </div>
+              <div className="mt-6 h-72 animate-pulse rounded-sm bg-graphite/[0.04] motion-reduce:animate-none" />
+            </>
           ) : (
-            <PastMemoryForm key={existing?.id ?? 'new'} existing={existing} draft={existing ? null : draft} />
+            <PastMemoryForm key={existing?.id ?? 'new'} existing={existing} draft={formDraft} />
           )}
         </div>
       </div>
@@ -238,13 +266,12 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
         mood,
         idea,
       })
-      // The entry is a memory now. The device draft must not keep offering it.
+      // The entry is a memory now. Keep the draft from being rewritten while the
+      // photographs upload; it is dropped only once that attempt is finished.
       savedAway.current = true
-      if (user) {
-        memorySaved(user.id, memory)
-        discardMemoryDraft(user.id)
-      }
+      if (user) memorySaved(user.id, memory)
       let failed = 0
+      const failedPhotos: File[] = []
       if (photos.length > 0 && user) {
         setState('uploading')
         setUploaded(0)
@@ -255,8 +282,22 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
             memorySaved(user.id, memory)
           } catch {
             failed += 1
+            failedPhotos.push(photo.file)
           }
           setUploaded(i + 1)
+        }
+      }
+      if (user && !existing) {
+        if (failedPhotos.length === 0) discardMemoryDraft(user.id)
+        else {
+          // The words are saved. Only the photographs that did not upload stay
+          // on this device, so a later visit can still send them.
+          try {
+            await writeMemoryDraftPhotos(user.id, failedPhotos)
+            writeMemoryDraftText(user.id, { placeId, label, precision, date, mood, note, idea, sendAnon }, failedPhotos.length)
+          } catch {
+            // The memory itself is saved. The next page says the photographs did not all upload.
+          }
         }
       }
       // A photo that could not be added can be added again on the page itself, which says so.

@@ -43,24 +43,6 @@ export type Database = {
           },
         ]
       }
-      community_rate_limits: {
-        Row: {
-          action: string
-          max_count: number
-          window_length: string
-        }
-        Insert: {
-          action: string
-          max_count: number
-          window_length: string
-        }
-        Update: {
-          action?: string
-          max_count?: number
-          window_length?: string
-        }
-        Relationships: []
-      }
       memories: {
         Row: {
           cover_photo_id: string | null
