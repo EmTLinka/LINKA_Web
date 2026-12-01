@@ -3,7 +3,6 @@ import { type ReactNode } from 'react'
 import type { RegionProgress } from '@/data/journey'
 import type { PlaceExtras } from '@/data/places'
 import NearbyPlaces, { type NearbyPlace } from '@/features/places/components/NearbyPlaces'
-import PlaceReviews from '@/features/reviews/components/PlaceReviews'
 import PlaceGallery from '@/features/places/components/PlaceGallery'
 import PlaceHero from '@/features/places/components/PlaceHero'
 import PlaceSafety, { type SafetyScope } from '@/features/places/components/PlaceSafety'
@@ -210,8 +209,6 @@ export default function PlaceSheet({
             {copy.place.asOf(formatCalendarDate(place.practical.asOf, locale))}
           </p>
         )}
-
-        {!compact && placeId && <PlaceReviews placeId={placeId} />}
 
         {!compact && place.officialUrl && (
           <a

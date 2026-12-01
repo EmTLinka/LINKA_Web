@@ -104,7 +104,7 @@ export function firstRouteReady(pathname: string): Promise<unknown> {
   else if (pathname.startsWith('/moments/')) MomentScreen.warm()
   else if (pathname.startsWith('/moments')) MomentsScreen.warm()
   if (pathname.startsWith('/me')) MeScreen.warm()
-  if (pathname.startsWith('/reviews')) ReviewsScreen.warm()
+  if (pathname.startsWith('/reviews')) PastMemoryScreen.warm()
   if (pathname === '/community') CommunityScreen.warm()
   else if (pathname === '/community/suggest') SuggestPlaceScreen.warm()
   else if (pathname.startsWith('/community/suggestions/')) SuggestionScreen.warm()

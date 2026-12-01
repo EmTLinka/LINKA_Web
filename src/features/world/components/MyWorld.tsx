@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 
 import CountryMap, { type AreaWash } from '@/features/world/components/CountryMap'
 import DiscoveryCard from '@/features/world/components/DiscoveryCard'
@@ -43,6 +44,7 @@ import { useElementSize } from '@/hooks/useElementSize'
 import { cn } from '@/lib/cn'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 import { useMessages } from '@/lib/i18n/useMessages'
+import { PastMemoryScreen } from '@/routes/lazyScreens'
 import { formatCalendarDate } from '@/lib/i18n/locale'
 import type { Messages } from '@/lib/i18n/messages'
 
@@ -711,6 +713,22 @@ export default function MyWorld({
             </button>
           ))}
         </div>
+      )}
+      {location.level === 2 && location.area.id === 'sado' && (
+        <Link
+          to="/moments/new"
+          aria-label={copy.home.addMemory}
+          onPointerEnter={PastMemoryScreen.warm}
+          onTouchStart={PastMemoryScreen.warm}
+          onFocus={PastMemoryScreen.warm}
+          className={cn(
+            'absolute right-5 z-20 flex size-14 items-center justify-center rounded-full bg-graphite text-paper-lit shadow-[0_12px_24px_-12px_rgba(51,48,43,0.85)] outline-none transition-opacity duration-500 focus-visible:ring-2 focus-visible:ring-graphite/40',
+            'bottom-[max(6.6rem,calc(env(safe-area-inset-bottom)+5.5rem))]',
+            isResolved && !(selectedMark || openDiscovery || sheetId) ? 'opacity-100' : 'pointer-events-none opacity-0',
+          )}
+        >
+          <span aria-hidden className="-mt-0.5 text-[1.85rem] font-light leading-none">+</span>
+        </Link>
       )}
       <FontPrimer />
 

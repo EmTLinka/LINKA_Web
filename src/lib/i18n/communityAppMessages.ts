@@ -149,6 +149,7 @@ export type CommunityAppMessages = {
     retry: string
     cancel: string
     fromPhoto: string
+    suggestionNotSent: string
   }
   layer: {
     label: string
@@ -348,6 +349,7 @@ const en: CommunityAppMessages = {
     retry: 'Try again',
     cancel: 'Cancel',
     fromPhoto: 'From your photo',
+    suggestionNotSent: 'The memory is saved. The suggestion could not be sent.',
   },
   layer: {
     label: 'Show',
@@ -547,6 +549,7 @@ const ja: CommunityAppMessages = {
     retry: 'もう一度',
     cancel: 'やめる',
     fromPhoto: '写真から',
+    suggestionNotSent: '思い出は保存しました。提案は送れませんでした。',
   },
   layer: {
     label: '表示',
@@ -742,6 +745,7 @@ const zhHans: CommunityAppMessages = {
     retry: '重试',
     cancel: '取消',
     fromPhoto: '来自照片',
+    suggestionNotSent: '回忆已保存。建议没能送出。',
   },
   layer: {
     label: '显示',

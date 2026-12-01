@@ -11,6 +11,7 @@ import { entryDate } from '@/data/journey'
 import AppShell from '@/layouts/AppShell'
 import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
 import { useMessages } from '@/lib/i18n/useMessages'
+import { PastMemoryScreen } from '@/routes/lazyScreens'
 
 /**
  * Moments — the travel journal. Newest first, a page per visit or memory,
@@ -58,6 +59,9 @@ export default function MomentsScreen() {
               <Link
                 to="/moments/new"
                 aria-label={cc.diary.add}
+                onPointerEnter={PastMemoryScreen.warm}
+                onTouchStart={PastMemoryScreen.warm}
+                onFocus={PastMemoryScreen.warm}
                 className="flex min-h-11 items-center gap-1.5 rounded-full bg-graphite px-4 text-[0.78rem] tracking-[0.04em] text-paper-lit shadow-[0_8px_18px_-10px_rgba(51,48,43,0.7)] outline-none focus-visible:ring-2 focus-visible:ring-graphite/40"
               >
                 <span aria-hidden className="text-[1rem] leading-none">＋</span>
@@ -90,7 +94,13 @@ export default function MomentsScreen() {
                 {cc.diary.emptyAdd}
               </p>
               <div className="mt-7 flex flex-col items-center gap-2">
-                <Link to="/moments/new" className="flex min-h-11 items-center rounded-full bg-graphite px-5 text-[0.8rem] text-paper-lit">
+                <Link
+                  to="/moments/new"
+                  onPointerEnter={PastMemoryScreen.warm}
+                  onTouchStart={PastMemoryScreen.warm}
+                  onFocus={PastMemoryScreen.warm}
+                  className="flex min-h-11 items-center rounded-full bg-graphite px-5 text-[0.8rem] text-paper-lit"
+                >
                   ＋ {cc.diary.add}
                 </Link>
                 <Link to="/home" className="min-h-11 text-[0.78rem] leading-[2.75rem] text-graphite underline decoration-graphite/30 underline-offset-4">

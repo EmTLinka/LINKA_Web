@@ -36,7 +36,6 @@ import {
   SuggestPlaceScreen,
   TouchScreen,
   AddPlaceScreen,
-  ReviewsScreen,
 } from '@/routes/lazyScreens'
 import ReturnSync from '@/routes/ReturnSync'
 
@@ -194,14 +193,8 @@ export default function App() {
                     </Suspense>
                   }
                 />
-                <Route
-                  path="/reviews"
-                  element={
-                    <Suspense fallback={pageFallback}>
-                      <ReviewsScreen />
-                    </Suspense>
-                  }
-                />
+                {/* Reviews are folded into memories for now. */}
+                <Route path="/reviews" element={<Navigate to="/moments/new" replace />} />
                 <Route
                   path="/community/suggest"
                   element={
