@@ -372,8 +372,9 @@ export async function setMemoryVisibility(id: string, visibility: MemoryVisibili
 }
 
 /**
- * Delete a past journal entry and its photos. (A verified visit's memory is
- * not deleted from the app: the visit stays, and its words can be cleared.)
+ * Delete a past journal entry and its photos. (A verified visit is not
+ * deleted: the visit stays, and clearing its memory removes the words, the
+ * mood and the photos.)
  */
 export async function deletePastMemory(memory: MemoryRecord): Promise<void> {
   if (memory.kind !== 'past') throw new Error('Only a journal entry can be deleted.')

@@ -1,70 +1,109 @@
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-import { GRAIN } from '@/components/notebook/Notebook'
+import LanguageSwitcher from '@/components/ui/LanguageSwitcher'
 import LoadFailed from '@/components/ui/LoadFailed'
+import { entryDate, memoryRemoved, memorySaved, type JourneyEntry } from '@/data/journey'
+import { regionOf, usePlaces } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
-import DiaryPage from '@/features/journal/components/DiaryPage'
 import SignInGate from '@/features/journey/SignInGate'
 import { useJourney } from '@/features/journey/useJourney'
-import { usePhotoUrls } from '@/features/memories/usePhotoUrls'
-import { entryDate } from '@/data/journey'
+import { deletePastMemory, removeMemoryPhoto, saveMemory } from '@/features/memories/api'
+import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import AppShell from '@/layouts/AppShell'
+import { MOOD_EMOJI, type Mood } from '@/lib/i18n/journeyMessages'
+import { useLocale } from '@/lib/i18n/LocaleContext'
+import type { Locale } from '@/lib/i18n/locale'
 import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
 import { useMessages } from '@/lib/i18n/useMessages'
+import { PastMemoryScreen } from '@/routes/lazyScreens'
+
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /**
- * Moments — the travel journal. Newest first, a page per visit or memory,
- * gathered under the year like a notebook's dividers. Two kinds, told apart
- * by their mark and never by their care: a LINKA Touch carries the :)))
- * stamp; a journal entry is taped in. No counts, no one else.
- *
- * Only the photographs on screen are fetched, as small thumbnails; the full
- * photo is signed when a page is opened.
+ * Moments — the travel journal as a list. Newest first, divided by year.
+ * A year and an area can narrow it. A LINKA Touch keeps its :))) mark; a
+ * journal entry is the person's own record. Neither is counted here.
  */
 export default function MomentsScreen() {
   const copy = useMessages()
   const cc = useCommunityMessages()
   const journey = useJourney()
   const { session } = useAuth()
+  const { locale } = useLocale()
+  const { index } = usePlaces()
+  const [year, setYear] = useState('all')
+  const [region, setRegion] = useState('all')
 
-  // The two photos each page shows (the cover and the one behind it).
-  const shown = journey.moments.flatMap((entry) => {
-    const memory = entry.memory
-    if (!memory) return []
-    const photos = [...memory.memory_photos].sort((a, b) => (a.id === memory.cover_photo_id ? -1 : b.id === memory.cover_photo_id ? 1 : a.position - b.position))
-    return photos.slice(0, 2)
+  const regions = useMemo(() => {
+    const byId = new Map<string, string>()
+    for (const entry of journey.moments) {
+      const area = areaOf(entry, index)
+      if (area) byId.set(area.id, area.name)
+    }
+    return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, locale))
+  }, [journey.moments, index, locale])
+
+  const years = useMemo(() => {
+    const found = new Set<string>()
+    for (const entry of journey.moments) {
+      const value = entryDate(entry)?.slice(0, 4)
+      if (value) found.add(value)
+    }
+    return [...found].sort((a, b) => b.localeCompare(a))
+  }, [journey.moments])
+
+  const chosenYear = years.includes(year) ? year : 'all'
+  const chosenRegion = regions.some((item) => item.id === region) ? region : 'all'
+
+  const shown = journey.moments.filter((entry) => {
+    if (chosenYear !== 'all' && entryDate(entry)?.slice(0, 4) !== chosenYear) return false
+    if (chosenRegion !== 'all' && areaOf(entry, index)?.id !== chosenRegion) return false
+    return true
   })
-  const urls = usePhotoUrls(shown)
 
-  const years: { year: string; entries: typeof journey.moments }[] = []
-  for (const entry of journey.moments) {
-    const year = entryDate(entry)?.slice(0, 4) ?? '—'
-    const last = years.at(-1)
-    if (last?.year === year) last.entries = [...last.entries, entry]
-    else years.push({ year, entries: [entry] })
+  const groups: { year: string; entries: JourneyEntry[] }[] = []
+  for (const entry of shown) {
+    const label = entryDate(entry)?.slice(0, 4) ?? '—'
+    const last = groups.at(-1)
+    if (last?.year === label) last.entries.push(entry)
+    else groups.push({ year: label, entries: [entry] })
   }
 
   return (
     <AppShell active="moments">
-      <div className="h-full overflow-y-auto overscroll-contain bg-paper-lit">
-        <div aria-hidden className="pointer-events-none fixed inset-0" style={{ backgroundImage: GRAIN }} />
-        <div className="relative mx-auto max-w-md px-5 pb-36 pt-[max(2.25rem,env(safe-area-inset-top))]">
-          <header className="flex items-end justify-between gap-3">
+      <div className="h-full overflow-y-auto overscroll-contain bg-[#f7f4ee]">
+        <div className="relative mx-auto max-w-md px-5 pb-36">
+          <header className="sticky top-0 z-20 -mx-5 flex items-center justify-between gap-3 bg-[#f7f4ee]/95 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 backdrop-blur-sm">
+            <Link
+              to="/home"
+              aria-label={copy.a11y.backTo(copy.world.title)}
+              className="-ml-1 flex min-h-11 shrink-0 items-center rounded-lg px-1 outline-none focus-visible:ring-2 focus-visible:ring-graphite/40"
+            >
+              <img src="/logo/linka-logo.svg" alt="" className="h-8 w-auto" />
+            </Link>
+            <LanguageSwitcher />
+          </header>
+
+          <div className="mt-4 flex items-start justify-between gap-3">
             <div>
-              <h1 className="text-[0.7rem] uppercase tracking-[0.26em] text-graphite-soft">{copy.moments.title}</h1>
-              <p className="mt-1.5 text-[1.5rem] font-extralight tracking-[0.12em] text-graphite">{cc.diary.subtitle}</p>
+              <h1 className="text-[1.85rem] font-light leading-none tracking-[0.06em] text-graphite">{copy.moments.title}</h1>
+              <p className="mt-2 text-[0.86rem] text-graphite-soft">{cc.diary.subtitle}</p>
             </div>
             {session && (
               <Link
                 to="/moments/new"
                 aria-label={cc.diary.add}
-                className="flex min-h-11 items-center gap-1.5 rounded-full bg-graphite px-4 text-[0.78rem] tracking-[0.04em] text-paper-lit shadow-[0_8px_18px_-10px_rgba(51,48,43,0.7)] outline-none focus-visible:ring-2 focus-visible:ring-graphite/40"
+                onPointerEnter={PastMemoryScreen.warm}
+                onTouchStart={PastMemoryScreen.warm}
+                onFocus={PastMemoryScreen.warm}
+                className="mt-1 flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-[#2a2724] px-4 text-[0.84rem] text-white shadow-[0_8px_18px_-10px_rgba(51,48,43,0.7)] outline-none focus-visible:ring-2 focus-visible:ring-graphite/40"
               >
-                <span aria-hidden className="text-[1rem] leading-none">＋</span>
+                <span aria-hidden className="text-[1.05rem] leading-none">+</span>
                 {cc.diary.add}
               </Link>
             )}
-          </header>
+          </div>
 
           {!session && <SignInGate />}
 
@@ -75,41 +114,47 @@ export default function MomentsScreen() {
           )}
 
           {session && journey.ready && journey.moments.length > 0 && (
-            <p className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-[0.6rem] tracking-[0.06em] text-graphite-soft">
-              <span><span aria-hidden className="touchpoint-mark mr-1 text-graphite">:)))</span>{cc.diary.verifiedBadge}</span>
-              <span><span aria-hidden className="mr-1.5 inline-block h-2 w-3 rotate-[-6deg] bg-[rgba(240,214,140,0.7)] align-middle" />{cc.diary.pastBadge}</span>
-            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <FilterSelect label={cc.diary.allYears} value={chosenYear} onChange={setYear}>
+                <option value="all">{cc.diary.allYears}</option>
+                {years.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </FilterSelect>
+              <FilterSelect label={cc.diary.allRegions} value={chosenRegion} onChange={setRegion}>
+                <option value="all">{cc.diary.allRegions}</option>
+                {regions.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </FilterSelect>
+            </div>
           )}
 
           {session && journey.ready && journey.moments.length === 0 && (
-            <div className="mt-20 text-center">
+            <div className="mt-16 text-center">
               <p className="text-[0.92rem] font-light leading-relaxed text-graphite">{cc.diary.empty}</p>
               <p className="mt-3 text-[0.78rem] font-light leading-relaxed text-graphite-soft">
                 {cc.diary.emptyTouch}
                 <br />
                 {cc.diary.emptyAdd}
               </p>
-              <div className="mt-7 flex flex-col items-center gap-2">
-                <Link to="/moments/new" className="flex min-h-11 items-center rounded-full bg-graphite px-5 text-[0.8rem] text-paper-lit">
-                  ＋ {cc.diary.add}
-                </Link>
-                <Link to="/home" className="min-h-11 text-[0.78rem] leading-[2.75rem] text-graphite underline decoration-graphite/30 underline-offset-4">
-                  {copy.moments.emptyAction}
-                </Link>
-              </div>
             </div>
           )}
 
-          {years.map(({ year, entries }) => (
-            <section key={year} className="mt-10">
-              <p className="mb-7 flex items-center gap-3 text-[0.7rem] tabular-nums tracking-[0.34em] text-graphite-soft">
-                {year}
-                <span aria-hidden className="h-px flex-1 bg-[repeating-linear-gradient(90deg,#a79f94_0_3px,transparent_3px_6px)]" />
+          {session && journey.ready && journey.moments.length > 0 && shown.length === 0 && (
+            <p className="mt-12 text-center text-[0.86rem] font-light text-graphite-soft">{cc.diary.filterEmpty}</p>
+          )}
+
+          {groups.map(({ year: label, entries }) => (
+            <section key={label} className="mt-8">
+              <p className="flex items-center gap-3 text-[0.78rem] tabular-nums tracking-[0.28em] text-graphite-soft">
+                {label === '—' ? cc.diary.noDate : label}
+                <span aria-hidden className="h-px flex-1 border-t border-dashed border-graphite/30" />
               </p>
-              <ol className="space-y-14">
+              <ol>
                 {entries.map((entry) => (
                   <li key={entry.id}>
-                    <DiaryPage entry={entry} urls={urls} index={journey.moments.indexOf(entry)} />
+                    <MomentRow entry={entry} locale={locale} />
                   </li>
                 ))}
               </ol>
@@ -118,5 +163,215 @@ export default function MomentsScreen() {
         </div>
       </div>
     </AppShell>
+  )
+}
+
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  children: ReactNode
+}) {
+  return (
+    <label className="relative">
+      <span className="sr-only">{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-h-11 appearance-none rounded-full bg-white py-2 pl-4 pr-9 text-[0.86rem] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/10 outline-none"
+      >
+        {children}
+      </select>
+      <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-graphite-soft">
+        <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </label>
+  )
+}
+
+function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
+  const copy = useMessages()
+  const cc = useCommunityMessages()
+  const { user } = useAuth()
+  const [deleting, setDeleting] = useState<'idle' | 'confirm' | 'busy' | 'failed'>('idle')
+  const memory = entry.memory
+  const place = entry.place
+  const name = entry.kind === 'visit' ? entry.place.name : (entry.place?.name ?? entry.label ?? '')
+  const written = Boolean(memory?.note?.trim() || memory?.mood)
+  const hasPhotos = (memory?.memory_photos.length ?? 0) > 0
+  const shared = memory?.visibility === 'public'
+  const date = dayLabel(entry, locale)
+  const mapHref = place ? worldHref(worldPathOf(place), place.slug) : null
+  const writeHref = entry.kind === 'past' ? `/moments/${entry.id}/edit` : `/moments/${entry.id}`
+
+  async function remove() {
+    if (!user) return
+    setDeleting('busy')
+    try {
+      if (entry.kind === 'past') {
+        await deletePastMemory(entry.memory)
+        memoryRemoved(user.id, entry.memory.id)
+      } else if (memory) {
+        // The visit stays. The words, the mood and the photos are what placed
+        // the pin, so all three go — a photo left behind would keep the pin.
+        const saved = await saveMemory(memory, { visitId: entry.visit.id, placeId: entry.visit.place_id }, {
+          note: '',
+          mood: null,
+          visibility: memory.visibility === 'public' ? 'public' : 'private',
+        })
+        const left = [...memory.memory_photos]
+        try {
+          while (left.length > 0) {
+            await removeMemoryPhoto(left[0])
+            left.shift()
+          }
+        } finally {
+          memorySaved(user.id, {
+            ...saved.memory,
+            memory_photos: left,
+            cover_photo_id: left.some((photo) => photo.id === saved.memory.cover_photo_id) ? saved.memory.cover_photo_id : null,
+          })
+        }
+      }
+      setDeleting('idle')
+    } catch {
+      setDeleting('failed')
+    }
+  }
+
+  return (
+    <article className="pt-7">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {date && <h2 className="text-[1.45rem] font-light leading-none tracking-[0.02em] text-graphite">{date}</h2>}
+        <p lang="ja" className="flex min-w-0 items-center gap-1 text-[1.02rem] text-graphite">
+          <PinIcon />
+          <span className="truncate">{name}</span>
+        </p>
+      </div>
+
+      {memory?.note?.trim() && (
+        <p className="mt-3 whitespace-pre-wrap text-[0.95rem] font-light leading-relaxed text-graphite">{memory.note}</p>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[0.78rem] text-graphite">
+        {shared ? (
+          <span className="rounded-full bg-[#d7ebc8] px-2.5 py-1">{cc.diary.published}</span>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-graphite/10">
+            <LockIcon />
+            {cc.addPast.onlyMe}
+          </span>
+        )}
+        {entry.kind === 'visit' ? (
+          <span>
+            <span aria-hidden className="touchpoint-mark mr-1">:)))</span>
+            {cc.diary.verifiedBadge}
+            {entry.visit.is_test && <span className="ml-1 text-graphite-faint">· {copy.moments.test}</span>}
+          </span>
+        ) : (
+          <span className="text-graphite-soft">{cc.diary.pastBadge}</span>
+        )}
+        {memory?.mood && <Mood mood={memory.mood} label={copy.memory.moods[memory.mood]} />}
+      </div>
+
+      {deleting === 'confirm' || deleting === 'busy' ? (
+        <div className="mt-3 rounded-xl bg-white/80 p-3.5 ring-1 ring-graphite/10">
+          <p className="text-[0.8rem] text-graphite">{entry.kind === 'past' ? cc.diary.deleteConfirm : cc.diary.clearConfirm}</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" disabled={deleting === 'busy'} onClick={() => void remove()} className="min-h-10 rounded-full bg-[#a0442c] px-4 text-[0.78rem] text-white disabled:opacity-50">
+              {deleting === 'busy' ? cc.diary.deleting : cc.diary.remove}
+            </button>
+            <button type="button" onClick={() => setDeleting('idle')} className="min-h-10 rounded-full px-4 text-[0.78rem] text-graphite ring-1 ring-graphite/20">
+              {cc.pastForm.cancel}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[0.86rem]">
+          {written ? (
+            <TextLink to={writeHref}>{cc.diary.edit}</TextLink>
+          ) : (
+            <TextLink to={writeHref}>{cc.diary.writeMemory}</TextLink>
+          )}
+          {mapHref && <TextLink to={mapHref}>{cc.diary.seeMap}</TextLink>}
+          {(entry.kind === 'past' || written || hasPhotos) && (
+            <button type="button" onClick={() => setDeleting('confirm')} className="text-[#c4564a] underline decoration-[#c4564a]/40 underline-offset-4">
+              {cc.diary.remove}
+            </button>
+          )}
+        </div>
+      )}
+      {deleting === 'failed' && <p role="alert" className="mt-2 text-[0.72rem] text-[#a0442c]">{cc.diary.deleteFailed}</p>}
+
+      <div className="mt-6 flex items-center gap-3">
+        <span aria-hidden className="h-px flex-1 bg-graphite/15" />
+        <img src="/logo/linka-logo.svg" alt="" className="h-3.5 w-auto opacity-35" />
+      </div>
+    </article>
+  )
+}
+
+function TextLink({ to, children }: { to: string; children: string }) {
+  return (
+    <Link to={to} className="text-graphite underline decoration-graphite/40 underline-offset-4">
+      {children}
+    </Link>
+  )
+}
+
+function Mood({ mood, label }: { mood: Mood; label: string }) {
+  return (
+    <span>
+      <span aria-hidden className="mr-0.5">{MOOD_EMOJI[mood]}</span>
+      {label}
+    </span>
+  )
+}
+
+function areaOf(entry: JourneyEntry, index: ReturnType<typeof usePlaces>['index']): { id: string; name: string } | null {
+  const place = entry.kind === 'visit' ? entry.place : entry.place
+  if (!place || !index) return null
+  const region = regionOf(place, index)
+  if (region) return { id: region.id, name: region.name }
+  if (place.locality) return { id: `locality:${place.locality}`, name: place.locality }
+  return null
+}
+
+function dayLabel(entry: JourneyEntry, locale: Locale): string {
+  const iso = entryDate(entry)
+  if (!iso) return ''
+  const precision = entry.kind === 'past' ? entry.precision : 'day'
+  const [year, month, day] = iso.split('-')
+  const m = Number(month)
+  const d = Number(day)
+  if (precision === 'year') return year ?? ''
+  if (locale === 'en') {
+    const name = MONTHS_EN[(m || 1) - 1]
+    return precision === 'month' ? `${name} ${year}` : `${d} ${name}`
+  }
+  if (precision === 'month') return `${m}月`
+  return `${m}月${d}日`
+}
+
+function PinIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0 text-graphite">
+      <path d="M12 21s6-5.1 6-10a6 6 0 1 0-12 0c0 4.9 6 10 6 10z" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="12" cy="11" r="1.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  )
+}
+
+function LockIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-3.5 text-[#e0a15a]">
+      <rect x="6" y="11" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
   )
 }

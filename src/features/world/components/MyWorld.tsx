@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 
 import CountryMap, { type AreaWash } from '@/features/world/components/CountryMap'
 import DiscoveryCard from '@/features/world/components/DiscoveryCard'
@@ -27,7 +28,7 @@ import {
 import { boundsPoints, fitPoints, smoothstep, type View } from '@/features/world/geo/camera'
 import { kmToPx, variantOf } from '@/features/world/geo/draw'
 import { touchDepths } from '@/features/world/touchDepth'
-import { frameWorld, landPaths, project, unproject } from '@/features/world/geo/orthographic'
+import { frameHome, landPaths, project, unproject } from '@/features/world/geo/orthographic'
 import { areaAt, countryAt } from '@/features/world/geo/regions'
 import {
   NO_DISCOVERY,
@@ -43,6 +44,7 @@ import { useElementSize } from '@/hooks/useElementSize'
 import { cn } from '@/lib/cn'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 import { useMessages } from '@/lib/i18n/useMessages'
+import { PastMemoryScreen } from '@/routes/lazyScreens'
 import { formatCalendarDate } from '@/lib/i18n/locale'
 import type { Messages } from '@/lib/i18n/messages'
 
@@ -57,6 +59,8 @@ type MyWorldProps = {
   path?: WorldPath
   onEnter?: (path: WorldPath) => void
   onBack?: () => void
+  /** The logo: leave an island or a country for the world map. */
+  onHome?: () => void
   /**
    * Places that can be discovered before they are visited. Production has no
    * source for these yet and passes none; the dev preview passes samples.
@@ -65,11 +69,21 @@ type MyWorldProps = {
   /** A place whose card is open on arrival (e.g. from another place's card). */
   openPlaceId?: string | null
   /**
-   * The second layer: the person's own journal entries, taped onto the map
-   * beside the land. They never colour it, and they are not places touched.
+   * The second layer: memories kept at a place, one standing pin each.
+   * They never colour the land, and they are not places touched.
    */
   memoryPins?: readonly MemoryPinData[]
-  onOpenMemory?: (id: string) => void
+  /** The place whose memory sheet is open, so its pin stays selected. */
+  openMemoryPlaceId?: string | null
+  onOpenMemory?: (placeId: string) => void
+  onCloseMemory?: () => void
+  /**
+   * A place whose profile should open, asked for from outside the map
+   * (the memory sheet's introduction). `profileRequest` bumps on every ask,
+   * so the same place can be opened again after its card was closed.
+   */
+  profilePlaceId?: string | null
+  profileRequest?: number
   /** A quiet way elsewhere (Community), set in the corner while no card is open. */
   corner?: ReactNode
 }
@@ -113,10 +127,15 @@ export default function MyWorld({
   path = NO_PATH,
   onEnter = noop,
   onBack = noop,
+  onHome = noop,
   discovery = NO_DISCOVERY,
   openPlaceId = null,
   memoryPins = NO_PINS,
+  openMemoryPlaceId = null,
   onOpenMemory = noop,
+  onCloseMemory = noop,
+  profilePlaceId = null,
+  profileRequest = 0,
   corner = null,
 }: MyWorldProps) {
   const [layer, setLayer] = useState<WorldLayer>('all')
@@ -136,6 +155,26 @@ export default function MyWorld({
 
   const { chosenId, discoveryId, sheetId, setSheetId, chooseTouched, chooseDiscovery, chooseNothing } =
     useWorldSelection(levelKey, openPlaceId)
+
+  // The memory sheet asks for a profile. Visited places use their sheet;
+  // a place not yet touched uses the same card as its circle on the map.
+  const [seenProfileRequest, setSeenProfileRequest] = useState(0)
+  if (profileRequest !== seenProfileRequest) {
+    setSeenProfileRequest(profileRequest)
+    if (profilePlaceId) {
+      const known = discovery.some(({ id }) => id === profilePlaceId)
+      const visited = snapshot.places.some(({ id }) => id === profilePlaceId)
+      if (known && visited) {
+        chooseTouched(null)
+        setSheetId(profilePlaceId)
+      } else if (known) {
+        setSheetId(null)
+        chooseDiscovery(profilePlaceId)
+      } else {
+        chooseTouched(profilePlaceId)
+      }
+    }
+  }
 
   // The last local map entered stays drawn while the camera leaves it.
   const [shownArea, setShownArea] = useState<(LocalArea & { map: LocalMapData }) | null>(
@@ -157,7 +196,7 @@ export default function MyWorld({
 
   // ─── the camera ─────────────────────────────────────────────────────────────
 
-  const worldFrame = useMemo(() => frameWorld(places, width, height), [places, width, height])
+  const worldFrame = useMemo(() => frameHome(width, height), [width, height])
 
   const target = useMemo<View | null>(() => {
     if (width === 0) return null
@@ -297,23 +336,18 @@ export default function MyWorld({
       ? discovery.filter((place) => areaOf(country, place)?.id === shownArea.id)
       : []
   }, [discovery, shownArea])
-  // Published places from the database. Visited ones are the marks above;
-  // the rest are drawn at every scale, on the same hardcoded coast.
+  // Published places from the database. Visited ones are the marks above.
+  // The open circles are only readable on the island: at country scale they
+  // pile onto the same shore and show through the map.
   const discoverable = useMemo(() => {
-    if (view === null) return []
+    if (view === null || location.level !== 2) return []
     const visited = new Set(places.map((place) => place.id))
-    let candidates = discovery.filter(({ id }) => !visited.has(id))
-    if (location.level === 1) {
-      const countryId = location.country.id
-      candidates = candidates.filter((place) => countryOf(place)?.id === countryId)
-    } else if (location.level === 2) {
-      const inArea = new Set(areaDiscovery.map((place) => place.id))
-      candidates = candidates.filter((place) => inArea.has(place.id))
-    }
-    return candidates
+    const inArea = new Set(areaDiscovery.map((place) => place.id))
+    return discovery
+      .filter(({ id }) => !visited.has(id) && inArea.has(id))
       .map((place) => ({ place, at: project(view, place.lng, place.lat) }))
       .filter(({ at }) => at.visible && onScreen(at, width, height))
-  }, [areaDiscovery, discovery, location, places, view, width, height])
+  }, [areaDiscovery, discovery, location.level, places, view, width, height])
 
   // The journal's memories in this area, beside (never on) the land's colour.
   const areaMemories = useMemo(() => {
@@ -425,6 +459,9 @@ export default function MyWorld({
       }
     }
 
+    const fromControl = event.target instanceof Element && Boolean(event.target.closest('button, a'))
+    if (!fromControl && openMemoryPlaceId) onCloseMemory()
+
     if (selectedMark || openDiscovery || sheetId) {
       chooseTouched(null)
       setSheetId(null)
@@ -435,6 +472,7 @@ export default function MyWorld({
 
   /** The profile, straight from the circle. A place with no profile keeps its small card. */
   function openProfile(placeId: string) {
+    onCloseMemory()
     if (!discovery.some(({ id }) => id === placeId)) {
       chooseTouched(selectedId === placeId ? null : placeId)
       return
@@ -560,6 +598,7 @@ export default function MyWorld({
               aria-pressed={isOpen}
               aria-label={copy.a11y.discoverable(place.name, place.nameLatin)}
               onClick={() => {
+                onCloseMemory()
                 const into = wayIn(place)
                 if (into) onEnter(into.path)
                 else chooseDiscovery(isOpen ? null : place.id)
@@ -651,15 +690,19 @@ export default function MyWorld({
             ))}
 
         {showMemories &&
-          placedMemories.map(({ pin, at }, i) => (
+          placedMemories.map(({ pin, at }) => (
             <MemoryPin
               key={pin.placeId}
               pin={pin}
               at={at}
-              seed={i}
               shown={isResolved}
-              label={copy.a11y.memoryPin(pin.name, pin.date)}
-              onOpen={() => onOpenMemory(pin.id)}
+              selected={openMemoryPlaceId === pin.placeId}
+              label={copy.a11y.memoryPin(pin.name, pin.count)}
+              onOpen={() => {
+                chooseTouched(null)
+                setSheetId(null)
+                onOpenMemory(pin.placeId)
+              }}
             />
           ))}
       </div>
@@ -667,7 +710,7 @@ export default function MyWorld({
       {/* The map as it was, copied at the start of a flight and zoomed away on the GPU. */}
       <div ref={ghostRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
 
-      <WorldHeader location={location} isQuiet={isQuiet} onBack={onBack} />
+      <WorldHeader location={location} onBack={onBack} onHome={onHome} />
 
       {corner && (
         <div
@@ -680,35 +723,61 @@ export default function MyWorld({
         </div>
       )}
 
-      {location.level === 2 && areaMemories.length > 0 && (
+      {location.level === 2 && (
         <div
-          role="radiogroup"
-          aria-label={copy.a11y.layer}
           className={cn(
-            // Bottom right, over the sea: the island's places and names keep
-            // the rest (its southern tip sits bottom left), and clear of the
-            // navigation, whose paper panel lies over the map's bottom edge.
-            'absolute bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.6rem)] right-4 flex rounded-full bg-paper-lit/85 p-0.5 shadow-[0_1px_2px_rgba(51,48,43,0.12)] ring-1 ring-graphite/10 backdrop-blur-sm transition-opacity duration-500',
+            // Under the language switch, right edge aligned with it.
+            'absolute right-4 top-[calc(max(1.45rem,calc(env(safe-area-inset-top)-0.8rem))+3.35rem)] z-10 flex flex-col items-end gap-2 transition-opacity duration-500',
             isResolved && !(selectedMark || openDiscovery || sheetId) ? 'opacity-100' : 'pointer-events-none opacity-0',
           )}
         >
-          {(['verified', 'memories', 'all'] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={layer === option}
-              onClick={() => setLayer(option)}
-              className={cn(
-                'min-h-8 rounded-full px-2.5 text-[0.6rem] tracking-[0.06em] outline-none focus-visible:ring-1 focus-visible:ring-graphite/40',
-                layer === option ? 'bg-graphite text-paper-lit' : 'text-graphite-soft',
-              )}
-            >
-              {option === 'verified' && <span aria-hidden className="touchpoint-mark mr-1 text-[0.58rem]">:)))</span>}
-              {copy.layers[option]}
-            </button>
-          ))}
+          {areaMemories.length > 0 && (
+            <div role="radiogroup" aria-label={copy.a11y.layer} className="flex rounded-full bg-paper-lit/85 p-0.5 shadow-[0_1px_2px_rgba(51,48,43,0.12)] ring-1 ring-graphite/10 backdrop-blur-sm">
+              {(['verified', 'memories', 'all'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={layer === option}
+                  onClick={() => setLayer(option)}
+                  className={cn(
+                    'min-h-8 rounded-full px-2.5 text-[0.6rem] tracking-[0.06em] outline-none focus-visible:ring-1 focus-visible:ring-graphite/40',
+                    layer === option ? 'bg-graphite text-paper-lit' : 'text-graphite-soft',
+                  )}
+                >
+                  {option === 'verified' && <span aria-hidden className="touchpoint-mark mr-1 text-[0.58rem]">:)))</span>}
+                  {copy.layers[option]}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="space-y-1 pr-1 text-[0.62rem] tracking-[0.04em] text-graphite-soft">
+            <p className="flex items-center justify-end gap-1.5">
+              <span aria-hidden className="size-2.5 rounded-full border border-graphite/50 bg-paper-lit" />
+              {copy.memoryMap.spot}
+            </p>
+            <p className="flex items-center justify-end gap-1.5">
+              <span aria-hidden className="size-2.5 rounded-[3px] bg-[#d7ebc8]" />
+              {copy.memoryMap.mineLegend}
+            </p>
+          </div>
         </div>
+      )}
+      {location.level === 2 && location.area.id === 'sado' && (
+        <Link
+          to="/moments/new"
+          aria-label={copy.home.addMemory}
+          onPointerEnter={PastMemoryScreen.warm}
+          onTouchStart={PastMemoryScreen.warm}
+          onFocus={PastMemoryScreen.warm}
+          className={cn(
+            'absolute right-5 z-20 flex size-14 items-center justify-center rounded-full bg-graphite text-paper-lit shadow-[0_12px_24px_-12px_rgba(51,48,43,0.85)] outline-none transition-opacity duration-500 focus-visible:ring-2 focus-visible:ring-graphite/40',
+            'bottom-[max(6.6rem,calc(env(safe-area-inset-bottom)+5.5rem))]',
+            isResolved && !(selectedMark || openDiscovery || sheetId || openMemoryPlaceId) ? 'opacity-100' : 'pointer-events-none opacity-0',
+          )}
+        >
+          <span aria-hidden className="-mt-0.5 text-[1.85rem] font-light leading-none">+</span>
+        </Link>
       )}
       <FontPrimer />
 
@@ -760,9 +829,9 @@ function countryBox(width: number, height: number) {
   return { x0: 22, y0: 150, x1: width - 22, y1: height - 118 }
 }
 
-/** The island, with room around it. */
+/** The island, large: the zoom arrives close, with just enough sea for the names. */
 function localBox(width: number, height: number) {
-  return { x0: 46, y0: 138, x1: width - 46, y1: height - 112 }
+  return { x0: 28, y0: 116, x1: width - 28, y1: height - 108 }
 }
 
 /** A tap on the island, with a margin so the small shape is not the only target. */

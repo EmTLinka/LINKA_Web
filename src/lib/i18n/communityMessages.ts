@@ -104,6 +104,18 @@ export type CommunityMessages = {
     save: string
     notVerified: string
     privacy: string
+    /** The add-memory sheet: a photo is optional, a place can wait. */
+    photoNote: string
+    camera: string
+    addPlaceLater: string
+    dateEmpty: string
+    notePrompt: string
+    wishPlaceholder: string
+    wishes: { guide: string; rest: string; restroom: string; food: string; other: string }
+    onlyMe: string
+    onPlace: string
+    sendAnonymously: string
+    saveNow: string
   }
   contributions: {
     title: string
@@ -256,6 +268,23 @@ const en: CommunityMessages = {
     save: 'Save to my journal',
     notVerified: 'Journal memories are yours to keep and share — only a LINKA Touch lights up your map.',
     privacy: 'Photo dates and locations are read on this device to suggest a place and date. They are not uploaded: saved photos keep only their pixels.',
+    photoNote: 'Words alone are enough — a photo is optional.',
+    camera: 'Take a photo',
+    addPlaceLater: 'Add a place (you can do this later)',
+    dateEmpty: 'Year / month / day',
+    notePrompt: 'What was that time like?',
+    wishPlaceholder: 'I wish this place had…',
+    wishes: {
+      guide: 'A sign or a guide',
+      rest: 'Somewhere to rest',
+      restroom: 'A restroom',
+      food: 'Somewhere to eat',
+      other: 'Something else',
+    },
+    onlyMe: 'Only me',
+    onPlace: 'On this place',
+    sendAnonymously: 'Send the suggestion to the area, anonymously',
+    saveNow: 'Save',
   },
   contributions: {
     title: 'Contributions',
@@ -382,6 +411,23 @@ const ja: CommunityMessages = {
     save: '旅の記録に保存',
     notVerified: '旅の記録はあなただけのもの。地図に色がつくのはLINKAタッチだけです。',
     privacy: '写真の日付と位置は、この端末の中で候補を出すためだけに読み取ります。アップロードする写真には画像だけが残り、位置情報は送られません。',
+    photoNote: '写真なしで、言葉だけでも残せます。',
+    camera: 'カメラで撮る',
+    addPlaceLater: '場所を追加（あとでもOK）',
+    dateEmpty: '年/月/日',
+    notePrompt: 'どんな時間でしたか？',
+    wishPlaceholder: 'ここに、こんなものがあったら。',
+    wishes: {
+      guide: '案内があったら',
+      rest: '休める場所があったら',
+      restroom: 'トイレがあったら',
+      food: '食べられる場所があったら',
+      other: 'その他',
+    },
+    onlyMe: '自分だけ',
+    onPlace: 'この場所に載せる',
+    sendAnonymously: '提案を匿名で地域に届ける',
+    saveNow: '保存する',
   },
   contributions: {
     title: 'あなたの貢献',
@@ -508,6 +554,23 @@ const zhHans: CommunityMessages = {
     save: '保存到旅行手账',
     notVerified: '旅行手账属于你自己——只有 LINKA 触碰才会点亮你的地图。',
     privacy: '照片的日期和位置只在这台设备上读取，用来推荐地点和日期，不会上传：保存的照片只保留画面本身。',
+    photoNote: '没有照片也可以，写几句话就好。',
+    camera: '用相机拍摄',
+    addPlaceLater: '添加地点（之后也可以）',
+    dateEmpty: '年/月/日',
+    notePrompt: '那是一段怎样的时间？',
+    wishPlaceholder: '如果这里有这样的东西就好了。',
+    wishes: {
+      guide: '如果有指引',
+      rest: '如果有地方可以休息',
+      restroom: '如果有洗手间',
+      food: '如果有地方可以吃东西',
+      other: '其他',
+    },
+    onlyMe: '仅自己',
+    onPlace: '显示在这个地点',
+    sendAnonymously: '匿名把建议送给当地',
+    saveNow: '保存',
   },
   contributions: {
     title: '你的贡献',
