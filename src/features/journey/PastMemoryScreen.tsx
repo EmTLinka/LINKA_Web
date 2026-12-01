@@ -20,6 +20,8 @@ import { useMessages } from '@/lib/i18n/useMessages'
 
 /** A photo's position is only a hint if a LINKA place is this close. */
 const NEAR_METRES = 3000
+/** Matches memories.idea: one short line, not the diary. */
+const IDEA_MAX = 200
 const d = new Date()
 const TODAY = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
@@ -27,8 +29,6 @@ type Picked = TrayPhoto & { file: File }
 /** What a photo said: its date, and its position — matched to a LINKA place when shown, not when read. */
 type Hint = { takenOn: string | null; coords: { lat: number; lng: number } | null }
 type Precision = 'day' | 'month' | 'year'
-const WISHES = ['guide', 'rest', 'restroom', 'food', 'other'] as const
-type Wish = (typeof WISHES)[number]
 
 /**
  * /moments/new and /moments/:id/edit — a journal entry: a place and a time
@@ -118,7 +118,9 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
   const [note, setNote] = useState(existing?.note ?? '')
   const [shared, setShared] = useState(existing?.visibility === 'public')
   const [placeOpen, setPlaceOpen] = useState(false)
-  const [wish, setWish] = useState<Wish | ''>('')
+  const [idea, setIdea] = useState(existing?.idea ?? '')
+  const [ideaOpen, setIdeaOpen] = useState(true)
+  const [examplesOpen, setExamplesOpen] = useState(true)
   const [sendAnon, setSendAnon] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'uploading' | 'failed'>('idle')
   const [uploaded, setUploaded] = useState(0)
@@ -202,6 +204,7 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
         precision,
         note,
         mood,
+        idea,
         visibility: placeId && shared ? 'public' : 'private',
       })
       if (user) memorySaved(user.id, memory)
@@ -223,17 +226,17 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
       // A photo that could not be added can be added again on the page itself, which says so.
       const asked = placeId && shared ? 'public' : 'private'
       const shareSkipped = Boolean(placeId && memory.visibility !== asked)
+      // Consent sends the idea alone. The diary note stays on the memory.
       let suggestionSkipped = false
-      if (!existing && sendAnon) {
+      const ideaText = idea.trim()
+      if (!existing && sendAnon && ideaText) {
         const placeName = (chosen?.name ?? label).trim()
-        const wishText = wish ? t.wishes[wish] : ''
-        const reason = [wishText, note.trim()].filter(Boolean).join('\n')
-        if (placeName && reason) {
+        if (placeName) {
           try {
             await submitSuggestion({
-              name: wishText || placeName,
+              name: placeName,
               area: chosen?.locality?.trim() || placeName,
-              reason,
+              reason: ideaText,
               referenceUrl: null,
               point: chosen ? { lng: chosen.lng, lat: chosen.lat } : null,
               attribution: 'anonymous',
@@ -508,23 +511,57 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
         ))}
       </div>
 
-      {!existing && (
-        <label className="relative mt-5 block">
-          <PinIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-graphite-soft" />
-          <select
-            value={wish}
-            onChange={(event) => setWish(event.target.value as Wish | '')}
-            aria-label={t.wishPlaceholder}
-            className="w-full appearance-none rounded-xl border border-graphite/10 bg-[#e7eef1] py-3.5 pl-10 pr-10 text-[0.92rem] text-graphite outline-none"
-          >
-            <option value="">{t.wishPlaceholder}</option>
-            {WISHES.map((id) => (
-              <option key={id} value={id}>{t.wishes[id]}</option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
-        </label>
-      )}
+      <section className="mt-5 rounded-2xl bg-[#e7eef1] px-4 py-3.5">
+        <button
+          type="button"
+          aria-expanded={ideaOpen}
+          onClick={() => setIdeaOpen((open) => !open)}
+          className="flex w-full items-center gap-2 text-left"
+        >
+          <IdeaIcon />
+          <span className="flex-1 text-[0.95rem] font-light text-graphite">{t.ideaTitle}</span>
+          <ChevronDown className={cn('transition-transform', ideaOpen && 'rotate-180')} />
+        </button>
+        {ideaOpen && (
+          <div className="mt-2.5">
+            <p className="text-[0.8rem] font-light leading-relaxed text-graphite-soft">{t.ideaPrompt}</p>
+            <textarea
+              value={idea}
+              onChange={(event) => setIdea(event.target.value)}
+              maxLength={IDEA_MAX}
+              rows={3}
+              placeholder={t.ideaPlaceholder}
+              aria-label={t.ideaTitle}
+              className="mt-3 block w-full resize-none rounded-xl border border-white/80 bg-white/80 px-3.5 py-3 text-[0.92rem] font-light leading-relaxed text-graphite outline-none placeholder:text-graphite-faint focus:border-graphite/20"
+            />
+            <button
+              type="button"
+              aria-expanded={examplesOpen}
+              onClick={() => setExamplesOpen((open) => !open)}
+              className="mt-3 flex items-center gap-1.5 text-[0.78rem] text-graphite-soft"
+            >
+              <ChevronDown className={cn('size-3.5 transition-transform', !examplesOpen && '-rotate-90')} />
+              {t.ideaExamplesLabel}
+            </button>
+            {examplesOpen && (
+              <ul className="mt-1.5 space-y-1">
+                {t.ideaExamples.map((example) => (
+                  <li key={example}>
+                    <button
+                      type="button"
+                      onClick={() => setIdea(example)}
+                      className="text-left text-[0.8rem] font-light leading-relaxed text-graphite-soft hover:text-graphite"
+                    >
+                      ・{example}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-[0.68rem] font-light leading-relaxed text-graphite-soft">{t.ideaPrivate}</p>
+          </div>
+        )}
+      </section>
 
       <label className="relative mt-4 inline-flex">
         <LockIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -545,8 +582,9 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
           <input
             type="checkbox"
             checked={sendAnon}
+            disabled={idea.trim().length === 0}
             onChange={(event) => setSendAnon(event.target.checked)}
-            className="size-4 shrink-0 rounded-sm accent-graphite"
+            className="size-4 shrink-0 rounded-sm accent-graphite disabled:opacity-40"
           />
           <span>{t.sendAnonymously}</span>
         </label>
@@ -584,6 +622,15 @@ function BackLink({ to, label }: { to: string; label: string }) {
         <path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </Link>
+  )
+}
+
+function IdeaIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0 text-graphite-soft">
+      <circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M12 16.2v.4M9.6 10.2a2.4 2.4 0 1 1 3.7 2c-.7.5-1.3 1-1.3 1.9v.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
   )
 }
 

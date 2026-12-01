@@ -9,7 +9,7 @@ import type { Tables, TablesUpdate } from '@/types/database.types'
  *
  * A memory is private unless its author marks it public. RLS lets a user read
  * and write only their own rows. Anyone may read the photographs of a public
- * memory — not its note, mood, dates, author or visit — and sign a URL for
+ * memory — not its note, mood, idea, dates, author or visit — and sign a URL for
  * one of those photographs. Every other object in `memory-photos` stays in
  * that user's folder.
  */
@@ -44,6 +44,7 @@ export type MemoryRecord = Pick<
   | 'remembered_on'
   | 'date_precision'
   | 'visibility'
+  | 'idea'
 > & {
   /** Present once the mood migration is applied. */
   mood?: Mood | null
@@ -307,6 +308,8 @@ export type PastMemoryInput = {
   mood: Mood | null
   /** Offered to the place profile. Only meaningful when `placeId` is a LINKA place. */
   visibility?: MemoryVisibility
+  /** A short private idea for the place. Empty is stored as null. Publishing the diary does not publish it. */
+  idea: string
 }
 
 /**
@@ -324,6 +327,7 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       date_precision: PastMemoryInput['precision']
       note: string | null
       mood: Mood | null
+      idea: string | null
       visibility?: MemoryVisibility
     } = {
       place_id: input.placeId,
@@ -332,6 +336,7 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       date_precision: input.precision,
       note: input.note.trim() || null,
       mood: input.mood,
+      idea: input.idea.trim() || null,
     }
     // No LINKA place means there is no profile to offer it to.
     if (withVisibility) fields.visibility = input.placeId ? (input.visibility ?? 'private') : 'private'

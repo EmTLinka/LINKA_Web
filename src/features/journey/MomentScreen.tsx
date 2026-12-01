@@ -158,6 +158,14 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
         </section>
       )}
 
+      {memory?.idea && (
+        <section className="mt-6 px-5">
+          <p className="text-[0.84rem] font-light text-graphite">{cc.addPast.ideaTitle}</p>
+          <p lang={HTML_LANG[locale]} className="mt-1.5 text-[0.9rem] font-light leading-relaxed text-graphite">{memory.idea}</p>
+          <p className="mt-2 text-[0.64rem] font-light leading-relaxed text-graphite-faint">{cc.addPast.ideaPrivate}</p>
+        </section>
+      )}
+
       {entry.kind === 'visit' && (
         <section className="mt-7 px-5">
           <MemoryComposer visit={{ visitId: entry.visit.id, placeId: entry.visit.place_id }} placeName={face.name} withPhotos={false} />

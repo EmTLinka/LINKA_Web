@@ -67,6 +67,7 @@ export type Database = {
           created_at: string
           date_precision: string
           id: string
+          idea: string | null
           kind: string
           mood: string | null
           note: string | null
@@ -84,6 +85,7 @@ export type Database = {
           created_at?: string
           date_precision?: string
           id?: string
+          idea?: string | null
           kind?: string
           mood?: string | null
           note?: string | null
@@ -101,6 +103,7 @@ export type Database = {
           created_at?: string
           date_precision?: string
           id?: string
+          idea?: string | null
           kind?: string
           mood?: string | null
           note?: string | null
