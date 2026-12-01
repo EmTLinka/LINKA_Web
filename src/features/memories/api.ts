@@ -123,25 +123,25 @@ export type VisitRef = { visitId: string; placeId: string }
  *
  * If the server cannot store a mood yet, the note and photos are still saved
  * and the caller is told (`moodSkipped`) so it can say so — never silently.
- * A rejected visibility write is retried without that column, which leaves the
- * stored value. `shareSkipped` is true when that value is not the one asked for,
- * including a public memory that could not be made private.
+ * Every save writes `private`. A rejected visibility write is retried without
+ * that column, which leaves the stored value. `shareSkipped` is true when an
+ * existing public row could not be made private.
  */
 export async function saveMemory(
   existing: MemoryRecord | null,
   visit: VisitRef,
-  input: { note: string; mood: Mood | null; visibility?: MemoryVisibility },
+  input: { note: string; mood: Mood | null },
 ): Promise<SavedMemory> {
   const supabase = await getSupabase()
   let target = existing
-  let fields = input
+  let fields: { note: string; mood: Mood | null; visibility: 'private' } = { ...input, visibility: 'private' }
   const write = (withMood: boolean, withVisibility: boolean) => {
-    const values: { note: string | null; mood?: Mood | null; visibility?: MemoryVisibility } = {
+    const values: { note: string | null; mood?: Mood | null; visibility?: 'private' } = {
       note: fields.note.trim() || null,
     }
     if (withMood && (fields.mood || target?.mood)) values.mood = fields.mood
-    // Omitted, the column keeps its default (`private`) or the value already stored.
-    if (withVisibility && fields.visibility) values.visibility = fields.visibility
+    // Omitted, the column keeps whatever is already stored.
+    if (withVisibility) values.visibility = 'private'
     // `mood` joins the generated types once its migration is applied.
     const row = values as TablesUpdate<'memories'>
     const query = target
@@ -159,7 +159,7 @@ export async function saveMemory(
       fields = {
         note: input.note.trim() ? input.note : (target.note ?? ''),
         mood: input.mood ?? target.mood ?? null,
-        visibility: input.visibility ?? (target.visibility === 'public' ? 'public' : undefined),
+        visibility: 'private',
       }
       ;({ data, error } = await write(true, true))
     }
@@ -187,11 +187,8 @@ const BUCKET = 'memory-photos'
  * this device) and, next to it, a thumbnail for lists and the map. Becomes
  * the cover if the memory has none.
  *
- * The object key is `m/<memory id>/<file>`. It is not the author's account
- * id: a public place is given this key, and the same author at two places
- * must not be recognisable from it. Older photographs keep a key that starts
- * with the account id; those stay on the author's own row and are not offered
- * to the place.
+ * The object key is `m/<memory id>/<file>`, not the author's account id.
+ * Older photographs keep a key that starts with the account id.
  */
 export async function addMemoryPhoto(
   memory: MemoryRecord,
@@ -254,9 +251,7 @@ export type PastMemoryInput = {
   precision: 'day' | 'month' | 'year'
   note: string
   mood: Mood | null
-  /** Offered to the place profile. Only meaningful when `placeId` is a LINKA place. */
-  visibility?: MemoryVisibility
-  /** A short private idea for the place. Empty is stored as null. Publishing the diary does not publish it. */
+  /** A short private idea for the place. Empty is stored as null. */
   idea: string
 }
 
@@ -276,7 +271,7 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       note: string | null
       mood: Mood | null
       idea: string | null
-      visibility?: MemoryVisibility
+      visibility?: 'private'
     } = {
       place_id: input.placeId,
       place_label: input.placeId ? null : input.placeLabel?.trim() || null,
@@ -286,8 +281,7 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       mood: input.mood,
       idea: input.idea.trim() || null,
     }
-    // No LINKA place means there is no profile to offer it to.
-    if (withVisibility) fields.visibility = input.placeId ? (input.visibility ?? 'private') : 'private'
+    if (withVisibility) fields.visibility = 'private'
     const query = existing
       ? supabase.from('memories').update(fields).eq('id', existing.id)
       : supabase.from('memories').insert({ ...fields, kind: 'past' })
@@ -298,22 +292,18 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
   if (isVisibilityRejected(error)) ({ data, error } = await write(false))
   if (error) throw error
   const saved = data as unknown as MemoryRecord
-  // No LINKA place has no profile to offer the photographs to.
-  const wanted: MemoryVisibility = input.placeId ? (input.visibility ?? 'private') : 'private'
-  if (saved.visibility === wanted) return saved
-  // The combined write can drop `visibility` (the column was not granted on
-  // that statement) and still save the entry. A visit memory sets it with its
-  // own update, which is what makes those photographs appear on the place.
-  // Do the same here, so a journal entry asked to be public actually is.
-  const fixed = await setMemoryVisibility(saved.id, wanted)
+  if (saved.visibility === 'private') return saved
+  // The combined write can drop `visibility` and still save the entry.
+  // A separate update is what makes an older public row private.
+  const fixed = await setMemoryVisibility(saved.id, 'private')
   return fixed ?? saved
 }
 
 /**
- * Set only whether this memory's photographs are offered to its place.
- * Returns null when the database refuses the column, leaving the stored value.
+ * Writes `private`. Returns null when the database refuses the column,
+ * leaving the stored value.
  */
-export async function setMemoryVisibility(id: string, visibility: MemoryVisibility): Promise<MemoryRecord | null> {
+export async function setMemoryVisibility(id: string, visibility: 'private'): Promise<MemoryRecord | null> {
   const { data, error } = await (await getSupabase())
     .from('memories')
     .update({ visibility })

@@ -13,7 +13,7 @@ select t.ok(has_column_privilege('authenticated', 'public.memory_photos', 'stora
 select t.as_user('11111111-1111-4111-8111-111111111111');
 set role authenticated;
 insert into memories (place_id, place_label, remembered_on, date_precision, note, mood, visibility, kind, idea)
-  values (t.place('shukunegi'), null, '2019-08-12', 'day', 'Summer by the water.', 'moved', 'public', 'past', '案内板に英語があると、もっと知れそう。');
+  values (t.place('shukunegi'), null, '2019-08-12', 'day', 'Summer by the water.', 'moved', 'private', 'past', '案内板に英語があると、もっと知れそう。');
 select t.ok(
   (select idea from memories where note = 'Summer by the water.') = '案内板に英語があると、もっと知れそう。',
   'the author reads the idea they wrote'
@@ -51,13 +51,21 @@ select t.ok(
   (select idea from memories where note = 'Summer by the water.') = '入口への小さな標識があると、見つけやすそう。',
   'the author can revise the idea'
 );
-update memories set visibility = 'public' where note = 'Summer by the water.';
+select t.ok(
+  (select visibility from memories where note = 'Summer by the water.') = 'private',
+  'the entry is stored private'
+);
+select t.fails(
+  $$update memories set visibility = 'public' where note = 'Summer by the water.'$$,
+  '23514',
+  'a memory cannot be marked public'
+);
 reset role;
 insert into t.kv select 'summer_path', 'm/' || id::text || '/stolen.jpg' from memories where note = 'Summer by the water.';
 
 select t.as_user('33333333-3333-4333-8333-333333333333');
 set role authenticated;
-select t.ok((select count(*) from memories where idea is not null) = 0, 'a public diary still hides the idea from everyone else');
+select t.ok((select count(*) from memories where idea is not null) = 0, 'another account cannot read the idea');
 select t.fails(
   format($$insert into storage.objects (bucket_id, name) values ('memory-photos', %L)$$, (select v from t.kv where k = 'summer_path')),
   '42501',

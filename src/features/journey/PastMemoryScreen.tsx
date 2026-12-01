@@ -237,7 +237,6 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
         note,
         mood,
         idea,
-        visibility: 'private',
       })
       // The entry is a memory now. The device draft must not keep offering it.
       savedAway.current = true
