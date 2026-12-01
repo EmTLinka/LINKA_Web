@@ -131,6 +131,13 @@ export type CommunityAppMessages = {
     photoOf: (n: number, of: number) => string
     openPlace: string
     notFound: string
+    allYears: string
+    allRegions: string
+    seeMap: string
+    published: string
+    remove: string
+    clearConfirm: string
+    filterEmpty: string
   }
   pastForm: {
     editTitle: string
@@ -149,6 +156,7 @@ export type CommunityAppMessages = {
     retry: string
     cancel: string
     fromPhoto: string
+    suggestionNotSent: string
   }
   layer: {
     label: string
@@ -308,7 +316,7 @@ const en: CommunityAppMessages = {
     signInBody: 'Suggestions are kept with your account so you can follow them.',
   },
   diary: {
-    subtitle: 'Travel journal',
+    subtitle: 'My travel journal',
     add: 'Add a memory',
     empty: 'Your journal is waiting for its first page.',
     emptyTouch: 'Touch a LINKA Touch Point on your travels —',
@@ -325,11 +333,18 @@ const en: CommunityAppMessages = {
     deleteFailed: 'It could not be deleted. Please try again.',
     photosTitle: 'Photographs',
     managePhotos: 'Photos',
-    writeMemory: 'Write about it',
+    writeMemory: 'Write about this day',
     back: 'Moments',
     photoOf: (n, of) => `Photo ${n} of ${of}`,
     openPlace: 'About this place',
     notFound: 'This memory is not in your journal.',
+    allYears: 'All years',
+    allRegions: 'All areas',
+    seeMap: 'See on the map',
+    published: 'Public',
+    remove: 'Delete',
+    clearConfirm: 'Delete what you wrote and the photos from this day? The LINKA Touch stays.',
+    filterEmpty: 'Nothing in this year or area.',
   },
   pastForm: {
     editTitle: 'Edit memory',
@@ -348,6 +363,7 @@ const en: CommunityAppMessages = {
     retry: 'Try again',
     cancel: 'Cancel',
     fromPhoto: 'From your photo',
+    suggestionNotSent: 'The memory is saved. The suggestion could not be sent.',
   },
   layer: {
     label: 'Show',
@@ -507,7 +523,7 @@ const ja: CommunityAppMessages = {
     signInBody: '提案はアカウントに保存され、その後の様子を見られます。',
   },
   diary: {
-    subtitle: '旅のノート',
+    subtitle: '私の旅の記録',
     add: '思い出を追加',
     empty: '旅のノートは、最初のページを待っています。',
     emptyTouch: '旅先でLINKAのタッチポイントにタッチするか、',
@@ -529,6 +545,13 @@ const ja: CommunityAppMessages = {
     photoOf: (n, of) => `${of}枚中${n}枚目`,
     openPlace: 'この場所について',
     notFound: 'この思い出はノートにありません。',
+    allYears: 'すべての年',
+    allRegions: 'すべての地域',
+    seeMap: '地図で見る',
+    published: '公開中',
+    remove: '削除',
+    clearConfirm: 'この日に書いたことと写真を消しますか？タッチの記録は残ります。',
+    filterEmpty: 'この条件の思い出はありません。',
   },
   pastForm: {
     editTitle: '思い出を編集',
@@ -547,6 +570,7 @@ const ja: CommunityAppMessages = {
     retry: 'もう一度',
     cancel: 'やめる',
     fromPhoto: '写真から',
+    suggestionNotSent: '思い出は保存しました。提案は送れませんでした。',
   },
   layer: {
     label: '表示',
@@ -702,7 +726,7 @@ const zhHans: CommunityAppMessages = {
     signInBody: '推荐会保存在你的账号中，方便查看进展。',
   },
   diary: {
-    subtitle: '旅行笔记',
+    subtitle: '我的旅行记录',
     add: '添加回忆',
     empty: '你的旅行笔记还在等待第一页。',
     emptyTouch: '在旅途中触碰 LINKA 触点，',
@@ -724,6 +748,13 @@ const zhHans: CommunityAppMessages = {
     photoOf: (n, of) => `第 ${n} 张，共 ${of} 张`,
     openPlace: '关于这个地点',
     notFound: '这段回忆不在你的笔记中。',
+    allYears: '全部年份',
+    allRegions: '全部地区',
+    seeMap: '在地图上看',
+    published: '公开中',
+    remove: '删除',
+    clearConfirm: '删除这一天写下的内容和照片吗？LINKA 触碰记录会留下。',
+    filterEmpty: '这个条件下没有回忆。',
   },
   pastForm: {
     editTitle: '编辑回忆',
@@ -742,6 +773,7 @@ const zhHans: CommunityAppMessages = {
     retry: '重试',
     cancel: '取消',
     fromPhoto: '来自照片',
+    suggestionNotSent: '回忆已保存。建议没能送出。',
   },
   layer: {
     label: '显示',

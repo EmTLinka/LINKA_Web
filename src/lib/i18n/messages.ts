@@ -27,12 +27,26 @@ type BaseMessages = {
     localMap: (name: string, nameLatin: string) => string
     discoverable: (name: string, nameLatin: string) => string
     photo: (name: string) => string
-    /** A journal memory taped onto the map — never a LINKA Touch. */
-    memoryPin: (name: string, date: string) => string
+    /** A standing pin for memories kept at a place — never a LINKA Touch. */
+    memoryPin: (name: string, count: number) => string
     layer: string
   }
   /** My World's layers: verified colour and marks, journal memories, or both. */
   layers: { verified: string; memories: string; all: string }
+  /** The local map's memory pins, and the sheet a pin opens. */
+  memoryMap: {
+    count: (n: number) => string
+    about: string
+    mine: string
+    addHere: string
+    spot: string
+    mineLegend: string
+    published: string
+    onlyMe: string
+    noAbout: string
+    /** Opens the place's own profile from its introduction. */
+    openProfile: string
+  }
   /** The way from the map into Community. */
   communityEntry: { title: string; second: string }
   /** The resting globe: a line of type, and the three ways on. */
@@ -111,10 +125,22 @@ const en: BaseMessages = {
     localMap: (name, nameLatin) => `${name}, ${nameLatin}, a hand-drawn map`,
     discoverable: (name, nameLatin) => `${name}, ${nameLatin}, not visited yet`,
     photo: (name) => `Your photo at ${name}`,
-    memoryPin: (name, date) => `Journal memory: ${name}${date ? `, ${date}` : ''} — not a LINKA Touch`,
+    memoryPin: (name, count) => `${count === 1 ? '1 memory' : `${count} memories`} at ${name}`,
     layer: 'Show on the map',
   },
   layers: { verified: 'LINKA', memories: 'Memories', all: 'All' },
+  memoryMap: {
+    count: (n) => (n === 1 ? '1 memory' : `${n} memories`),
+    about: 'About this place',
+    mine: 'My records',
+    addHere: 'Add a memory of this place',
+    spot: 'Spot',
+    mineLegend: 'My memories',
+    published: 'Public',
+    onlyMe: 'Only me',
+    noAbout: 'No introduction yet.',
+    openProfile: 'Open profile',
+  },
   communityEntry: { title: 'Community', second: 'Places travellers found' },
   home: {
     tagline: 'Memories of a journey\nbecome a map.',
@@ -181,10 +207,22 @@ const ja: BaseMessages = {
     localMap: (name) => `${name}の手描き地図`,
     discoverable: (name) => `${name}、まだ訪れていません`,
     photo: (name) => `${name}で撮った写真`,
-    memoryPin: (name, date) => `旅の記録：${name}${date ? `、${date}` : ''}（LINKAのタッチではありません）`,
+    memoryPin: (name, count) => `${name}の思い出、${count}件`,
     layer: '地図に表示するもの',
   },
   layers: { verified: 'LINKA', memories: '思い出', all: 'すべて' },
+  memoryMap: {
+    count: (n) => `${n}件の思い出`,
+    about: '場所の紹介',
+    mine: '私の記録',
+    addHere: 'この場所の思い出を追加',
+    spot: 'スポット',
+    mineLegend: '私の思い出',
+    published: '公開中',
+    onlyMe: '自分だけ',
+    noAbout: '紹介はまだありません。',
+    openProfile: 'プロフィールを開く',
+  },
   communityEntry: { title: 'コミュニティ', second: 'みんなが見つけた場所' },
   home: {
     tagline: '旅の記憶が、\n地図になる。',
@@ -251,10 +289,22 @@ const zhHans: BaseMessages = {
     localMap: (name) => `${name}的手绘地图`,
     discoverable: (name) => `${name}，尚未到访`,
     photo: (name) => `你在${name}拍的照片`,
-    memoryPin: (name, date) => `旅行记录：${name}${date ? `，${date}` : ''}（不是 LINKA 触碰）`,
+    memoryPin: (name, count) => `${name}的 ${count} 段回忆`,
     layer: '地图上显示',
   },
   layers: { verified: 'LINKA', memories: '回忆', all: '全部' },
+  memoryMap: {
+    count: (n) => `${n} 段回忆`,
+    about: '地点介绍',
+    mine: '我的记录',
+    addHere: '添加这个地点的回忆',
+    spot: '地点',
+    mineLegend: '我的回忆',
+    published: '公开中',
+    onlyMe: '仅自己',
+    noAbout: '还没有介绍。',
+    openProfile: '打开地点资料',
+  },
   communityEntry: { title: '社区', second: '大家发现的地方' },
   home: {
     tagline: '旅途的记忆，\n变成一张地图。',

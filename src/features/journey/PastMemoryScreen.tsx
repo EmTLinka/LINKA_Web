@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
-import { GRAIN } from '@/components/notebook/Notebook'
 import { memorySaved, useMyMemories } from '@/data/journey'
 import { usePlaces } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
-import PhotoTray, { type TrayPhoto } from '@/features/journal/components/PhotoTray'
+import type { TrayPhoto } from '@/features/journal/components/PhotoTray'
 import { readPhotoMetadata } from '@/features/journal/photoMetadata'
+import { submitSuggestion } from '@/features/community/api'
 import SignInGate from '@/features/journey/SignInGate'
 import { addMemoryPhoto, savePastMemory, type MemoryRecord } from '@/features/memories/api'
 import { formatDistance, straightLineMeters } from '@/features/places/nearby'
@@ -14,17 +14,21 @@ import AppShell from '@/layouts/AppShell'
 import { cn } from '@/lib/cn'
 import { MOOD_EMOJI, MOODS, type Mood } from '@/lib/i18n/journeyMessages'
 import { useLocale } from '@/lib/i18n/LocaleContext'
-import { formatCalendarDate } from '@/lib/i18n/locale'
+import { formatCalendarDate, type Locale } from '@/lib/i18n/locale'
 import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
 import { useMessages } from '@/lib/i18n/useMessages'
 
 /** A photo's position is only a hint if a LINKA place is this close. */
 const NEAR_METRES = 3000
+const d = new Date()
+const TODAY = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 type Picked = TrayPhoto & { file: File }
 /** What a photo said: its date, and its position — matched to a LINKA place when shown, not when read. */
 type Hint = { takenOn: string | null; coords: { lat: number; lng: number } | null }
 type Precision = 'day' | 'month' | 'year'
+const WISHES = ['guide', 'rest', 'restroom', 'food', 'other'] as const
+type Wish = (typeof WISHES)[number]
 
 /**
  * /moments/new and /moments/:id/edit — a journal entry: a place and a time
@@ -51,18 +55,29 @@ export default function PastMemoryScreen() {
 
   return (
     <AppShell active="moments">
-      <div className="h-full overflow-y-auto overscroll-contain bg-paper-lit">
-        <div aria-hidden className="pointer-events-none fixed inset-0" style={{ backgroundImage: GRAIN }} />
-        <div className="relative mx-auto max-w-md px-5 pb-36 pt-[max(1rem,env(safe-area-inset-top))]">
-          <Link to={id ? `/moments/${id}` : '/moments'} className="-ml-2 flex min-h-11 w-fit items-center gap-2 rounded-lg px-2 text-[0.64rem] uppercase tracking-[0.22em] text-graphite-soft">
-            ‹ {cc.diary.back}
-          </Link>
+      <div className="h-full overflow-y-auto overscroll-contain bg-[#f7f4ee]">
+        <div className="relative mx-auto max-w-md px-5 pb-32 pt-[max(0.85rem,env(safe-area-inset-top))]">
           {!session ? (
-            <SignInGate />
+            <>
+              <div className="relative min-h-11">
+                <BackLink to="/moments" label={cc.diary.back} />
+              </div>
+              <SignInGate />
+            </>
           ) : id && memories.data === undefined ? (
-            <div className="mt-6 h-72 animate-pulse rounded-sm bg-graphite/[0.04] motion-reduce:animate-none" />
+            <>
+              <div className="relative min-h-11">
+                <BackLink to={`/moments/${id}`} label={cc.diary.back} />
+              </div>
+              <div className="mt-6 h-72 animate-pulse rounded-sm bg-graphite/[0.04] motion-reduce:animate-none" />
+            </>
           ) : id && !existing ? (
-            <p className="mt-16 text-center text-[0.86rem] font-light text-graphite-soft">{cc.diary.notFound}</p>
+            <>
+              <div className="relative min-h-11">
+                <BackLink to="/moments" label={cc.diary.back} />
+              </div>
+              <p className="mt-16 text-center text-[0.86rem] font-light text-graphite-soft">{cc.diary.notFound}</p>
+            </>
           ) : (
             <PastMemoryForm key={existing?.id ?? 'new'} existing={existing} />
           )}
@@ -102,9 +117,15 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
   const [mood, setMood] = useState<Mood | null>(existing?.mood ?? null)
   const [note, setNote] = useState(existing?.note ?? '')
   const [shared, setShared] = useState(existing?.visibility === 'public')
+  const [placeOpen, setPlaceOpen] = useState(false)
+  const [wish, setWish] = useState<Wish | ''>('')
+  const [sendAnon, setSendAnon] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'uploading' | 'failed'>('idle')
   const [uploaded, setUploaded] = useState(0)
   const [whereError, setWhereError] = useState(false)
+  const libraryRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
   const previews = useRef<Picked[]>([])
   useEffect(() => {
     previews.current = photos
@@ -167,6 +188,7 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
     event.preventDefault()
     if (!placeId && !label.trim()) {
       setWhereError(true)
+      setPlaceOpen(true)
       document.getElementById('past-where')?.scrollIntoView({ block: 'center' })
       return
     }
@@ -201,37 +223,111 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
       // A photo that could not be added can be added again on the page itself, which says so.
       const asked = placeId && shared ? 'public' : 'private'
       const shareSkipped = Boolean(placeId && memory.visibility !== asked)
+      let suggestionSkipped = false
+      if (!existing && sendAnon) {
+        const placeName = (chosen?.name ?? label).trim()
+        const wishText = wish ? t.wishes[wish] : ''
+        const reason = [wishText, note.trim()].filter(Boolean).join('\n')
+        if (placeName && reason) {
+          try {
+            await submitSuggestion({
+              name: wishText || placeName,
+              area: chosen?.locality?.trim() || placeName,
+              reason,
+              referenceUrl: null,
+              point: chosen ? { lng: chosen.lng, lat: chosen.lat } : null,
+              attribution: 'anonymous',
+              locale,
+            })
+          } catch {
+            suggestionSkipped = true
+          }
+        }
+      }
       navigate(`/moments/${memory.id}`, {
         replace: true,
-        state: failed > 0 || shareSkipped ? { photosFailed: failed || undefined, shareSkipped } : null,
+        state: failed > 0 || shareSkipped || suggestionSkipped ? { photosFailed: failed || undefined, shareSkipped, suggestionSkipped } : null,
       })
     } catch {
       setState('failed')
     }
   }
 
-  const field = 'block w-full rounded-xl bg-white/85 px-3.5 py-3 text-[16px] font-light text-graphite outline-none ring-1 ring-graphite/12 placeholder:text-graphite-faint focus:ring-graphite/35'
-  const heading = 'text-[0.62rem] uppercase tracking-[0.22em] text-graphite-soft'
+  const field = 'block w-full rounded-xl bg-white px-3.5 py-3 text-[16px] font-light text-graphite outline-none ring-1 ring-graphite/12 placeholder:text-graphite-faint focus:ring-graphite/30'
   const busy = state === 'saving' || state === 'uploading'
+  const placeName = chosen?.name || label.trim()
+  const shown = shownDate(date, precision, locale)
+
+  function pickFiles(input: HTMLInputElement | null) {
+    const files = Array.from(input?.files ?? []).slice(0, 10 - photos.length)
+    if (input) input.value = ''
+    if (files.length) void addPhotos(files)
+  }
+
+  function removePhoto(key: string) {
+    const photo = photos.find((item) => item.key === key)
+    if (photo) URL.revokeObjectURL(photo.src)
+    setPhotos((list) => list.filter((item) => item.key !== key))
+  }
+
+  function openDate() {
+    const input = dateRef.current
+    if (!input) return
+    try {
+      input.showPicker()
+    } catch {
+      input.focus()
+    }
+  }
 
   return (
     <form onSubmit={(e) => void save(e)} noValidate>
-      <h1 className="mt-2 text-[1.6rem] font-extralight tracking-[0.1em] text-graphite">{existing ? f.editTitle : t.title}</h1>
-      <p className="mt-2 text-[0.78rem] font-light leading-relaxed text-graphite-soft">{t.intro}</p>
+      <header className="relative flex min-h-11 items-center justify-center">
+        <BackLink to={existing ? `/moments/${existing.id}` : '/moments'} label={cc.diary.back} />
+        <h1 className="text-[1.05rem] tracking-[0.12em] text-graphite">{existing ? f.editTitle : t.title}</h1>
+      </header>
 
       {!existing && (
-        <section className="mt-8">
-          <p className={heading}>{t.choosePhotos}</p>
-          <div className="mt-3">
-            <PhotoTray
-              photos={photos}
-              onAdd={(files) => void addPhotos(files)}
-              onChange={(next) => {
-                const keep = new Set(next.map((p) => p.key))
-                photos.filter((p) => !keep.has(p.key)).forEach((p) => URL.revokeObjectURL(p.src))
-                setPhotos(next.map((p) => photos.find((q) => q.key === p.key)!))
-              }}
-            />
+        <section className="mt-4">
+          {photos.length === 0 ? (
+            <label className="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-3 rounded-[1.35rem] border border-dashed border-graphite/25 bg-white/55 text-graphite">
+              <span aria-hidden className="text-[1.85rem] font-light leading-none">+</span>
+              <span className="text-[0.95rem]">{copy.memory.addPhoto}</span>
+              <input ref={libraryRef} type="file" accept="image/*,.heic,.heif" multiple className="sr-only" onChange={() => pickFiles(libraryRef.current)} />
+            </label>
+          ) : (
+            <div className="rounded-[1.35rem] border border-dashed border-graphite/25 bg-white/55 p-3">
+              <ul className="grid grid-cols-3 gap-2">
+                {photos.map((photo) => (
+                  <li key={photo.key} className="relative">
+                    <img src={photo.src} alt="" className="aspect-square w-full rounded-xl object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(photo.key)}
+                      aria-label={copy.memory.removePhoto}
+                      className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-graphite/80 text-[0.75rem] text-paper-lit"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+                {photos.length < 10 && (
+                  <li>
+                    <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-graphite/25 text-graphite">
+                      <span aria-hidden className="text-[1.4rem] leading-none">+</span>
+                      <input ref={libraryRef} type="file" accept="image/*,.heic,.heif" multiple className="sr-only" onChange={() => pickFiles(libraryRef.current)} />
+                    </label>
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
+          <div className="mt-3 flex items-start justify-between gap-4">
+            <p className="text-[0.72rem] leading-relaxed text-graphite-soft">{t.photoNote}</p>
+            <button type="button" onClick={() => cameraRef.current?.click()} className="shrink-0 text-[0.78rem] text-graphite underline underline-offset-[5px]">
+              {t.camera}
+            </button>
+            <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={() => pickFiles(cameraRef.current)} />
           </div>
           {hint && (hint.takenOn || hintPlace) && (
             <div role="status" className="mt-4 rounded-xl bg-[#fbf3de] px-4 py-3.5 ring-1 ring-[#e8d49a]">
@@ -252,150 +348,284 @@ function PastMemoryForm({ existing }: { existing: MemoryRecord | null }) {
         </section>
       )}
 
-      <section id="past-where" className="mt-9">
-        <p className={heading}>{t.placeLabel}</p>
-        {chosen ? (
-          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-white/85 px-4 py-3 ring-1 ring-graphite/12">
-            <div className="min-w-0">
-              <p className="text-[0.58rem] uppercase tracking-[0.2em] text-graphite-soft">{f.chosen}</p>
-              <p lang="ja" className="truncate text-[0.92rem] tracking-[0.06em] text-graphite">{chosen.name}</p>
-              <p className="text-[0.56rem] uppercase tracking-[0.2em] text-graphite-soft">{chosen.nameLatin}</p>
-            </div>
-            <button type="button" onClick={() => setPlaceId(null)} className="min-h-10 shrink-0 rounded-full px-3.5 text-[0.72rem] text-graphite ring-1 ring-graphite/20">
-              {f.change}
-            </button>
-          </div>
-        ) : (
-          <>
-            <label className="mt-3 block text-[0.66rem] text-graphite-soft">
-              {f.searchPlaces}
-              <input value={query} onChange={(e) => setQuery(e.target.value)} type="search" className={cn(field, 'mt-2')} />
-            </label>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {matches.map((p) => (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPlaceId(p.id)
-                      setLabel('')
+      <section id="past-where" className="mt-6 border-b border-graphite/10">
+        <button
+          type="button"
+          aria-expanded={placeOpen}
+          onClick={() => setPlaceOpen((open) => !open)}
+          className="flex min-h-14 w-full items-center gap-3 py-3 text-left"
+        >
+          <PinIcon />
+          <span className={cn('min-w-0 flex-1 truncate text-[0.95rem]', placeName ? 'text-graphite' : 'text-graphite-faint')}>
+            {placeName || t.addPlaceLater}
+          </span>
+          <ChevronIcon className={cn('transition-transform', placeOpen && 'rotate-90')} />
+        </button>
+        {placeOpen && (
+          <div className="pb-4">
+            {chosen ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 ring-1 ring-graphite/10">
+                <div className="min-w-0">
+                  <p lang="ja" className="truncate text-[0.95rem] text-graphite">{chosen.name}</p>
+                  <p className="text-[0.62rem] uppercase tracking-[0.16em] text-graphite-soft">{chosen.nameLatin}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlaceId(null)
+                    setShared(false)
+                  }}
+                  className="min-h-10 shrink-0 rounded-full px-3.5 text-[0.72rem] text-graphite ring-1 ring-graphite/20"
+                >
+                  {f.change}
+                </button>
+              </div>
+            ) : (
+              <>
+                <label className="block text-[0.72rem] text-graphite-soft">
+                  {f.searchPlaces}
+                  <input value={query} onChange={(e) => setQuery(e.target.value)} type="search" className={cn(field, 'mt-2')} />
+                </label>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {matches.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlaceId(p.id)
+                          setLabel('')
+                          setWhereError(false)
+                          setPlaceOpen(false)
+                        }}
+                        lang="ja"
+                        className="min-h-10 rounded-full bg-white px-3.5 text-[0.78rem] text-graphite ring-1 ring-graphite/12"
+                      >
+                        {p.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {query.trim() && matches.length === 0 && <p className="mt-2 text-[0.66rem] text-graphite-faint">{f.noMatch}</p>}
+                <label className="mt-4 block text-[0.72rem] text-graphite-soft">
+                  {t.ownWords}
+                  <input
+                    value={label}
+                    onChange={(e) => {
+                      setLabel(e.target.value)
                       setWhereError(false)
                     }}
-                    lang="ja"
-                    className="min-h-10 rounded-full bg-white/85 px-3.5 text-[0.78rem] text-graphite ring-1 ring-graphite/12"
-                  >
-                    {p.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {query.trim() && matches.length === 0 && <p className="mt-2 text-[0.66rem] text-graphite-faint">{f.noMatch}</p>}
-            <label className="mt-5 block text-[0.66rem] text-graphite-soft">
-              {t.ownWords}
-              <input
-                value={label}
-                onChange={(e) => {
-                  setLabel(e.target.value)
-                  setWhereError(false)
-                }}
-                maxLength={120}
-                placeholder={t.ownWordsPlaceholder}
-                aria-invalid={whereError}
-                className={cn(field, 'mt-2', whereError && 'ring-[#a0442c]/60')}
-              />
-            </label>
-          </>
+                    maxLength={120}
+                    placeholder={t.ownWordsPlaceholder}
+                    aria-invalid={whereError}
+                    className={cn(field, 'mt-2', whereError && 'ring-[#a0442c]/60')}
+                  />
+                </label>
+              </>
+            )}
+          </div>
         )}
-        {whereError && <p role="alert" className="mt-2 text-[0.7rem] text-[#a0442c]">{f.needWhere}</p>}
+        {whereError && <p role="alert" className="pb-3 text-[0.72rem] text-[#a0442c]">{f.needWhere}</p>}
       </section>
 
-      <section className="mt-9">
-        <p className={heading}>{t.dateLabel}</p>
-        <div className="mt-3 flex gap-2">
+      <section className="flex items-center gap-3 border-b border-graphite/10 py-3">
+        <CalendarIcon />
+        {precision === 'year' ? (
+          <input
+            aria-label={t.dateLabel}
+            type="number"
+            inputMode="numeric"
+            value={date.slice(0, 4)}
+            onChange={(e) => setDate(e.target.value)}
+            min={1900}
+            max={String(d.getFullYear())}
+            placeholder={t.dateEmpty}
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-[0.95rem] text-graphite outline-none placeholder:text-graphite-faint"
+          />
+        ) : (
+          <button type="button" onClick={openDate} className={cn('min-h-11 min-w-0 flex-1 truncate text-left text-[0.95rem]', shown ? 'text-graphite' : 'text-graphite-faint')}>
+            {shown || t.dateEmpty}
+          </button>
+        )}
+        {date && (
+          <button type="button" onClick={() => setDate('')} className="text-[0.68rem] text-graphite-soft underline underline-offset-4">
+            {f.clearDate}
+          </button>
+        )}
+        <CalendarIcon className="size-[1.05rem] text-graphite-soft" />
+        <div className="flex shrink-0 rounded-full bg-[#ece8e1] p-0.5">
           {(['day', 'month', 'year'] as const).map((p) => (
             <button
               key={p}
               type="button"
               aria-pressed={precision === p}
               onClick={() => setPrecision(p)}
-              className={cn('min-h-10 flex-1 rounded-full text-[0.74rem]', precision === p ? 'bg-graphite text-paper-lit' : 'text-graphite ring-1 ring-graphite/15')}
+              className={cn('min-h-8 min-w-8 rounded-full px-2 text-[0.78rem]', precision === p ? 'bg-graphite text-paper-lit' : 'text-graphite-soft')}
             >
               {t.precision[p]}
             </button>
           ))}
         </div>
-        <input
-          aria-label={t.dateLabel}
-          type={precision === 'day' ? 'date' : precision === 'month' ? 'month' : 'number'}
-          inputMode={precision === 'year' ? 'numeric' : undefined}
-          value={precision === 'day' ? date : precision === 'month' ? date.slice(0, 7) : date.slice(0, 4)}
-          onChange={(e) => setDate(e.target.value)}
-          min={precision === 'year' ? 1900 : undefined}
-          max={precision === 'year' ? new Date().getFullYear() : precision === 'day' ? new Date().toISOString().slice(0, 10) : undefined}
-          placeholder={precision === 'year' ? 'YYYY' : precision === 'month' ? 'YYYY-MM' : f.datePlaceholder}
-          className={cn(field, 'mt-3')}
-        />
-        {date && (
-          <button type="button" onClick={() => setDate('')} className="mt-1 min-h-9 text-[0.66rem] text-graphite-soft underline underline-offset-4">
-            {f.clearDate}
-          </button>
+        {precision !== 'year' && (
+          <input
+            ref={dateRef}
+            aria-hidden
+            type={precision === 'day' ? 'date' : 'month'}
+            value={precision === 'day' ? date : date.slice(0, 7)}
+            onChange={(e) => setDate(e.target.value)}
+            max={precision === 'day' ? TODAY : undefined}
+            tabIndex={-1}
+            className="sr-only"
+          />
         )}
       </section>
 
-      <section className="mt-9">
-        <p className={heading}>{t.moodLabel}</p>
-        <div role="radiogroup" aria-label={t.moodLabel} className="mt-3 grid grid-cols-3 gap-2">
-          {MOODS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={mood === option}
-              onClick={() => setMood(mood === option ? null : option)}
-              className={cn('flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl', mood === option ? 'bg-graphite text-paper-lit' : 'bg-white/85 text-graphite ring-1 ring-graphite/10')}
-            >
-              <span aria-hidden className="text-[1.2rem] leading-none">{MOOD_EMOJI[option]}</span>
-              <span className="text-[0.6rem]">{copy.memory.moods[option]}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-9">
-        <label htmlFor="past-note" className={heading}>{t.textLabel}</label>
+      <label className="mt-5 block">
+        <span className="sr-only">{t.textLabel}</span>
         <textarea
           id="past-note"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={4000}
-          rows={6}
-          placeholder={t.textPlaceholder}
-          className={cn(field, 'mt-3 resize-none bg-[repeating-linear-gradient(transparent_0_1.75rem,rgba(111,104,96,0.1)_1.75rem_calc(1.75rem+1px))] leading-[1.75rem]')}
+          rows={5}
+          placeholder={t.notePrompt}
+          className="block w-full resize-none rounded-2xl border border-graphite/10 bg-white/80 px-4 py-3.5 text-[16px] font-light leading-relaxed text-graphite outline-none placeholder:text-graphite-faint focus:border-graphite/25"
         />
-      </section>
+      </label>
 
-      <p className="mt-7 rounded-xl bg-graphite/[0.04] px-4 py-3 text-[0.7rem] leading-relaxed text-graphite-soft">{t.notVerified}</p>
-      {placeId && (
-        <label className="mt-5 flex items-start gap-2.5 text-[0.78rem] leading-snug text-graphite">
-          <input
-            type="checkbox"
-            checked={shared}
-            onChange={(event) => setShared(event.target.checked)}
-            className="mt-0.5 size-4 shrink-0 accent-graphite"
-          />
-          <span>{copy.memory.share}</span>
+      <div role="radiogroup" aria-label={t.moodLabel} className="mt-4 flex items-center justify-between px-1">
+        {MOODS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={mood === option}
+            aria-label={copy.memory.moods[option]}
+            onClick={() => setMood(mood === option ? null : option)}
+            className={cn('flex size-11 items-center justify-center rounded-full text-[1.45rem] leading-none', mood === option && 'bg-[#f0c36a]')}
+          >
+            <span aria-hidden>{MOOD_EMOJI[option]}</span>
+          </button>
+        ))}
+      </div>
+
+      {!existing && (
+        <label className="relative mt-5 block">
+          <PinIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-graphite-soft" />
+          <select
+            value={wish}
+            onChange={(event) => setWish(event.target.value as Wish | '')}
+            aria-label={t.wishPlaceholder}
+            className="w-full appearance-none rounded-xl border border-graphite/10 bg-[#e7eef1] py-3.5 pl-10 pr-10 text-[0.92rem] text-graphite outline-none"
+          >
+            <option value="">{t.wishPlaceholder}</option>
+            {WISHES.map((id) => (
+              <option key={id} value={id}>{t.wishes[id]}</option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
         </label>
       )}
+
+      <label className="relative mt-4 inline-flex">
+        <LockIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <select
+          value={placeId && shared ? 'place' : 'private'}
+          onChange={(event) => setShared(event.target.value === 'place')}
+          aria-label={t.onlyMe}
+          className="appearance-none rounded-full bg-white py-2.5 pl-9 pr-8 text-[0.86rem] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/10 outline-none"
+        >
+          <option value="private">{t.onlyMe}</option>
+          {placeId && <option value="place">{t.onPlace}</option>}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+      </label>
+
+      {!existing && (
+        <label className="mt-4 flex items-center gap-2.5 text-[0.84rem] text-graphite">
+          <input
+            type="checkbox"
+            checked={sendAnon}
+            onChange={(event) => setSendAnon(event.target.checked)}
+            className="size-4 shrink-0 rounded-sm accent-graphite"
+          />
+          <span>{t.sendAnonymously}</span>
+        </label>
+      )}
+
       {state === 'failed' && <p role="alert" className="mt-4 text-center text-[0.74rem] text-[#a0442c]">{f.failed}</p>}
-      <button type="submit" disabled={busy} className="mt-5 min-h-13 w-full rounded-full bg-graphite text-[0.88rem] tracking-[0.04em] text-paper-lit disabled:opacity-50">
-        {state === 'uploading' ? f.uploading(uploaded, photos.length) : state === 'saving' ? f.saving : t.save}
+      <button type="submit" disabled={busy} className="mt-8 min-h-14 w-full rounded-full bg-[#2a2724] text-[1.02rem] tracking-[0.08em] text-white disabled:opacity-50">
+        {state === 'uploading' ? f.uploading(uploaded, photos.length) : state === 'saving' ? f.saving : t.saveNow}
       </button>
       {state === 'uploading' && (
         <div aria-hidden className="mt-3 h-1 overflow-hidden rounded-full bg-graphite/10">
           <div className="h-full bg-graphite/60 transition-[width] duration-500" style={{ width: `${(uploaded / Math.max(1, photos.length)) * 100}%` }} />
         </div>
       )}
-      <p className="mt-5 text-[0.62rem] leading-relaxed text-graphite-faint">{placeId && shared ? copy.memory.shared : t.privacy}</p>
     </form>
+  )
+}
+
+function shownDate(date: string, precision: Precision, locale: Locale): string {
+  if (!date) return ''
+  if (precision === 'year') return date.slice(0, 4)
+  if (precision === 'month') {
+    const [year, month] = [date.slice(0, 4), date.slice(5, 7)]
+    return year && month ? `${year}/${month}` : date
+  }
+  if (locale === 'en') return formatCalendarDate(date, locale)
+  const [year, month, day] = date.slice(0, 10).split('-')
+  return year && month && day ? `${year}/${month}/${day}` : date
+}
+
+function BackLink({ to, label }: { to: string; label: string }) {
+  return (
+    <Link to={to} aria-label={label} className="absolute left-0 top-0 flex size-11 items-center justify-center rounded-full text-graphite outline-none focus-visible:ring-2 focus-visible:ring-graphite/30">
+      <svg aria-hidden viewBox="0 0 24 24" className="size-5">
+        <path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </Link>
+  )
+}
+
+function PinIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-5 shrink-0 text-graphite', className)}>
+      <path d="M12 21s6-5.1 6-10a6 6 0 1 0-12 0c0 4.9 6 10 6 10z" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="12" cy="11" r="1.7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  )
+}
+
+function CalendarIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-5 shrink-0 text-graphite', className)}>
+      <rect x="4" y="5.5" width="16" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function ChevronIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 shrink-0 text-graphite-faint', className)}>
+      <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function ChevronDown({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 text-graphite-soft', className)}>
+      <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 text-[#e0a15a]', className)}>
+      <rect x="6" y="11" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
   )
 }

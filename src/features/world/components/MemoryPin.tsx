@@ -1,70 +1,75 @@
 import { cn } from '@/lib/cn'
 
-/** A past journal entry placed on the map: where, and what to show. Never a visit. */
+/** Memories kept at one place, drawn as a single standing pin. Never a visit's green. */
 export type MemoryPinData = {
-  /** The newest entry at this place — what the pin opens. */
-  id: string
   placeId: string
   lat: number
   lng: number
   name: string
-  date: string
   count: number
-  /** A thumbnail URL, when the entry has a photo. */
+  /** A thumbnail URL, when one of the memories has a photo. */
   photo: string | null
 }
 
 /**
- * A memory from the journal, taped onto the map: a small, slightly
- * translucent print with a strip of tape. It sits beside the land and never
- * colours it — only a LINKA Touch does that — and it reads as paper, not as
- * the :))) mark, so it can never be mistaken for a verified place.
+ * A pin for memories the person kept at a place. It stands on the coordinate
+ * and never colours the land — only a LINKA Touch does that. With a photo it
+ * is that photograph; without one it is the pale green of "my memory".
  */
 export default function MemoryPin({
   pin,
   at,
-  seed,
   shown,
+  selected,
   label,
   onOpen,
 }: {
   pin: MemoryPinData
   at: { x: number; y: number }
-  seed: number
   shown: boolean
+  selected: boolean
   label: string
   onOpen: () => void
 }) {
-  const tilt = [-8, 6, -4, 9][seed % 4]
   return (
     <button
       type="button"
       aria-label={label}
-      onClick={onOpen}
-      // Up and to the right of the place, clear of its own 44 px mark, so a tap
-      // on the place never lands on the memory (or the other way round).
-      style={{ left: at.x + 22, top: at.y - 54 }}
+      aria-pressed={selected}
+      onClick={(event) => {
+        event.stopPropagation()
+        onOpen()
+      }}
+      style={{ left: at.x, top: at.y }}
       className={cn(
-        'absolute flex size-11 items-center justify-center outline-none transition-opacity duration-700 ease-calm focus-visible:ring-1 focus-visible:ring-graphite/30',
-        shown ? 'opacity-100 delay-500' : 'pointer-events-none opacity-0',
+        // The foot sits on the coordinate. The photograph stands above it.
+        'absolute z-20 flex w-14 -translate-x-1/2 translate-y-[calc(-100%+0.3rem)] flex-col items-center outline-none transition-opacity duration-700 ease-calm focus-visible:ring-2 focus-visible:ring-graphite/40',
+        shown ? 'opacity-100' : 'pointer-events-none opacity-0',
       )}
     >
-      <span
-        aria-hidden
-        className="relative block bg-white/85 p-[2px] pb-[4px] shadow-[0_1px_2px_rgba(51,48,43,0.18),0_6px_12px_-8px_rgba(51,48,43,0.5)] backdrop-blur-[1px]"
-        style={{ transform: `rotate(${tilt}deg)` }}
-      >
-        {pin.photo ? (
-          <img src={pin.photo} alt="" loading="lazy" decoding="async" className="block h-[22px] w-[28px] object-cover opacity-90" />
-        ) : (
-          <span className="block h-[22px] w-[28px] bg-[repeating-linear-gradient(transparent_0_5px,rgba(111,104,96,0.18)_5px_6px)] bg-[#f6f1e8]" />
-        )}
-        <span className="absolute -top-1.5 left-1/2 block h-[6px] w-4 -translate-x-1/2 rotate-[-4deg] bg-[rgba(240,214,140,0.72)]" />
+      <span className="relative">
+        <span
+          aria-hidden
+          className={cn(
+            'block size-14 overflow-hidden rounded-full bg-white shadow-[0_8px_16px_-8px_rgba(51,48,43,0.55)] ring-2',
+            selected ? 'ring-[#7ea374]' : 'ring-white',
+          )}
+        >
+          {pin.photo ? (
+            <img src={pin.photo} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+          ) : (
+            <span className="block size-full bg-[#d7ebc8]" />
+          )}
+        </span>
         {pin.count > 1 && (
-          <span className="absolute -bottom-2 -right-2 flex size-4 items-center justify-center rounded-full bg-paper-lit text-[0.5rem] tabular-nums text-graphite ring-1 ring-graphite/20">
+          <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-graphite text-[0.62rem] font-medium tabular-nums text-paper-lit ring-2 ring-white">
             {pin.count}
           </span>
         )}
+      </span>
+      <span aria-hidden className="h-3.5 w-px bg-graphite/80" />
+      <span aria-hidden className="relative size-2.5 rounded-full bg-white shadow-[0_0_0_0.5px_rgba(51,48,43,0.2),0_1px_3px_rgba(51,48,43,0.18)]">
+        <span className="absolute left-1/2 top-1/2 size-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-graphite" />
       </span>
     </button>
   )
