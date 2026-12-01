@@ -6,7 +6,8 @@ import { MOODS, type Mood } from '@/lib/i18n/journeyMessages'
  * It is not a memory yet: nothing is written to the account until the person
  * saves. It lasts 30 days from the last change, then the home notice and the
  * form both let it go. Photos stay beside the words, in this browser's
- * database, because a file cannot live in the small text store.
+ * database, because a file cannot live in the small text store. Signing out,
+ * or a different person signing in, drops every draft on this device.
  */
 export const MEMORY_DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -139,6 +140,28 @@ export function discardMemoryDraft(userId: string): void {
   void deleteDraftPhotos(userId).catch(() => {})
 }
 
+/**
+ * Drops every account's unfinished entry on this device: the text keys and
+ * the photograph database. A shared device must not keep them after sign-out.
+ */
+export function discardAllMemoryDrafts(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const keys: string[] = []
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i)
+        if (key?.startsWith(TEXT_KEY)) keys.push(key)
+      }
+      for (const key of keys) localStorage.removeItem(key)
+    }
+  } catch {
+    // A private window that refuses storage still has nothing to show.
+  }
+  cache.clear()
+  emit()
+  void deleteDraftDatabase().catch(() => {})
+}
+
 /** Drops a stored draft once its 30 days are over, including its photos. */
 export function purgeExpiredMemoryDraft(userId: string, now = Date.now()): void {
   if (typeof localStorage === 'undefined') return
@@ -168,6 +191,17 @@ export async function writeMemoryDraftPhotos(userId: string, files: File[]): Pro
 
 function deleteDraftPhotos(userId: string): Promise<void> {
   return withStore('readwrite', (store) => transactionOf(store.delete(userId)))
+}
+
+function deleteDraftDatabase(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(DB_NAME)
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+    // Another tab still has the database open. The delete finishes when it closes.
+    request.onblocked = () => resolve()
+  })
 }
 
 function openDb(): Promise<IDBDatabase> {
