@@ -78,7 +78,7 @@ test('older map links (a place by id) still open its card', async () => {
   await v.context.close()
 })
 
-test('reduced motion: the Door, a Touch, the arrival (card stays until dismissed) and a flight all complete', async () => {
+test('reduced motion: the start, a Touch, the arrival (card stays until dismissed) and a flight all complete', async () => {
   const v = await visitor(browser, { email: USERS.walker.email, reducedMotion: 'reduce' })
   await v.go('/')
   await v.page.waitForLoadState('networkidle')
