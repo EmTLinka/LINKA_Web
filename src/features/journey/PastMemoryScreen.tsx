@@ -180,9 +180,9 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   const [ideaOpen, setIdeaOpen] = useState(true)
   const [examplesOpen, setExamplesOpen] = useState(true)
   const [sendAnon, setSendAnon] = useState(initialDraft?.sendAnon ?? false)
-  const [shared, setShared] = useState(
-    existing?.visibility === 'public' || Boolean(initialDraft?.shared && (initialDraft.placeId || initialDraft.label?.trim())),
-  )
+  // A new memory is public by default; "only me" is one tap away.
+  // An existing memory keeps what it was saved with, and a draft what was chosen.
+  const [shared, setShared] = useState(existing ? existing.visibility === 'public' : (initialDraft?.shared ?? true))
   const [state, setState] = useState<'idle' | 'saving' | 'uploading' | 'failed'>('idle')
   const [uploaded, setUploaded] = useState(0)
   const [whereError, setWhereError] = useState(false)
@@ -706,7 +706,6 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                   onClick={() => {
                     setPlaceId(null)
                     setProposing(false)
-                    setShared(false)
                     setPin(undefined)
                     forgetPhotoPlace()
                   }}
