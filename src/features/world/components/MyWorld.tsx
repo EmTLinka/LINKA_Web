@@ -697,7 +697,7 @@ export default function MyWorld({
               at={at}
               shown={isResolved}
               selected={openMemoryPlaceId === pin.placeId}
-              label={`${copy.a11y.memoryPin(pin.name, pin.count)}, ${pin.visibility === 'public' ? copy.memoryMap.published : pin.visibility === 'private' ? copy.memoryMap.onlyMe : `${copy.memoryMap.published} · ${copy.memoryMap.onlyMe}`}`}
+              label={`${copy.a11y.memoryPin(pin.name, pin.count)}, ${pin.visibility === 'public' ? copy.memoryMap.published : copy.memoryMap.onlyMe}`}
               onOpen={() => {
                 chooseTouched(null)
                 setSheetId(null)
