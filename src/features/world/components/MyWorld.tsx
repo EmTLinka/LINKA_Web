@@ -697,7 +697,7 @@ export default function MyWorld({
               at={at}
               shown={isResolved}
               selected={openMemoryPlaceId === pin.placeId}
-              label={copy.a11y.memoryPin(pin.name, pin.count)}
+              label={`${copy.a11y.memoryPin(pin.name, pin.count)}, ${pin.visibility === 'public' ? copy.memoryMap.published : pin.visibility === 'private' ? copy.memoryMap.onlyMe : `${copy.memoryMap.published} · ${copy.memoryMap.onlyMe}`}`}
               onOpen={() => {
                 chooseTouched(null)
                 setSheetId(null)
@@ -757,8 +757,12 @@ export default function MyWorld({
               {copy.memoryMap.spot}
             </p>
             <p className="flex items-center justify-end gap-1.5">
-              <span aria-hidden className="size-2.5 rounded-[3px] bg-[#d7ebc8]" />
-              {copy.memoryMap.mineLegend}
+              <span aria-hidden className="size-2.5 rounded-full bg-[#d7ebc8] ring-2 ring-[#5c8f62]" />
+              {copy.memoryMap.published}
+            </p>
+            <p className="flex items-center justify-end gap-1.5">
+              <span aria-hidden className="size-2.5 rounded-[3px] bg-[#d7ebc8] ring-1 ring-white" />
+              {copy.memoryMap.onlyMe}
             </p>
           </div>
         </div>

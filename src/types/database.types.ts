@@ -1316,6 +1316,17 @@ export type Database = {
           touchpoint_name: string
         }[]
       }
+      shared_memory_photos: {
+        Args: { p_place_id: string }
+        Returns: {
+          height: number
+          id: string
+          memory_id: string
+          position: number
+          storage_path: string
+          width: number
+        }[]
+      }
       suggestion_accepts_support: { Args: { p_id: string }; Returns: boolean }
       suggestion_support_open: { Args: { p_id: string }; Returns: boolean }
       withdraw_suggestion: { Args: { p_id: string }; Returns: undefined }
