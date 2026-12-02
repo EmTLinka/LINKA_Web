@@ -253,12 +253,16 @@ export type PastMemoryInput = {
   mood: Mood | null
   /** A short private idea for the place. Empty is stored as null. */
   idea: string
+  visibility: 'private' | 'public'
 }
 
 /**
  * Create or update a past journal entry. It is written with `kind = 'past'`
  * and no visit — the one shape the database accepts for it — so it can
  * never become verified presence.
+ *
+ * `visibility` is written as the caller asked. A rejected visibility write is
+ * retried without that column, which leaves the stored value.
  */
 export async function savePastMemory(existing: MemoryRecord | null, input: PastMemoryInput): Promise<MemoryRecord> {
   const supabase = await getSupabase()
@@ -271,7 +275,7 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       note: string | null
       mood: Mood | null
       idea: string | null
-      visibility?: 'private'
+      visibility?: MemoryVisibility
     } = {
       place_id: input.placeId,
       place_label: input.placeId ? null : input.placeLabel?.trim() || null,
@@ -281,7 +285,7 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       mood: input.mood,
       idea: input.idea.trim() || null,
     }
-    if (withVisibility) fields.visibility = 'private'
+    if (withVisibility) fields.visibility = input.visibility
     const query = existing
       ? supabase.from('memories').update(fields).eq('id', existing.id)
       : supabase.from('memories').insert({ ...fields, kind: 'past' })
@@ -291,26 +295,6 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
   // A rejected visibility write is omitted, so the stored value remains.
   if (isVisibilityRejected(error)) ({ data, error } = await write(false))
   if (error) throw error
-  const saved = data as unknown as MemoryRecord
-  if (saved.visibility === 'private') return saved
-  // The combined write can drop `visibility` and still save the entry.
-  // A separate update is what makes an older public row private.
-  const fixed = await setMemoryVisibility(saved.id, 'private')
-  return fixed ?? saved
-}
-
-/**
- * Writes `private`. Returns null when the database refuses the column,
- * leaving the stored value.
- */
-export async function setMemoryVisibility(id: string, visibility: 'private'): Promise<MemoryRecord | null> {
-  const { data, error } = await (await getSupabase())
-    .from('memories')
-    .update({ visibility })
-    .eq('id', id)
-    .select(MEMORY_COLUMNS)
-    .single()
-  if (error || !data) return null
   return data as unknown as MemoryRecord
 }
 
