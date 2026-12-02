@@ -37,8 +37,6 @@ type BaseMessages = {
     about: string
     mine: string
     addHere: string
-    spot: string
-    mineLegend: string
     published: string
     onlyMe: string
     noAbout: string
@@ -139,8 +137,6 @@ const en: BaseMessages = {
     about: 'About this place',
     mine: 'My records',
     addHere: 'Add a memory of this place',
-    spot: 'Spot',
-    mineLegend: 'My memories',
     published: 'Public',
     onlyMe: 'Only me',
     noAbout: 'No introduction yet.',
@@ -227,8 +223,6 @@ const ja: BaseMessages = {
     about: '場所の紹介',
     mine: '私の記録',
     addHere: 'この場所の思い出を追加',
-    spot: 'スポット',
-    mineLegend: '私の思い出',
     published: '公開中',
     onlyMe: '自分だけ',
     noAbout: '紹介はまだありません。',
@@ -315,8 +309,6 @@ const zhHans: BaseMessages = {
     about: '地点介绍',
     mine: '我的记录',
     addHere: '添加这个地点的回忆',
-    spot: '地点',
-    mineLegend: '我的回忆',
     published: '公开中',
     onlyMe: '仅自己',
     noAbout: '还没有介绍。',
