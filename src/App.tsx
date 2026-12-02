@@ -2,7 +2,7 @@ import { Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
 import AuthProvider from '@/features/auth/AuthProvider'
-import DoorExperience from '@/features/door/DoorExperience'
+import StartScreen from '@/routes/StartScreen'
 import BrandRevealScreen from '@/features/entry/screens/BrandRevealScreen'
 import EntryScreen from '@/features/entry/screens/EntryScreen'
 import ProfileProvider from '@/features/onboarding/ProfileProvider'
@@ -75,7 +75,7 @@ export default function App() {
           <ReturnSync />
           <Suspense fallback={pageFallback}>
             <Routes>
-              <Route path="/" element={<DoorExperience />} />
+              <Route path="/" element={<StartScreen />} />
 
               {/* A physical NFC tag's URL. Outside the guards: it shows the place
                   first and handles its own sign-in detour and return. */}
