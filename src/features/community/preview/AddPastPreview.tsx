@@ -29,10 +29,9 @@ function suggestFrom(meta: PhotoMetadata): Suggestion {
 
 /**
  * DEV PREVIEW — Add a past memory. Photos first (optional); what they carry
- * is read on this device and offered only as a suggestion the person must
- * accept. Place, date, mood and words are always theirs to set. Saving
- * writes nothing in the prototype — and a real save would create a journal
- * entry, never a Visit.
+ * is read on this device. A nearby place replaces the place field; an empty
+ * date is filled in. Saving writes nothing in the prototype
+ * — and a real save would create a journal entry, never a Visit.
  */
 export default function AddPastPreview() {
   const copy = useMessages()
@@ -41,6 +40,7 @@ export default function AddPastPreview() {
   const { locale } = useLocale()
   const [photos, setPhotos] = useState<TrayPhoto[]>([])
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
+  const [fromPhoto, setFromPhoto] = useState<{ place: string | null; date: boolean } | null>(null)
   const [readNothing, setReadNothing] = useState(false)
   const [where, setWhere] = useState<{ slug: string } | { label: string } | null>(null)
   const [precision, setPrecision] = useState<'day' | 'month' | 'year'>('day')
@@ -55,7 +55,15 @@ export default function AddPastPreview() {
     for (const file of files) {
       const found = suggestFrom(await readPhotoMetadata(file))
       if (found.takenOn || found.place) {
-        setSuggestion(found)
+        const dateEmpty = !date
+        if (found.place) setWhere({ slug: found.place.slug })
+        if (dateEmpty && found.takenOn) {
+          setPrecision('day')
+          setDate(found.takenOn)
+        }
+        const filledDate = Boolean(dateEmpty && found.takenOn)
+        setFromPhoto(found.place || filledDate ? { place: found.place?.name ?? null, date: filledDate } : null)
+        setSuggestion(!dateEmpty && found.takenOn ? { takenOn: found.takenOn, place: null } : null)
         setReadNothing(false)
         return
       }
@@ -104,7 +112,11 @@ export default function AddPastPreview() {
               </div>
             </div>
           )}
-          {readNothing && <p className="mt-3 text-[0.68rem] text-graphite-faint">{t.noMetadata}</p>}
+          {fromPhoto?.place && (
+            <p role="status" lang="ja" className="mt-3 text-[0.72rem] leading-relaxed text-graphite-soft">{t.filledPlace(fromPhoto.place)}</p>
+          )}
+          {fromPhoto?.date && <p role="status" className="mt-1 text-[0.72rem] leading-relaxed text-graphite-soft">{t.filledDate}</p>}
+          {readNothing && !fromPhoto && <p className="mt-3 text-[0.68rem] text-graphite-faint">{t.noMetadata}</p>}
         </section>
 
         <section className="mt-8">
@@ -118,7 +130,10 @@ export default function AddPastPreview() {
                   <button
                     type="button"
                     aria-pressed={chosen}
-                    onClick={() => setWhere({ slug: p.slug })}
+                    onClick={() => {
+                      setWhere({ slug: p.slug })
+                      setFromPhoto((current) => (current ? { ...current, place: null } : current))
+                    }}
                     lang="ja"
                     className={cn('min-h-10 rounded-full px-3.5 text-[0.78rem]', chosen ? 'bg-graphite text-paper-lit' : 'bg-white/80 text-graphite ring-1 ring-graphite/12')}
                   >
@@ -132,7 +147,10 @@ export default function AddPastPreview() {
             {t.ownWords}
             <input
               value={where && 'label' in where ? where.label : ''}
-              onChange={(e) => setWhere(e.target.value ? { label: e.target.value } : null)}
+              onChange={(e) => {
+                setWhere(e.target.value ? { label: e.target.value } : null)
+                setFromPhoto((current) => (current ? { ...current, place: null } : current))
+              }}
               placeholder={t.ownWordsPlaceholder}
               className={cn(field, 'mt-2')}
             />

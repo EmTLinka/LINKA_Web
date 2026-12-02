@@ -37,13 +37,12 @@ type Precision = 'day' | 'month' | 'year'
  * the person records themselves, a trip from years ago or one without a
  * Touch Point.
  *
- *   photos (optional) → what they carry is read ON THIS DEVICE and offered
- *   as a suggestion only → place → date → mood → words → save
- *
- * The date and position inside a photo never decide anything and never
- * verify anything: the person accepts or ignores the suggestion, and only
- * the place and date they choose are saved. The photos themselves are
- * re-encoded before upload, so their EXIF (and GPS) never leaves the device.
+ *   photos (optional) → what they carry is read ON THIS DEVICE. A nearby
+ *   LINKA place replaces the place field, even when one was already chosen.
+ *   The capture date fills in only when that field is still empty. Afterwards
+ *   the person can change the place. Only what they leave in the form is
+ *   saved. The photos themselves are re-encoded before upload, so their EXIF
+ *   (and GPS) never leaves the device.
  *
  * Saved as `kind = 'past'` with no visit — it cannot colour the map, count
  * as a verified place or change progress.
@@ -129,7 +128,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   const { locale } = useLocale()
   const { user } = useAuth()
   const navigate = useNavigate()
-  const { index } = usePlaces()
+  const { index, error: placesError } = usePlaces()
   // From a place's page: "Add a memory of this place" arrives with it chosen.
   const [params] = useSearchParams()
   const fromPage = params.get('place')
@@ -141,6 +140,8 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   const [photos, setPhotos] = useState<Picked[]>([])
   const [photosReady, setPhotosReady] = useState(!initialDraft?.photoCount)
   const [hint, setHint] = useState<Hint | null>(null)
+  const [appliedHint, setAppliedHint] = useState<string | null>(null)
+  const [fromPhoto, setFromPhoto] = useState<{ place: string | null; date: boolean; unmatched: boolean } | null>(null)
   const [readNothing, setReadNothing] = useState(false)
   const [placeId, setPlaceId] = useState<string | null>(existing?.place_id ?? initialDraft?.placeId ?? null)
   const [prefilled, setPrefilled] = useState(resumed)
@@ -206,7 +207,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   async function addPhotos(files: File[]) {
     const picked = files.map((file) => ({ key: `${file.name}-${file.size}-${Math.random()}`, src: URL.createObjectURL(file), file }))
     setPhotos((list) => [...list, ...picked])
-    // The first photo that says anything is the one that suggests — read here, on the device.
+    // The first photo that says anything is the one that fills the empty fields — read here, on the device.
     for (const { file } of picked) {
       const meta = await readPhotoMetadata(file)
       if (meta.takenOn || meta.coords) {
@@ -225,6 +226,43 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     if (!coords) return null
     return places.map((place) => ({ place, metres: straightLineMeters(coords, place) })).sort((a, b) => a.metres - b.metres).find((c) => c.metres <= NEAR_METRES) ?? null
   }, [hint, places])
+
+  // The photo's place replaces whatever is there. The date fills only an empty
+  // field. appliedHint stops this photo from writing again after a manual change.
+  const hintKey = hint ? `${hint.takenOn ?? ''}|${hint.coords?.lat ?? ''}|${hint.coords?.lng ?? ''}` : null
+  const placesReady = index !== null || placesError !== null
+  if (hint && hintKey && appliedHint !== hintKey && (!hint.coords || placesReady)) {
+    setAppliedHint(hintKey)
+    const dateEmpty = !date
+    if (hintPlace) {
+      setPlaceId(hintPlace.place.id)
+      setLabel('')
+      setWhereError(false)
+    }
+    const unmatched = hint.coords !== null && !hintPlace
+    if (unmatched) setPlaceOpen(true)
+    const filledDate = Boolean(dateEmpty && hint.takenOn)
+    if (filledDate && hint.takenOn) {
+      setPrecision('day')
+      setDate(hint.takenOn)
+    }
+    if (hintPlace || unmatched || filledDate) setFromPhoto({ place: hintPlace ? hintPlace.place.name : null, date: filledDate, unmatched })
+    // A date the person already chose stays put and is only offered. Drop the
+    // coordinates so accepting that date cannot write the place a second time.
+    if (!dateEmpty && hint.takenOn) {
+      setAppliedHint(`${hint.takenOn}||`)
+      setHint({ takenOn: hint.takenOn, coords: null })
+    } else {
+      setHint(null)
+    }
+  }
+
+  function forgetPhotoPlace() {
+    setFromPhoto((current) => (current ? { ...current, place: null, unmatched: false } : current))
+  }
+  function forgetPhotoDate() {
+    setFromPhoto((current) => (current?.date ? { ...current, date: false } : current))
+  }
 
   function acceptHint() {
     if (!hint) return
@@ -423,7 +461,12 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
               </div>
             </div>
           )}
-          {readNothing && !hint && <p className="mt-3 text-[0.68rem] text-graphite-faint">{t.noMetadata}</p>}
+          {fromPhoto?.place && (
+            <p role="status" lang="ja" className="mt-3 text-[0.72rem] leading-relaxed text-graphite-soft">{t.filledPlace(fromPhoto.place)}</p>
+          )}
+          {fromPhoto?.date && <p role="status" className="mt-1 text-[0.72rem] leading-relaxed text-graphite-soft">{t.filledDate}</p>}
+          {fromPhoto?.unmatched && <p role="status" className="mt-3 text-[0.72rem] leading-relaxed text-graphite-soft">{t.noNearbyPlace}</p>}
+          {readNothing && !hint && !fromPhoto && <p className="mt-3 text-[0.68rem] text-graphite-faint">{t.noMetadata}</p>}
         </section>
       )}
 
@@ -450,7 +493,10 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                 </div>
                 <button
                   type="button"
-                  onClick={() => setPlaceId(null)}
+                  onClick={() => {
+                    setPlaceId(null)
+                    forgetPhotoPlace()
+                  }}
                   className="min-h-10 shrink-0 rounded-full px-3.5 text-[0.72rem] text-graphite ring-1 ring-graphite/20"
                 >
                   {f.change}
@@ -472,6 +518,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                           setLabel('')
                           setWhereError(false)
                           setPlaceOpen(false)
+                          forgetPhotoPlace()
                         }}
                         lang="ja"
                         className="min-h-10 rounded-full bg-white px-3.5 text-[0.78rem] text-graphite ring-1 ring-graphite/12"
@@ -489,6 +536,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                     onChange={(e) => {
                       setLabel(e.target.value)
                       setWhereError(false)
+                      forgetPhotoPlace()
                     }}
                     maxLength={120}
                     placeholder={t.ownWordsPlaceholder}
@@ -511,7 +559,10 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
             type="number"
             inputMode="numeric"
             value={date.slice(0, 4)}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value)
+              forgetPhotoDate()
+            }}
             min={1900}
             max={String(d.getFullYear())}
             placeholder={t.dateEmpty}
@@ -523,7 +574,14 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
           </button>
         )}
         {date && (
-          <button type="button" onClick={() => setDate('')} className="text-[0.68rem] text-graphite-soft underline underline-offset-4">
+          <button
+            type="button"
+            onClick={() => {
+              setDate('')
+              forgetPhotoDate()
+            }}
+            className="text-[0.68rem] text-graphite-soft underline underline-offset-4"
+          >
             {f.clearDate}
           </button>
         )}
@@ -547,7 +605,10 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
             aria-hidden
             type={precision === 'day' ? 'date' : 'month'}
             value={precision === 'day' ? date : date.slice(0, 7)}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value)
+              forgetPhotoDate()
+            }}
             max={precision === 'day' ? TODAY : undefined}
             tabIndex={-1}
             className="sr-only"
