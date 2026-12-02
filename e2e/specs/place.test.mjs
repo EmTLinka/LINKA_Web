@@ -126,7 +126,7 @@ test('signed in: the same page adds only their own visit — and reading never r
   await walker.go('/place/toki-no-mori')
   await walker.page.getByText(/^Visited · /).waitFor({ timeout: 15000 })
   await walker.page.getByText(/Exploring Sado/).waitFor()
-  await walker.page.getByText('1 / 5 places').waitFor()
+  await walker.page.getByText('1 / 6 places').waitFor()
   assert.equal(await walker.page.getByText(COMPOSER).count(), 0)
   assert.deepEqual(walker.errors, [])
   await walker.context.close()

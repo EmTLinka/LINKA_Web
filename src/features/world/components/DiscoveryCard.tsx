@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
+import PlaceHighlights from '@/features/places/components/PlaceHighlights'
 import PlaceSheet from '@/features/places/components/PlaceSheet'
+import { highlightsFor, photoPending } from '@/features/places/highlights'
 import { recordPlaceView } from '@/features/memories/extras'
 import { nearbyPlaces } from '@/features/places/nearby'
 import { usePlaceExtras } from '@/data/places'
@@ -37,6 +39,7 @@ export default function DiscoveryCard({ place, shown, onClose, visitedOn = null,
   const tab = shown ? 0 : -1
   const addHere = useMemoryMessages().map.addHere
   const extras = usePlaceExtras(shown ? place.id : null, place.regionId ?? null)
+  const highlights = place.slug ? highlightsFor(place.slug) : null
   // Only real published places (they have a page) count a view.
   useEffect(() => {
     if (shown && place.slug) recordPlaceView(place.id)
@@ -94,6 +97,8 @@ export default function DiscoveryCard({ place, shown, onClose, visitedOn = null,
           }))}
           onOpenOther={onOpenOther}
           activities={place.activities}
+          highlights={highlights ? <PlaceHighlights highlights={highlights} tabIndex={tab} /> : null}
+          photoPlaceholder={Boolean(place.slug && photoPending(place.slug))}
         >
           {/* From the map, with this place already chosen. */}
           {place.slug && (

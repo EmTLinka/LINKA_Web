@@ -32,6 +32,11 @@ export type LocalMapData = {
   /** Four corners each; `rows` is how many furrows are sketched across it. */
   fields: readonly { corners: readonly number[]; fill: 'meadow' | 'sun' | null; rows: number }[]
   motifs: readonly { kind: 'toki'; lng: number; lat: number }[]
+  /**
+   * Water drawn a little forward — a faint wash and a fine line — whether or
+   * not anyone has been there. Never stronger than a touched place's colour.
+   */
+  featured?: readonly (readonly number[])[]
   /** How far around a Touch Point the local map turns green, km. */
   pocketKm: number
 }

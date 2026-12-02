@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 
 import BrandHeader from '@/components/ui/BrandHeader'
 import { regionOf, usePlaceExtras, type PlaceIndex } from '@/data/places'
+import PlaceHighlights from '@/features/places/components/PlaceHighlights'
 import PlaceSheet from '@/features/places/components/PlaceSheet'
+import { highlightsFor, photoPending } from '@/features/places/highlights'
 import type { LocalizedPlace } from '@/features/places/localize'
 import { nearbyPlaces } from '@/features/places/nearby'
 import type { VisitContext } from '@/features/places/useVisitContext'
@@ -40,6 +42,7 @@ export function PlaceView({
   const region = regionOf(place, index)
   const extras = usePlaceExtras(place.id, region?.id ?? null)
   const nearby = nearbyPlaces(place, index.all.filter((p) => p.discoverable && p.parentId === place.parentId))
+  const highlights = highlightsFor(place.slug)
 
   return (
     <PlaceSheet
@@ -50,6 +53,8 @@ export function PlaceView({
       heroPriority
       placeId={place.id}
       compact={compact}
+      highlights={highlights ? <PlaceHighlights highlights={highlights} /> : null}
+      photoPlaceholder={photoPending(place.slug)}
       scope={{
         placeId: place.id,
         regionId: region?.id ?? null,
