@@ -63,6 +63,10 @@ type PlaceSheetProps = {
   placeId?: string | null
   /** Shown last, after the things to do (the map's place card: everyone's diaries). */
   footer?: ReactNode
+  /** A place-specific section (local businesses), shown before the nearby places. */
+  highlights?: ReactNode
+  /** No photograph chosen yet: a quiet placeholder stands where it will go. */
+  photoPlaceholder?: boolean
 }
 
 /**
@@ -94,6 +98,8 @@ export default function PlaceSheet({
   activities = [],
   placeId = null,
   footer = null,
+  highlights = null,
+  photoPlaceholder = false,
 }: PlaceSheetProps) {
   const copy = useMessages()
   const { locale } = useLocale()
@@ -118,6 +124,11 @@ export default function PlaceSheet({
         </div>
       )}
       {place.hero && !placeId && <PlaceHero hero={place.hero} priority={heroPriority} tabIndex={tabIndex} />}
+      {!place.hero && photoPlaceholder && (
+        <div className="mx-5 mt-4 flex aspect-[16/10] items-center justify-center rounded-2xl bg-[#e9e4da]">
+          <span className="text-[0.62rem] tracking-[0.14em] text-graphite-faint">{copy.place.photoComingSoon}</span>
+        </div>
+      )}
 
       <div className={cn('px-5', place.hero || placeId ? 'pt-4' : 'pt-5')}>
         {notice}
@@ -230,6 +241,8 @@ export default function PlaceSheet({
             </ul>
           </details>
         )}
+
+        {!compact && highlights}
 
         {!compact && others.length > 0 && onOpenOther && (
           <Section title={copy.sheet.otherPlaces}>
