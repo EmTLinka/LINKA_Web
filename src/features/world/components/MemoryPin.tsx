@@ -9,6 +9,8 @@ export type MemoryPinData = {
   count: number
   /** A thumbnail URL, when one of the memories has a photo. */
   photo: string | null
+  /** Every memory at this pin is public, or none of them is. */
+  visibility: 'public' | 'private'
 }
 
 /**
@@ -52,7 +54,7 @@ export default function MemoryPin({
           aria-hidden
           className={cn(
             'block size-14 overflow-hidden rounded-full bg-white shadow-[0_8px_16px_-8px_rgba(51,48,43,0.55)] ring-2',
-            selected ? 'ring-[#7ea374]' : 'ring-white',
+            selected ? 'ring-[#7ea374]' : pin.visibility === 'public' ? 'ring-[#5c8f62]' : 'ring-white',
           )}
         >
           {pin.photo ? (

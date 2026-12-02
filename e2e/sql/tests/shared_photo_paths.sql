@@ -23,10 +23,10 @@ select t.ok(
 insert into storage.objects (bucket_id, name)
   select 'memory-photos', 'm/' || id || '/one.jpg'
   from memories where user_id = '11111111-1111-4111-8111-111111111111' and place_id = t.place('toki-no-mori');
-select t.fails(
-  $$update memories set visibility = 'public' where place_id = t.place('toki-no-mori')$$,
-  '23514',
-  'a memory cannot be marked public'
+update memories set visibility = 'public' where place_id = t.place('toki-no-mori');
+select t.ok(
+  (select visibility from memories where place_id = t.place('toki-no-mori')) = 'public',
+  'the author may offer this memory photographs to the place'
 );
 reset role;
 insert into t.kv
@@ -57,18 +57,20 @@ reset role;
 select t.as_user(null);
 set role anon;
 select t.ok(
-  (select count(*) from storage.objects where bucket_id = 'memory-photos') = 0,
-  'a guest cannot read memory photographs'
+  (select count(*) from shared_memory_photos(t.place('toki-no-mori'))) = 1,
+  'a guest sees the one photograph that was offered'
 );
-select t.fails(
-  $$select * from shared_memory_photos('00000000-0000-4000-8000-000000000001'::uuid)$$,
-  '42883',
-  'a place no longer lists memory photographs'
+select t.ok(
+  (select storage_path from shared_memory_photos(t.place('toki-no-mori'))) like 'm/%',
+  'the offered path does not carry an account id'
 );
-select t.fails(
-  $$select memory_photo_is_shared('m/x/y.jpg')$$,
-  '42883',
-  'a guest cannot ask whether a photograph was shared'
+select t.ok(
+  (select count(*) from shared_memory_photos(t.place('sado-kinzan'))) = 0,
+  'a private memory is not listed'
+);
+select t.ok(
+  (select count(*) from storage.objects where name like 'm/%/one.jpg') = 1,
+  'a guest can read a photograph that was offered'
 );
 select t.fails($$select storage_path from memory_photos$$, '42501', 'anon cannot read photograph rows directly');
 select t.fails(

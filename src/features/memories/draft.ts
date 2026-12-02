@@ -24,6 +24,8 @@ export type MemoryDraftFields = {
   note: string
   idea: string
   sendAnon: boolean
+  /** Photographs offered to the LINKA place. Only kept when a place is chosen. */
+  shared: boolean
 }
 
 export type MemoryDraftText = MemoryDraftFields & {
@@ -78,6 +80,7 @@ export function parseMemoryDraft(raw: string | null, now = Date.now()): MemoryDr
     note: typeof row.note === 'string' ? row.note.slice(0, 4000) : '',
     idea: typeof row.idea === 'string' ? row.idea.slice(0, 200) : '',
     sendAnon: row.sendAnon === true,
+    shared: row.shared === true,
     updatedAt,
     photoCount,
   }

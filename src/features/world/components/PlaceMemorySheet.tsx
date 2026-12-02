@@ -137,12 +137,16 @@ export default function PlaceMemorySheet({
               const parts = dateParts(date, memory.kind === 'past' ? precisionOf(memory.date_precision) : 'day', locale)
               const line = memory.note?.trim() || (memory.mood ? copy.memory.moods[memory.mood] : '')
               const openId = memory.kind === 'visit' && memory.visit_id ? memory.visit_id : memory.id
+              const published = memory.visibility === 'public'
               return (
                 <li key={memory.id} className="border-b border-graphite/10">
                   <Link to={`/moments/${openId}`} className="flex items-center gap-3 py-3.5 outline-none focus-visible:ring-1 focus-visible:ring-graphite/30">
                     <span className="w-[4.6rem] shrink-0 leading-tight">
                       <span className="block text-[0.72rem] text-graphite-soft">{parts.year}</span>
                       {parts.day && <span className="mt-0.5 block text-[0.92rem] text-graphite">{parts.day}</span>}
+                      <span className={cn('mt-1 inline-flex rounded-full px-1.5 py-0.5 text-[0.58rem]', published ? 'bg-[#d7ebc8] text-graphite' : 'text-graphite-soft ring-1 ring-graphite/15')}>
+                        {published ? copy.memoryMap.published : copy.memoryMap.onlyMe}
+                      </span>
                     </span>
                     <span className="min-w-0 flex-1">
                       {line && <span className="block truncate text-[0.92rem] text-graphite">{line}</span>}

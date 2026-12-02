@@ -92,6 +92,9 @@ export type CommunityMessages = {
     suggestedPlace: (place: string, distance: string) => string
     useSuggestion: string
     noMetadata: string
+    filledPlace: (place: string) => string
+    filledDate: string
+    noNearbyPlace: string
     placeLabel: string
     placeSearch: string
     ownWords: string
@@ -260,6 +263,9 @@ const en: CommunityMessages = {
     suggestedPlace: (place, distance) => `Near ${place} (${distance})`,
     useSuggestion: 'Use this',
     noMetadata: 'This photo carries no date or location — choose them below.',
+    filledPlace: (place) => `Filled in “${place}” from this photo’s location. Change it below if that isn’t right.`,
+    filledDate: 'Filled in the date from this photo.',
+    noNearbyPlace: 'This photo has a location, but no LINKA place is close enough. Choose or type one below.',
     placeLabel: 'Where',
     placeSearch: 'LINKA places',
     ownWords: 'Somewhere else',
@@ -405,6 +411,9 @@ const ja: CommunityMessages = {
     suggestedPlace: (place, distance) => `${place}の近く（${distance}）`,
     useSuggestion: 'これにする',
     noMetadata: 'この写真には日付や場所の情報がありません。下で選んでください。',
+    filledPlace: (place) => `写真の位置情報から「${place}」を入れました。違っていたら、下で変えられます。`,
+    filledDate: '写真の撮影日から、日付を入れました。',
+    noNearbyPlace: '写真に位置情報はありましたが、近い場所が見つかりませんでした。下で選ぶか、入力してください。',
     placeLabel: '場所',
     placeSearch: 'LINKAの場所',
     ownWords: 'ほかの場所',
@@ -550,6 +559,9 @@ const zhHans: CommunityMessages = {
     suggestedPlace: (place, distance) => `在${place}附近（${distance}）`,
     useSuggestion: '使用这个',
     noMetadata: '这张照片没有日期或位置信息，请在下方选择。',
+    filledPlace: (place) => `已根据照片的位置信息填入「${place}」。如果不对，可以在下面修改。`,
+    filledDate: '已根据照片的拍摄日期填入日期。',
+    noNearbyPlace: '照片里有位置信息，但附近没有足够近的 LINKA 地点。请在下面选择或输入。',
     placeLabel: '地点',
     placeSearch: 'LINKA 地点',
     ownWords: '其他地方',

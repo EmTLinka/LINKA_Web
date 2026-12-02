@@ -55,10 +55,10 @@ select t.ok(
   (select visibility from memories where note = 'Summer by the water.') = 'private',
   'the entry is stored private'
 );
-select t.fails(
-  $$update memories set visibility = 'public' where note = 'Summer by the water.'$$,
-  '23514',
-  'a memory cannot be marked public'
+update memories set visibility = 'public' where note = 'Summer by the water.';
+select t.ok(
+  (select visibility from memories where note = 'Summer by the water.') = 'public',
+  'the author may offer the photographs without offering the idea'
 );
 reset role;
 insert into t.kv select 'summer_path', 'm/' || id::text || '/stolen.jpg' from memories where note = 'Summer by the water.';
