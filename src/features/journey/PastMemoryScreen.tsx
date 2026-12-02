@@ -214,6 +214,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     for (const { file } of picked) {
       const meta = await readPhotoMetadata(file)
       if (meta.takenOn || meta.coords) {
+        console.log('[photo]', file.name, meta.coords, meta.takenOn)  
         setHint({ takenOn: meta.takenOn, coords: meta.coords })
         setReadNothing(false)
         return
@@ -227,7 +228,14 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   const hintPlace = useMemo(() => {
     const coords = hint?.coords
     if (!coords) return null
-    return places.map((place) => ({ place, metres: straightLineMeters(coords, place) })).sort((a, b) => a.metres - b.metres).find((c) => c.metres <= NEAR_METRES) ?? null
+    const ranked = places.map((place) => ({ place, metres: straightLineMeters(coords, place) })).sort((a, b) => a.metres - b.metres)
+    if (ranked.length > 0) {
+      console.log('[photo nearest]', {
+        within: NEAR_METRES,
+        nearest: ranked.slice(0, 5).map(({ place, metres }) => ({ name: place.name, metres: Math.round(metres) })),
+      })
+    }
+    return ranked.find((c) => c.metres <= NEAR_METRES) ?? null
   }, [hint, places])
 
   // The photo's place replaces whatever is there. The date fills only an empty
