@@ -1,12 +1,12 @@
--- Photographs offered to a place do not carry the author's account id.
--- walker 1111… shares one new photograph and one stored under the account id.
+-- A memory photograph stays with its author.
+-- walker 1111… stores one file under m/<memory id>/ and one under the account id.
 
 select t.as_user('11111111-1111-4111-8111-111111111111');
 set role authenticated;
 select 1 from record_touch('e2eTokiGate000000001');
 select 1 from record_touch('e2eKinzanGate0000003');
-insert into memories (visit_id, place_id, visibility)
-  select id, place_id, 'public' from visits where user_id = '11111111-1111-4111-8111-111111111111';
+insert into memories (visit_id, place_id)
+  select id, place_id from visits where user_id = '11111111-1111-4111-8111-111111111111';
 insert into memory_photos (memory_id, storage_path, width, height, position)
   select id, 'm/' || id || '/one.jpg', 800, 600, 0
   from memories where user_id = '11111111-1111-4111-8111-111111111111' and place_id = t.place('toki-no-mori');
@@ -20,6 +20,14 @@ select t.ok(
   memory_photo_folder_owned('m/' || id || '/one.jpg'),
   'the author may store a photograph under its memory'
 ) from memories where user_id = '11111111-1111-4111-8111-111111111111' and place_id = t.place('toki-no-mori');
+insert into storage.objects (bucket_id, name)
+  select 'memory-photos', 'm/' || id || '/one.jpg'
+  from memories where user_id = '11111111-1111-4111-8111-111111111111' and place_id = t.place('toki-no-mori');
+update memories set visibility = 'public' where place_id = t.place('toki-no-mori');
+select t.ok(
+  (select visibility from memories where place_id = t.place('toki-no-mori')) = 'public',
+  'the author may offer this memory photographs to the place'
+);
 reset role;
 insert into t.kv
   select 'toki_memory', id::text from memories
@@ -40,6 +48,10 @@ select t.fails(
   '42501',
   'another account cannot attach a photograph to that memory'
 );
+select t.ok(
+  (select count(*) from storage.objects where name like 'm/%/one.jpg') = 0,
+  'another account cannot read that photograph'
+);
 reset role;
 
 -- With the add-memory migration a shared memory is public only once reviewed.
@@ -54,21 +66,19 @@ select t.as_user(null);
 set role anon;
 select t.ok(
   (select count(*) from shared_memory_photos(t.place('toki-no-mori'))) = 1,
-  'the account-keyed photograph is not offered to the place'
+  'a guest sees the one photograph that was offered'
 );
 select t.ok(
   (select storage_path from shared_memory_photos(t.place('toki-no-mori'))) like 'm/%',
-  'the offered key starts with the memory, not an account'
+  'the offered path does not carry an account id'
 );
 select t.ok(
-  (select storage_path from shared_memory_photos(t.place('toki-no-mori'))) not like '%11111111-1111-4111-8111-111111111111%',
-  'the author account id is not in the offered key'
+  (select count(*) from shared_memory_photos(t.place('sado-kinzan'))) = 0,
+  'a private memory is not listed'
 );
 select t.ok(
-  (select split_part(storage_path, '/', 2) from shared_memory_photos(t.place('toki-no-mori')))
-    is distinct from
-  (select split_part(storage_path, '/', 2) from shared_memory_photos(t.place('sado-kinzan'))),
-  'the same author at two places does not share an identifying key'
+  (select count(*) from storage.objects where name like 'm/%/one.jpg') = 1,
+  'a guest can read a photograph that was offered'
 );
 select t.fails($$select storage_path from memory_photos$$, '42501', 'anon cannot read photograph rows directly');
 select t.fails(

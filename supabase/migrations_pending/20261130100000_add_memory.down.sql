@@ -20,9 +20,9 @@ begin
   if exists (select 1 from public.memories where visibility = 'public' and review_status <> 'approved') then
     raise exception 'add_memory down: unapproved shared memories exist — set them private first, or this would publish them';
   end if;
-  if exists (select 1 from public.user_places) or exists (select 1 from public.memory_ideas)
+  if exists (select 1 from public.user_places)
      or exists (select 1 from public.content_reports) or exists (select 1 from public.profiles where bio is not null) then
-    raise exception 'add_memory down: own places, ideas, reports or bios exist — export and delete them first';
+    raise exception 'add_memory down: own places, reports or bios exist — export and delete them first';
   end if;
 end
 $$;
@@ -34,7 +34,6 @@ drop policy "Memory photos: admin reads submitted" on storage.objects;
 drop function public.memory_photo_is_submitted(text);
 drop function public.admin_review_queue();
 drop function public.admin_review_memory(uuid, boolean, timestamptz);
-drop function public.admin_place_ideas();
 drop function public.admin_reports();
 drop function public.admin_resolve_report(uuid, boolean);
 drop function public.require_admin();
@@ -105,8 +104,6 @@ create policy "Memory photos: owner uploads"
   );
 drop function public.memory_photo_is_recorded(text);
 
-drop table public.memory_ideas;
-drop function public.memory_idea_consent_time();
 
 drop trigger memory_photos_review_reset on public.memory_photos;
 drop trigger memory_photos_limit on public.memory_photos;

@@ -10,10 +10,10 @@
 --                           review_status for anything offered to a place;
 --                           share_note (whether the words are offered too)
 --   4. memory_photos        at most 12 per memory, 200 per account per day
---   5. memory_ideas         "one small idea for this place", its own consent
+--   5. (ideas live in memories.idea — see 20261201100000_memory_ideas.sql)
 --   6. content_reports      corrections and reports
 --   7. public reads         only reviewed memories
---   8. staff functions      review queue, consented ideas, reports
+--   8. staff functions      review queue, reports
 --   9. place_view_counts    anonymous daily views, kept apart from visits
 --
 -- Existing rows: memories already shared (visibility = 'public') are marked
@@ -244,69 +244,9 @@ create policy "Memory photos: owner uploads"
     and not public.memory_photo_is_recorded(name)
   );
 
--- ─── 5. memory_ideas ────────────────────────────────────────────────────────
--- Its own table, so no public read of a memory can ever carry it. Sharing the
--- memory says nothing about the idea: share_consent is a separate choice.
-
-create table public.memory_ideas (
-  memory_id uuid primary key references public.memories (id) on delete cascade,
-  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
-  body text not null check (char_length(btrim(body)) between 1 and 500),
-  share_consent boolean not null default false,
-  consented_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
-create or replace function public.memory_idea_consent_time()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-  if not new.share_consent then
-    new.consented_at := null;
-  elsif tg_op = 'UPDATE' and old.share_consent then
-    new.consented_at := old.consented_at;
-  else
-    new.consented_at := now();
-  end if;
-  new.updated_at := now();
-  return new;
-end;
-$$;
-
-create trigger memory_ideas_consent_time
-  before insert or update on public.memory_ideas
-  for each row execute function public.memory_idea_consent_time();
-
-alter table public.memory_ideas enable row level security;
-
-create policy "Users read own ideas"
-  on public.memory_ideas for select to authenticated
-  using ((select auth.uid()) = user_id);
-
-create policy "Users write ideas on own memories"
-  on public.memory_ideas for insert to authenticated
-  with check (
-    (select auth.uid()) = user_id
-    and exists (select 1 from public.memories m where m.id = memory_id and m.user_id = (select auth.uid()))
-  );
-
-create policy "Users update own ideas"
-  on public.memory_ideas for update to authenticated
-  using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
-
-create policy "Users delete own ideas"
-  on public.memory_ideas for delete to authenticated
-  using ((select auth.uid()) = user_id);
-
-revoke all on public.memory_ideas from anon, authenticated;
-grant select, delete on public.memory_ideas to authenticated;
-grant insert (memory_id, body, share_consent) on public.memory_ideas to authenticated;
-grant update (body, share_consent) on public.memory_ideas to authenticated;
-grant select, insert, update, delete on public.memory_ideas to service_role;
+-- ─── 5. ideas ──────────────────────────────────────────────────────────────
+-- Nothing here: an idea is memories.idea (20261201100000_memory_ideas.sql).
+-- Agreeing to pass it on writes a place_suggestions row, not a flag.
 
 -- ─── 6. content_reports ─────────────────────────────────────────────────────
 
@@ -511,36 +451,6 @@ begin
 end;
 $$;
 
--- Ideas whose authors agreed to have them passed on, by place. This is the
--- whole export: no account, no contact, no diary, and the day only.
-create or replace function public.admin_place_ideas()
-returns table (place_id uuid, place_name text, place_slug text, latitude double precision, longitude double precision, idea text, consented_on date)
-language plpgsql
-stable
-security definer
-set search_path = ''
-as $$
-#variable_conflict use_column
-begin
-  perform public.require_admin();
-  return query
-  select m.place_id,
-         coalesce(pl.native_name, up.name),
-         pl.slug,
-         coalesce(pl.latitude, up.latitude),
-         coalesce(pl.longitude, up.longitude),
-         i.body,
-         (i.consented_at at time zone 'Asia/Tokyo')::date
-  from public.memory_ideas i
-  join public.memories m on m.id = i.memory_id
-  left join public.places pl on pl.id = m.place_id
-  left join public.user_places up on up.id = m.user_place_id
-  where i.share_consent
-  order by 2 nulls last, i.consented_at desc
-  limit 1000;
-end;
-$$;
-
 create or replace function public.admin_reports()
 returns table (id uuid, kind text, body text, place_name text, place_slug text, memory_id uuid, created_at timestamptz)
 language plpgsql
@@ -580,9 +490,9 @@ begin
 end;
 $$;
 
-revoke all on function public.admin_review_queue(), public.admin_review_memory(uuid, boolean, timestamptz), public.admin_place_ideas(),
+revoke all on function public.admin_review_queue(), public.admin_review_memory(uuid, boolean, timestamptz),
   public.admin_reports(), public.admin_resolve_report(uuid, boolean) from public, anon, authenticated, service_role;
-grant execute on function public.admin_review_queue(), public.admin_review_memory(uuid, boolean, timestamptz), public.admin_place_ideas(),
+grant execute on function public.admin_review_queue(), public.admin_review_memory(uuid, boolean, timestamptz),
   public.admin_reports(), public.admin_resolve_report(uuid, boolean) to authenticated;
 
 -- ─── 9. views ───────────────────────────────────────────────────────────────
@@ -620,5 +530,5 @@ $$;
 revoke all on function public.record_place_view(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.record_place_view(uuid) to anon, authenticated, service_role;
 
-revoke truncate, trigger, references on public.user_places, public.memory_ideas, public.content_reports, public.place_view_counts
+revoke truncate, trigger, references on public.user_places, public.content_reports, public.place_view_counts
   from anon, authenticated;

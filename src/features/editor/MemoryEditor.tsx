@@ -15,8 +15,8 @@ import { randomUUID } from '@/features/editor/uuid'
 import { readPhotoMetadata } from '@/features/journal/photoMetadata'
 import type { MemoryPhotoRow, MemoryRecord } from '@/features/memories/api'
 import { localDateOf, storedDateOf, type Precision } from '@/features/memories/dates'
-import { clearDraft, DRAFT_DAYS, writeDraft, type DraftPhoto, type MemoryDraft, type PlaceChoice } from '@/features/memories/draft'
-import type { MemoryIdea } from '@/features/memories/extras'
+import { clearDraft, DRAFT_DAYS, writeDraft, type DraftPhoto, type MemoryDraft, type PlaceChoice } from '@/features/memories/editorDraft'
+import { IDEA_MAX, type MemoryIdea } from '@/features/memories/extras'
 import { fileProblem, MAX_PHOTOS } from '@/features/memories/limits'
 import { locationGroups, NEAR_LINKA_METRES, NEAR_MINE_METRES, nearest } from '@/features/memories/location'
 import { preparePhoto, randomName } from '@/features/memories/photos'
@@ -609,7 +609,7 @@ export default function MemoryEditor({ start, onRestart }: { start: EditorStart;
                 aria-label={t.ideaTitle}
                 value={fields.idea}
                 onChange={(e) => set('idea', e.target.value)}
-                maxLength={500}
+                maxLength={IDEA_MAX}
                 rows={2}
                 placeholder={t.ideaExamples[0]}
                 className={cn(field, 'mt-2')}
@@ -638,6 +638,7 @@ export default function MemoryEditor({ start, onRestart }: { start: EditorStart;
               <option value="public" disabled={!shareable}>{t.shareAll}</option>
             </select>
           </label>
+          {!existing && (
           <label className={cn('flex min-h-11 items-center gap-2 text-[0.76rem]', !fields.idea.trim() && 'text-graphite-faint')}>
             <input
               type="checkbox"
@@ -648,6 +649,7 @@ export default function MemoryEditor({ start, onRestart }: { start: EditorStart;
             />
             {t.ideaConsent}
           </label>
+          )}
         </div>
         {fields.idea.trim() && <p className="mt-1 text-[0.66rem] leading-snug text-graphite-soft">{t.ideaConsentExplain}</p>}
         {fields.share && shareable && (

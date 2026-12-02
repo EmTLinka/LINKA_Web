@@ -10,7 +10,7 @@ import MemoryEditor, { type EditorStart } from '@/features/editor/MemoryEditor'
 import { randomUUID } from '@/features/editor/uuid'
 import SignInGate from '@/features/journey/SignInGate'
 import type { MemoryRecord } from '@/features/memories/api'
-import { readDraft, type MemoryDraft } from '@/features/memories/draft'
+import { readDraft, type MemoryDraft } from '@/features/memories/editorDraft'
 import { fetchIdea, type MemoryIdea } from '@/features/memories/extras'
 import { useMemoryMessages } from '@/lib/i18n/useMemoryMessages'
 

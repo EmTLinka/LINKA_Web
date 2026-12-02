@@ -27,7 +27,7 @@ import {
   MomentScreen,
   MomentsScreen,
   MyWorldPreviewScreen,
-  MemoryEditorScreen,
+  PastMemoryScreen,
   ReviewQueueScreen,
   PlaceScreen,
   Preview4CScreen,
@@ -63,7 +63,7 @@ export default function App() {
       MeScreen.warm()
       // An expired unfinished entry is removed from this device.
       // Quietly: a navigation may cancel the request, and it runs again next time.
-      import('@/features/memories/draft').then((m) => m.sweepDrafts()).catch(() => {})
+      import('@/features/memories/editorDraft').then((m) => m.sweepDrafts()).catch(() => {})
     })
   }, [])
 
@@ -157,7 +157,7 @@ export default function App() {
                   path="/moments/new"
                   element={
                     <Suspense fallback={pageFallback}>
-                      <MemoryEditorScreen />
+                      <PastMemoryScreen />
                     </Suspense>
                   }
                 />
@@ -165,7 +165,7 @@ export default function App() {
                   path="/moments/:id/edit"
                   element={
                     <Suspense fallback={pageFallback}>
-                      <MemoryEditorScreen />
+                      <PastMemoryScreen />
                     </Suspense>
                   }
                 />
@@ -197,9 +197,6 @@ export default function App() {
                     </Suspense>
                   }
                 />
-                {/* Visitor notes are no longer offered: a place has one way in, adding a memory.
-                    The notes already written stay in the database. */}
-                <Route path="/reviews" element={<Navigate to="/moments/new" replace />} />
                 <Route
                   path="/community/suggest"
                   element={

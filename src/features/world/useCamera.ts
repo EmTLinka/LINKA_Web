@@ -11,7 +11,15 @@ import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
  *   fly  — the destination is rendered once, and the browser animates only
  *          transform and opacity between the copy and it
  */
-export type Flight = { id: number; from: View; to: View; duration: number; phase: 'snap' | 'fly' }
+export type Flight = {
+  id: number
+  from: View
+  to: View
+  duration: number
+  phase: 'snap' | 'fly'
+  /** World → island: the zoom starts almost still and gathers speed. */
+  rush: boolean
+}
 
 /**
  * The camera, moving only when the user moves it.
@@ -38,7 +46,14 @@ export function useCamera(
   if (target && level !== placedLevel) {
     setPlacedLevel(level)
     if (view && !reducedMotion) {
-      setFlight({ id: (flight?.id ?? 0) + 1, from: view, to: target, duration: flightDuration(view, target), phase: 'snap' })
+      setFlight({
+        id: (flight?.id ?? 0) + 1,
+        from: view,
+        to: target,
+        duration: flightDuration(view, target),
+        phase: 'snap',
+        rush: target.depth - view.depth >= 1.5,
+      })
     } else {
       setView(target)
     }
@@ -64,8 +79,12 @@ export function useCamera(
   return { view, moving: flight !== null, flight, startFlying }
 }
 
-/** Shorter than the old frame-by-frame move: a GPU zoom reads as quick, not slow. */
+/**
+ * One step stays short. The globe-to-island zoom still accelerates, but it
+ * does not linger before it does.
+ */
 function flightDuration(from: View, to: View): number {
+  if (to.depth - from.depth >= 1.5) return 680
   return Math.round(Math.min(1300, moveDuration(from, to) * 0.52))
 }
 

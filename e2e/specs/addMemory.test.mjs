@@ -80,7 +80,7 @@ test('home: the globe, the two ways on and the three languages — public places
   await guest.go('/place/shukunegi')
   await guest.page.getByRole('link', { name: '＋ Add a memory here' }).waitFor({ timeout: 20000 })
   assert.equal(await guest.page.getByRole('heading', { name: 'Visitor notes' }).count(), 0)
-  assert.deepEqual(guest.requests.filter((r) => /\/rest\/v1\/(visits|memories|memory_ideas|user_places)/.test(r)), [], 'nothing private asked')
+  assert.deepEqual(guest.requests.filter((r) => /\/rest\/v1\/(visits|memories|user_places)/.test(r)), [], 'nothing private asked')
   assert.deepEqual(guest.errors, [])
   await guest.context.close()
 })
@@ -130,7 +130,8 @@ test('guest → write → sign in → back to the same draft → save; nothing i
   const id = sql(`select id from memories where note = 'Written before signing in.'`)
   assert.equal(sql(`select user_id || '|' || visibility || '|' || remembered_on from memories where id = '${id}'`), `${USERS.returning.id}|private|2026-08-05`)
   assert.equal(count('memory_photos', `memory_id = '${id}'`), 2)
-  assert.equal(sql(`select share_consent from memory_ideas where memory_id = '${id}'`), 'f')
+  assert.equal(sql(`select idea from memories where id = '${id}'`), 'English on the board would help.')
+  assert.equal(count('place_suggestions', `reason = 'English on the board would help.'`), 0, 'no consent, nothing sent')
   assert.equal(count('touch_events', `user_id = '${USERS.returning.id}'`), 0, 'no check-in')
   assert.equal(count('visits', `user_id = '${USERS.returning.id}'`), 0)
   // The draft is spent.
@@ -196,7 +197,8 @@ test('a new place marked on the map, proposed separately: diary private, proposa
   assert.ok(Math.abs(lat - 38.05) < 0.02 && Math.abs(lng - 138.39) < 0.02, `the mark is where it was tapped: ${lat}, ${lng}`)
   assert.equal(sql(`select s.status || '|' || s.reason || '|' || (abs(s.latitude - u.latitude) < 1e-9) from place_suggestions s join user_places u on u.suggestion_id = s.id where u.name = '小さな浜'`), 'submitted|Quiet water.|true')
   assert.equal(sql(`select visibility from memories where note = 'A tiny beach.'`), 'private')
-  assert.equal(sql(`select share_consent from memory_ideas where body = 'A sign to the path.'`), 't')
+  assert.equal(sql(`select idea from memories where note = 'A tiny beach.'`), 'A sign to the path.')
+  assert.equal(sql(`select attribution || '|' || status from place_suggestions where reason = 'A sign to the path.'`), 'anonymous|submitted', 'consent sends the idea alone, anonymously')
 
   await v.go('/me')
   await page.locator('#my-suggestions').getByText('小さな浜').waitFor({ timeout: 20000 })
@@ -319,7 +321,7 @@ test('one cover per place on the map, however many records; deleting updates it'
   await v.context.close()
 })
 
-test('sharing: nothing public until staff approve; then words and photos, without a name; ideas exported without people', async () => {
+test('sharing: nothing public until staff approve; then words and photos, without a name', async () => {
   const writer = await visitor(browser, { email: USERS.returning.email })
   await newEntry(writer, '?place=sado-kinzan')
   await files(writer.page).setInputFiles(NO_EXIF)
@@ -350,11 +352,6 @@ test('sharing: nothing public until staff approve; then words and photos, withou
   await shown.locator('img').first().waitFor()
   assert.equal(await shown.getByText(/returning/i).count(), 0)
 
-  const [download] = await Promise.all([staff.page.waitForEvent('download'), staff.page.getByRole('button', { name: 'CSVを書き出す' }).click()])
-  const csv = (await (await download.createReadStream()).toArray()).join('')
-  assert.ok(csv.includes('A sign to the path.'))
-  assert.ok(!csv.includes('English on the board'), 'an idea without consent is not exported')
-  for (const secret of [USERS.walker.id, USERS.returning.id, '@e2e.test', 'A tiny beach.']) assert.ok(!csv.includes(secret), `export has no ${secret}`)
   sql(`update profiles set role = 'user' where id = '${USERS.walker.id}'`)
 
   // Taking it back removes it at once.

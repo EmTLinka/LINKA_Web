@@ -17,6 +17,7 @@ export function useWorldPath(): {
   path: WorldPath
   enter: (next: WorldPath) => void
   back: () => void
+  home: () => void
 } {
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -45,5 +46,12 @@ export function useWorldPath(): {
     else go(path.slice(0, -1), true, 0)
   }, [go, navigate, path, steps])
 
-  return { path, enter, back }
+  /** Straight back to the globe, however many levels down the current view is. */
+  const home = useCallback(() => {
+    if (path.length === 0) return
+    if (steps > 0) navigate(-steps)
+    else go([], true, 0)
+  }, [go, navigate, path.length, steps])
+
+  return { path, enter, back, home }
 }

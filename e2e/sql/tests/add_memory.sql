@@ -34,13 +34,6 @@ select t.fails(
   '42501', 'nor create an approved one'
 );
 
--- An idea, not agreed to by default.
-insert into memory_ideas (memory_id, body) values ('aaaaaaaa-0000-4000-8000-000000000003', 'an English sign would help');
-select t.ok((select not share_consent and consented_at is null from memory_ideas where memory_id = 'aaaaaaaa-0000-4000-8000-000000000003'), 'sharing an idea is not pre-selected');
-select t.fails(
-  $$update memory_ideas set consented_at = now()$$, '42501', 'the consent time is the server''s'
-);
-
 -- A recorded photograph's name cannot be given new bytes.
 select t.ok(memory_photo_is_recorded('m/aaaaaaaa-0000-4000-8000-000000000003/one.jpg'), 'a recorded name is known');
 select t.fails(
@@ -65,14 +58,9 @@ select t.as_user('33333333-3333-4333-8333-333333333333');
 set role authenticated;
 select t.ok((select count(*) from memories where user_id = '11111111-1111-4111-8111-111111111111') = 0, 'another account reads no memory');
 select t.ok((select count(*) from user_places) = 0, 'nor their places');
-select t.ok((select count(*) from memory_ideas) = 0, 'nor their ideas');
 select t.fails(
   $$insert into memories (kind, user_place_id) values ('past', 'bbbbbbbb-0000-4000-8000-000000000001')$$,
   '42501', 'and cannot attach to their place'
-);
-select t.fails(
-  $$insert into memory_ideas (memory_id, body) values ('aaaaaaaa-0000-4000-8000-000000000001', 'x')$$,
-  '42501', 'or write an idea on their memory'
 );
 reset role;
 
@@ -82,7 +70,6 @@ select t.ok((select count(*) from place_traveller_memories(t.place('shukunegi'))
 select t.ok((select count(*) from shared_memory_photos(t.place('shukunegi'))) = 0, 'unreviewed: no photograph either');
 select t.ok(not memory_photo_is_shared('m/aaaaaaaa-0000-4000-8000-000000000003/one.jpg'), 'unreviewed: its file cannot be signed');
 select t.fails($$select * from memories$$, '42501', 'anon cannot read memory rows');
-select t.fails($$select * from memory_ideas$$, '42501', 'anon cannot read ideas');
 select t.fails($$select * from user_places$$, '42501', 'anon cannot read own places');
 select t.fails($$select memory_photo_is_submitted('x')$$, '42501', 'anon has no staff check');
 select record_place_view(t.place('shukunegi'));
@@ -112,11 +99,8 @@ select t.ok((select note from place_traveller_memories(t.place('shukunegi'))) = 
 select t.ok((select jsonb_array_length(photos) from place_traveller_memories(t.place('shukunegi'))) = 1, 'with its photograph');
 reset role;
 
--- The idea's consent is separate from sharing the diary, and withdrawable.
 select t.as_user('11111111-1111-4111-8111-111111111111');
 set role authenticated;
-update memory_ideas set share_consent = true where memory_id = 'aaaaaaaa-0000-4000-8000-000000000003';
-select t.ok((select consented_at is not null from memory_ideas where memory_id = 'aaaaaaaa-0000-4000-8000-000000000003'), 'consent is stamped');
 -- Changing the words or adding a photograph sends it back to review.
 update memories set note = 'narrow lanes, edited' where id = 'aaaaaaaa-0000-4000-8000-000000000003';
 select t.ok((select review_status from memories where id = 'aaaaaaaa-0000-4000-8000-000000000003') = 'pending', 'edited words are reviewed again');
@@ -139,9 +123,7 @@ select t.fails($$select * from content_reports$$, '42501', 'a reporter cannot re
 insert into content_reports (kind, body) select 'other', 'n' || n from generate_series(1, 9) n;
 select t.fails($$insert into content_reports (kind, body) values ('other', 'eleventh')$$, 'PT429', 'reports are rate limited');
 
--- Deleting the memory takes its idea with it.
 delete from memories where id = 'aaaaaaaa-0000-4000-8000-000000000003';
-select t.ok((select count(*) from memory_ideas) = 0, 'a deleted memory leaves no idea behind');
 -- Deleting an own place leaves the memory, still named, with no point.
 delete from user_places where id = 'bbbbbbbb-0000-4000-8000-000000000001';
 select t.ok((select user_place_id is null and place_label = '小さな浜' from memories where id = 'aaaaaaaa-0000-4000-8000-000000000002'), 'the memory keeps the name');
@@ -153,5 +135,4 @@ select t.ok((select count(*) from visits where user_id = '11111111-1111-4111-811
 -- Leave nothing the down-migration must refuse over, except the past entries
 -- the harness removes itself.
 delete from content_reports;
-delete from memory_ideas;
 delete from user_places;

@@ -92,6 +92,9 @@ export type CommunityMessages = {
     suggestedPlace: (place: string, distance: string) => string
     useSuggestion: string
     noMetadata: string
+    filledPlace: (place: string) => string
+    filledDate: string
+    noNearbyPlace: string
     placeLabel: string
     placeSearch: string
     ownWords: string
@@ -104,6 +107,22 @@ export type CommunityMessages = {
     save: string
     notVerified: string
     privacy: string
+    /** The add-memory sheet: a photo is optional, a place can wait. */
+    photoNote: string
+    camera: string
+    addPlaceLater: string
+    dateEmpty: string
+    notePrompt: string
+    ideaTitle: string
+    ideaPrompt: string
+    ideaPlaceholder: string
+    ideaExamplesLabel: string
+    ideaExamples: readonly [string, string, string]
+    ideaPrivate: string
+    onlyMe: string
+    onPlace: string
+    sendAnonymously: string
+    saveNow: string
   }
   contributions: {
     title: string
@@ -244,6 +263,9 @@ const en: CommunityMessages = {
     suggestedPlace: (place, distance) => `Near ${place} (${distance})`,
     useSuggestion: 'Use this',
     noMetadata: 'This photo carries no date or location — choose them below.',
+    filledPlace: (place) => `Filled in “${place}” from this photo’s location. Change it below if that isn’t right.`,
+    filledDate: 'Filled in the date from this photo.',
+    noNearbyPlace: 'This photo has a location, but no LINKA place is close enough. Choose or type one below.',
     placeLabel: 'Where',
     placeSearch: 'LINKA places',
     ownWords: 'Somewhere else',
@@ -256,6 +278,25 @@ const en: CommunityMessages = {
     save: 'Save to my journal',
     notVerified: 'Journal memories are yours to keep and share — only a LINKA Touch lights up your map.',
     privacy: 'Photo dates and locations are read on this device to suggest a place and date. They are not uploaded: saved photos keep only their pixels.',
+    photoNote: 'Words alone are enough — a photo is optional.',
+    camera: 'Take a photo',
+    addPlaceLater: 'Add a place (you can do this later)',
+    dateEmpty: 'Year / month / day',
+    notePrompt: 'What was that time like?',
+    ideaTitle: 'If this place had…',
+    ideaPrompt: 'A small idea that would make this place easier to enjoy? Even a single line.',
+    ideaPlaceholder: 'A sign in English, and more people could find their way.',
+    ideaExamplesLabel: 'Examples',
+    ideaExamples: [
+      'A sign in English, and more people could find their way.',
+      'A small sign toward the entrance, and it would be easier to find.',
+      'Knowing how to check the next bus would help.',
+    ],
+    ideaPrivate: 'An idea you have not agreed to share stays with you. Publishing the diary does not publish it.',
+    onlyMe: 'Only me',
+    onPlace: 'On this place',
+    sendAnonymously: 'Send the suggestion to the area, anonymously',
+    saveNow: 'Save',
   },
   contributions: {
     title: 'Contributions',
@@ -370,6 +411,9 @@ const ja: CommunityMessages = {
     suggestedPlace: (place, distance) => `${place}の近く（${distance}）`,
     useSuggestion: 'これにする',
     noMetadata: 'この写真には日付や場所の情報がありません。下で選んでください。',
+    filledPlace: (place) => `写真の位置情報から「${place}」を入れました。違っていたら、下で変えられます。`,
+    filledDate: '写真の撮影日から、日付を入れました。',
+    noNearbyPlace: '写真に位置情報はありましたが、近い場所が見つかりませんでした。下で選ぶか、入力してください。',
     placeLabel: '場所',
     placeSearch: 'LINKAの場所',
     ownWords: 'ほかの場所',
@@ -382,6 +426,25 @@ const ja: CommunityMessages = {
     save: '旅の記録に保存',
     notVerified: '旅の記録はあなただけのもの。地図に色がつくのはLINKAタッチだけです。',
     privacy: '写真の日付と位置は、この端末の中で候補を出すためだけに読み取ります。アップロードする写真には画像だけが残り、位置情報は送られません。',
+    photoNote: '写真なしで、言葉だけでも残せます。',
+    camera: 'カメラで撮る',
+    addPlaceLater: '場所を追加（あとでもOK）',
+    dateEmpty: '年/月/日',
+    notePrompt: 'どんな時間でしたか？',
+    ideaTitle: 'ここに、こんなものがあったら。',
+    ideaPrompt: 'この場所をもっと楽しむための、小さなアイデアはありますか？もしあれば、ひとことだけでも。',
+    ideaPlaceholder: '案内板に英語があると、もっと知れそう。',
+    ideaExamplesLabel: '例',
+    ideaExamples: [
+      '案内板に英語があると、もっと知れそう。',
+      '入口への小さな標識があると、見つけやすそう。',
+      '次のバスの調べ方が分かると、助かりそう。',
+    ],
+    ideaPrivate: '同意しない提案は、あなただけが読めます。日記を公開しても提案は公開されません。',
+    onlyMe: '自分だけ',
+    onPlace: 'この場所に載せる',
+    sendAnonymously: '提案を匿名で地域に届ける',
+    saveNow: '保存する',
   },
   contributions: {
     title: 'あなたの貢献',
@@ -496,6 +559,9 @@ const zhHans: CommunityMessages = {
     suggestedPlace: (place, distance) => `在${place}附近（${distance}）`,
     useSuggestion: '使用这个',
     noMetadata: '这张照片没有日期或位置信息，请在下方选择。',
+    filledPlace: (place) => `已根据照片的位置信息填入「${place}」。如果不对，可以在下面修改。`,
+    filledDate: '已根据照片的拍摄日期填入日期。',
+    noNearbyPlace: '照片里有位置信息，但附近没有足够近的 LINKA 地点。请在下面选择或输入。',
     placeLabel: '地点',
     placeSearch: 'LINKA 地点',
     ownWords: '其他地方',
@@ -508,6 +574,25 @@ const zhHans: CommunityMessages = {
     save: '保存到旅行手账',
     notVerified: '旅行手账属于你自己——只有 LINKA 触碰才会点亮你的地图。',
     privacy: '照片的日期和位置只在这台设备上读取，用来推荐地点和日期，不会上传：保存的照片只保留画面本身。',
+    photoNote: '没有照片也可以，写几句话就好。',
+    camera: '用相机拍摄',
+    addPlaceLater: '添加地点（之后也可以）',
+    dateEmpty: '年/月/日',
+    notePrompt: '那是一段怎样的时间？',
+    ideaTitle: '如果这里有这样的东西就好了。',
+    ideaPrompt: '有什么能让这个地方更好玩的小想法吗？哪怕只有一句话。',
+    ideaPlaceholder: '如果指示牌上有英语，也许会更容易了解。',
+    ideaExamplesLabel: '例子',
+    ideaExamples: [
+      '如果指示牌上有英语，也许会更容易了解。',
+      '如果入口有一块小标志，也许会更容易找到。',
+      '如果能查到下一班巴士，会帮上忙。',
+    ],
+    ideaPrivate: '没有同意公开的想法只有你能看到。即使公开日记，这个想法也不会公开。',
+    onlyMe: '仅自己',
+    onPlace: '显示在这个地点',
+    sendAnonymously: '匿名把建议送给当地',
+    saveNow: '保存',
   },
   contributions: {
     title: '你的贡献',

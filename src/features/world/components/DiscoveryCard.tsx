@@ -47,8 +47,8 @@ export default function DiscoveryCard({ place, shown, onClose, visitedOn = null,
       aria-label={visitedOn ? place.name : copy.a11y.discoverable(place.name, place.nameLatin)}
       aria-hidden={!shown}
       className={cn(
-        'absolute inset-x-3 bottom-[calc(4.9rem+env(safe-area-inset-bottom))] max-h-[min(74dvh,calc(100dvh-17rem-env(safe-area-inset-bottom)))] overflow-y-auto overscroll-contain rounded-2xl pb-5',
-        'bg-[rgba(252,249,242,0.96)] backdrop-blur-[12px]',
+        'absolute inset-x-3 bottom-[calc(4.9rem+env(safe-area-inset-bottom))] z-30 max-h-[74dvh] overflow-y-auto overscroll-contain rounded-2xl pb-5',
+        'bg-paper-lit',
         'shadow-[0_0_0_0.5px_rgba(51,48,43,0.07),0_12px_36px_-14px_rgba(80,112,128,0.3)]',
         'transition-[opacity,translate] duration-500 ease-calm',
         shown ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0',

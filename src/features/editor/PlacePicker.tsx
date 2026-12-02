@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import BottomSheet from '@/components/ui/BottomSheet'
 import MapPicker from '@/features/editor/MapPicker'
-import type { PlaceChoice } from '@/features/memories/draft'
+import type { PlaceChoice } from '@/features/memories/editorDraft'
 import type { UserPlace } from '@/features/memories/extras'
 import { nearest, type Point } from '@/features/memories/location'
 import type { LocalizedPlace } from '@/features/places/localize'

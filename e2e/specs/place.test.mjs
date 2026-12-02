@@ -98,8 +98,7 @@ test('language switching: interface and content follow; official names stay; fal
   await guest.page.locator('h2', { hasText: '佐渡金山' }).first().waitFor({ timeout: 20000 })
   await guest.page.getByText('Sado Gold Mine', { exact: true }).first().waitFor()
 
-  // All three languages are in view, each its own button.
-  await guest.page.getByRole('group', { name: 'Language' }).getByRole('button', { name: '日本語' }).click()
+  await guest.page.getByRole('button', { name: '日本語' }).click()
   await guest.page.getByText('世界遺産「佐渡島の金山」').first().waitFor()
   assert.equal((await readNearby(guest.page)).note, 'この場所からの直線距離')
 

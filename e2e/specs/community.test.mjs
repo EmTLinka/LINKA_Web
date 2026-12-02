@@ -236,7 +236,7 @@ test('Me → Contributions: my suggestions (private ones marked), places I suppo
 test('the map leads to Community; /me/suggest leads to the new flow', async () => {
   const walker = await visitor(browser, { email: USERS.walker.email })
   await walker.go('/home')
-  await walker.page.getByRole('link', { name: /Everyone’s discoveries/ }).click()
+  await walker.page.getByRole('link', { name: /Everyone.s discoveries/ }).click()
   await walker.page.waitForURL(/\/community$/)
   await walker.page.getByRole('heading', { name: 'Places travellers found', level: 1 }).waitFor()
   await walker.go('/me/suggest')

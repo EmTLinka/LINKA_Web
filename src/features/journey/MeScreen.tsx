@@ -10,7 +10,7 @@ import { CommunityPicture, StageProgress } from '@/features/community/components
 import SignInGate from '@/features/journey/SignInGate'
 import { useJourney } from '@/features/journey/useJourney'
 import ProfileCard from '@/features/journey/ProfileCard'
-import { sweepDrafts } from '@/features/memories/draft'
+import { sweepDrafts } from '@/features/memories/editorDraft'
 import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import AppShell from '@/layouts/AppShell'
 import { cn } from '@/lib/cn'

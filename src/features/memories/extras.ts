@@ -45,30 +45,26 @@ export async function linkSuggestion(userPlaceId: string, suggestionId: string):
   if (error) throw error
 }
 
-export type MemoryIdea = Pick<Tables<'memory_ideas'>, 'memory_id' | 'body' | 'share_consent'>
+/**
+ * The small idea kept with a memory: memories.idea (his design, see
+ * 20261201100000_memory_ideas.sql). Consent is not stored: agreeing to pass it
+ * on sends an anonymous place suggestion when the entry is first saved.
+ */
+export type MemoryIdea = { memory_id: string; body: string; share_consent: boolean }
+
+/** memories.idea allows 1–200 characters. */
+export const IDEA_MAX = 200
 
 export async function fetchIdea(memoryId: string): Promise<MemoryIdea | null> {
-  const { data, error } = await (await getSupabase()).from('memory_ideas').select('memory_id, body, share_consent').eq('memory_id', memoryId).maybeSingle()
-  if (error) {
-    if (isMissing(error)) return null
-    throw error
-  }
-  return data
+  const { data, error } = await (await getSupabase()).from('memories').select('id, idea').eq('id', memoryId).maybeSingle()
+  if (error) throw error
+  return data?.idea ? { memory_id: data.id, body: data.idea, share_consent: false } : null
 }
 
-/** An empty idea is removed. Consent is only ever what was just chosen. */
-export async function saveIdea(memoryId: string, body: string, consent: boolean): Promise<void> {
-  const supabase = await getSupabase()
-  const text = body.trim().slice(0, 500)
-  if (!text) {
-    const { error } = await supabase.from('memory_ideas').delete().eq('memory_id', memoryId)
-    if (error && !isMissing(error)) throw error
-    return
-  }
-  const updated = await supabase.from('memory_ideas').update({ body: text, share_consent: consent }).eq('memory_id', memoryId).select('memory_id')
-  if (updated.error) throw updated.error
-  if (updated.data.length > 0) return
-  const { error } = await supabase.from('memory_ideas').insert({ memory_id: memoryId, body: text, share_consent: consent })
+/** An empty idea is stored as null. */
+export async function saveIdea(memoryId: string, body: string): Promise<void> {
+  const text = body.trim().slice(0, IDEA_MAX)
+  const { error } = await (await getSupabase()).from('memories').update({ idea: text || null }).eq('id', memoryId)
   if (error) throw error
 }
 

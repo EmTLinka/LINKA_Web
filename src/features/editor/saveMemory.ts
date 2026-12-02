@@ -11,7 +11,7 @@ import {
   type MemoryPhotoRow,
   type MemoryRecord,
 } from '@/features/memories/api'
-import type { DraftPhoto, PlaceChoice } from '@/features/memories/draft'
+import type { DraftPhoto, PlaceChoice } from '@/features/memories/editorDraft'
 import { createUserPlace, linkSuggestion, saveIdea, type UserPlace } from '@/features/memories/extras'
 import type { Mood } from '@/lib/i18n/journeyMessages'
 import type { Locale } from '@/lib/i18n/locale'
@@ -143,7 +143,27 @@ export async function saveEntry(request: SaveRequest, onPhoto: (key: string, sta
 
   let ideaFailed = false
   if (!request.skipIdea && (existing || request.idea.trim())) {
-    await saveIdea(memory.id, request.idea, request.ideaConsent).catch(() => (ideaFailed = true))
+    await saveIdea(memory.id, request.idea).catch(() => (ideaFailed = true))
+  }
+  // Consent sends the idea alone, once, as an anonymous suggestion. The diary stays on the memory.
+  const ideaText = request.idea.trim()
+  const ideaPlaceName = (request.placeName ?? (place.kind === 'new' || place.kind === 'label' ? place.name : '')).trim()
+  if (!existing && request.ideaConsent && ideaText && ideaPlaceName) {
+    const point =
+      place.kind === 'new' && place.lat !== null && place.lng !== null
+        ? { lat: place.lat, lng: place.lng }
+        : request.ownPlace && request.ownPlace.latitude !== null && request.ownPlace.longitude !== null
+          ? { lat: request.ownPlace.latitude, lng: request.ownPlace.longitude }
+          : null
+    await submitSuggestion({
+      name: ideaPlaceName,
+      area: request.area.trim() || ideaPlaceName,
+      reason: ideaText,
+      referenceUrl: null,
+      point,
+      attribution: 'anonymous',
+      locale: request.locale,
+    }).catch(() => (ideaFailed = true))
   }
 
   // Only a new choice to share is sent. An entry already offered keeps the terms

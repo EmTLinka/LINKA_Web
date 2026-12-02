@@ -47,6 +47,11 @@ export type JourneyMessages = {
    * romanised name.
    */
   regions: Readonly<Record<string, string>>
+  /**
+   * A drawn local map's own heading, by area id. The name on the country map
+   * stays the area's geographic name. An area with no entry uses that name.
+   */
+  localMaps: Readonly<Record<string, string>>
   landing: {
     detected: string
     startTitle: string
@@ -210,6 +215,7 @@ export type JourneyMessages = {
 const en: JourneyMessages = {
   nav: { map: 'Map', moments: 'Moments', me: 'Me' },
   regions: { jp: 'Japan', sado: 'Sado' },
+  localMaps: { sado: 'My Sado' },
   landing: {
     detected: 'LINKA Touch Point detected',
     startTitle: 'Save this journey',
@@ -386,6 +392,7 @@ const en: JourneyMessages = {
 const ja: JourneyMessages = {
   nav: { map: 'マップ', moments: 'モーメント', me: 'マイページ' },
   regions: { jp: 'JAPAN', sado: 'SADO' },
+  localMaps: { sado: '私の佐渡' },
   landing: {
     detected: 'LINKAタッチポイントを検出しました',
     startTitle: '旅を記録する',
@@ -562,6 +569,7 @@ const ja: JourneyMessages = {
 const zhHans: JourneyMessages = {
   nav: { map: '地图', moments: '瞬间', me: '我的' },
   regions: { jp: '日本', sado: '佐渡' },
+  localMaps: { sado: '我的佐渡' },
   landing: {
     detected: '已检测到 LINKA 触点',
     startTitle: '保存这次旅程',

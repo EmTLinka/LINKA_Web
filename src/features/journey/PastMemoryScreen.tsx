@@ -1,0 +1,820 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+
+import { memorySaved, useMyMemories } from '@/data/journey'
+import { usePlaces, type PlaceIndex } from '@/data/places'
+import { useAuth } from '@/features/auth/useAuth'
+import type { TrayPhoto } from '@/features/journal/components/PhotoTray'
+import { readPhotoMetadata } from '@/features/journal/photoMetadata'
+import { submitSuggestion } from '@/features/community/api'
+import SignInGate from '@/features/journey/SignInGate'
+import { addMemoryPhoto, savePastMemory, type MemoryRecord } from '@/features/memories/api'
+import { discardMemoryDraft, loadDraftPhotos, writeMemoryDraftPhotos, writeMemoryDraftText, type MemoryDraftText } from '@/features/memories/draft'
+import { useMemoryDraft, usePersistMemoryDraft } from '@/features/memories/useMemoryDraft'
+import { formatDistance, straightLineMeters } from '@/features/places/nearby'
+import AppShell from '@/layouts/AppShell'
+import { cn } from '@/lib/cn'
+import { MOOD_EMOJI, MOODS, type Mood } from '@/lib/i18n/journeyMessages'
+import { useLocale } from '@/lib/i18n/LocaleContext'
+import { formatCalendarDate, type Locale } from '@/lib/i18n/locale'
+import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
+import { useMessages } from '@/lib/i18n/useMessages'
+
+/** A photo's position is only a hint if a LINKA place is this close. */
+const NEAR_METRES = 3000
+/** Matches memories.idea: one short line, not the diary. */
+const IDEA_MAX = 200
+const d = new Date()
+const TODAY = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+type Picked = TrayPhoto & { file: File }
+/** What a photo said: its date, and its position — matched to a LINKA place when shown, not when read. */
+type Hint = { takenOn: string | null; coords: { lat: number; lng: number } | null }
+type Precision = 'day' | 'month' | 'year'
+
+/**
+ * /moments/new and /moments/:id/edit — a journal entry: a place and a time
+ * the person records themselves, a trip from years ago or one without a
+ * Touch Point.
+ *
+ *   photos (optional) → what they carry is read ON THIS DEVICE. A nearby
+ *   LINKA place replaces the place field, even when one was already chosen.
+ *   The capture date fills in only when that field is still empty. Afterwards
+ *   the person can change the place. Only what they leave in the form is
+ *   saved. The photos themselves are re-encoded before upload, so their EXIF
+ *   (and GPS) never leaves the device.
+ *
+ * Saved as `kind = 'past'` with no visit — it cannot colour the map, count
+ * as a verified place or change progress.
+ *
+ * Until it is saved, a new entry stays on this device for 30 days. The globe
+ * home says so, and opening the form again continues from that draft.
+ */
+/**
+ * A draft belongs to the place it was written for. Arriving from a place page
+ * for a different place starts empty, so the chosen place is what opens.
+ * `undefined` means the places are still loading and the form must wait.
+ */
+function draftForNewEntry(
+  draft: MemoryDraftText | null,
+  fromPage: string | null,
+  index: PlaceIndex | null,
+  placesFailed: boolean,
+): MemoryDraftText | null | undefined {
+  if (!draft || !fromPage) return draft
+  if (!index) return placesFailed ? null : undefined
+  const place = index.bySlug.get(fromPage)
+  const placeId = place?.kind === 'destination' ? place.id : null
+  return draft.placeId === placeId ? draft : null
+}
+
+export default function PastMemoryScreen() {
+  const { id } = useParams()
+  const [params] = useSearchParams()
+  const cc = useCommunityMessages()
+  const { session, user } = useAuth()
+  const memories = useMyMemories()
+  const { index, error: placesError } = usePlaces()
+  const draft = useMemoryDraft(!id && user ? user.id : null)
+  const existing = id ? (memories.data?.find((m) => m.id === id && m.kind === 'past') ?? null) : null
+  const formDraft = id ? null : draftForNewEntry(draft, params.get('place'), index, placesError !== null)
+
+  return (
+    <AppShell active="moments">
+      <div className="h-full overflow-y-auto overscroll-contain bg-[#f7f4ee]">
+        <div className="relative mx-auto max-w-md px-5 pb-32 pt-[max(0.85rem,env(safe-area-inset-top))]">
+          {!session ? (
+            <>
+              <div className="relative min-h-11">
+                <BackLink to="/moments" label={cc.diary.back} />
+              </div>
+              <SignInGate />
+            </>
+          ) : id && memories.data === undefined ? (
+            <>
+              <div className="relative min-h-11">
+                <BackLink to={`/moments/${id}`} label={cc.diary.back} />
+              </div>
+              <div className="mt-6 h-72 animate-pulse rounded-sm bg-graphite/[0.04] motion-reduce:animate-none" />
+            </>
+          ) : id && !existing ? (
+            <>
+              <div className="relative min-h-11">
+                <BackLink to="/moments" label={cc.diary.back} />
+              </div>
+              <p className="mt-16 text-center text-[0.86rem] font-light text-graphite-soft">{cc.diary.notFound}</p>
+            </>
+          ) : formDraft === undefined ? (
+            <>
+              <div className="relative min-h-11">
+                <BackLink to="/moments" label={cc.diary.back} />
+              </div>
+              <div className="mt-6 h-72 animate-pulse rounded-sm bg-graphite/[0.04] motion-reduce:animate-none" />
+            </>
+          ) : (
+            <PastMemoryForm key={existing?.id ?? 'new'} existing={existing} draft={formDraft} />
+          )}
+        </div>
+      </div>
+    </AppShell>
+  )
+}
+
+function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; draft: MemoryDraftText | null }) {
+  const copy = useMessages()
+  const cc = useCommunityMessages()
+  const t = cc.addPast
+  const f = cc.pastForm
+  const { locale } = useLocale()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const { index, error: placesError } = usePlaces()
+  // From a place's page: "Add a memory of this place" arrives with it chosen.
+  const [params] = useSearchParams()
+  const fromPage = params.get('place')
+  // The first render's draft. Later saves refresh the stored copy and must not reset the form.
+  const initialDraft = useRef(existing ? null : draft).current
+  const resumed = initialDraft !== null
+  const savedAway = useRef(false)
+
+  const [photos, setPhotos] = useState<Picked[]>([])
+  const [photosReady, setPhotosReady] = useState(!initialDraft?.photoCount)
+  const [hint, setHint] = useState<Hint | null>(null)
+  const [appliedHint, setAppliedHint] = useState<string | null>(null)
+  const [fromPhoto, setFromPhoto] = useState<{ place: string | null; date: boolean; unmatched: boolean } | null>(null)
+  const [readNothing, setReadNothing] = useState(false)
+  const [placeId, setPlaceId] = useState<string | null>(existing?.place_id ?? initialDraft?.placeId ?? null)
+  const [prefilled, setPrefilled] = useState(resumed)
+  if (!existing && !prefilled && fromPage && index) {
+    setPrefilled(true)
+    const place = index.bySlug.get(fromPage)
+    if (place?.kind === 'destination') setPlaceId(place.id)
+  }
+  const [label, setLabel] = useState(existing?.place_label ?? initialDraft?.label ?? '')
+  const [query, setQuery] = useState('')
+  const [precision, setPrecision] = useState<Precision>((existing?.date_precision as Precision | undefined) ?? initialDraft?.precision ?? 'day')
+  const [date, setDate] = useState(existing?.remembered_on ?? initialDraft?.date ?? '')
+  const [mood, setMood] = useState<Mood | null>(existing?.mood ?? initialDraft?.mood ?? null)
+  const [note, setNote] = useState(existing?.note ?? initialDraft?.note ?? '')
+  const [placeOpen, setPlaceOpen] = useState(false)
+  const [idea, setIdea] = useState(existing?.idea ?? initialDraft?.idea ?? '')
+  const [ideaOpen, setIdeaOpen] = useState(true)
+  const [examplesOpen, setExamplesOpen] = useState(true)
+  const [sendAnon, setSendAnon] = useState(initialDraft?.sendAnon ?? false)
+  const [shared, setShared] = useState(
+    (existing?.visibility === 'public' && Boolean(existing.place_id)) || Boolean(initialDraft?.shared && initialDraft.placeId),
+  )
+  const [state, setState] = useState<'idle' | 'saving' | 'uploading' | 'failed'>('idle')
+  const [uploaded, setUploaded] = useState(0)
+  const [whereError, setWhereError] = useState(false)
+  const libraryRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
+  const previews = useRef<Picked[]>([])
+  useEffect(() => {
+    previews.current = photos
+  }, [photos])
+  useEffect(() => () => previews.current.forEach((p) => URL.revokeObjectURL(p.src)), [])
+  useEffect(() => {
+    const count = initialDraft?.photoCount ?? 0
+    if (!count || !user?.id) return
+    let active = true
+    void loadDraftPhotos(user.id).then((files) => {
+      if (!active) return
+      setPhotos(files.map((file) => ({ key: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`, src: URL.createObjectURL(file), file })))
+      setPhotosReady(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [initialDraft, user?.id])
+  usePersistMemoryDraft({
+    userId: user?.id,
+    active: !existing,
+    restored: resumed,
+    settled: photosReady && (resumed || !fromPage || index !== undefined),
+    pause: savedAway,
+    fields: { placeId, label, precision, date, mood, note, idea, sendAnon, shared },
+    photos: photos.map((photo) => photo.file),
+  })
+
+  // Destinations only (not regions), as the place picker offers them.
+  const places = useMemo(() => (index?.all ?? []).filter((p) => p.kind === 'destination'), [index])
+  const chosen = placeId ? (index?.byId.get(placeId) ?? null) : null
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = q ? places.filter((p) => `${p.name} ${p.nameLatin} ${p.locality ?? ''}`.toLowerCase().includes(q)) : places
+    return list.slice(0, 12)
+  }, [places, query])
+
+  async function addPhotos(files: File[]) {
+    const picked = files.map((file) => ({ key: `${file.name}-${file.size}-${Math.random()}`, src: URL.createObjectURL(file), file }))
+    setPhotos((list) => [...list, ...picked])
+    // The first photo that says anything is the one that fills the empty fields — read here, on the device.
+    for (const { file } of picked) {
+      const meta = await readPhotoMetadata(file)
+      if (meta.takenOn || meta.coords) {
+        setHint({ takenOn: meta.takenOn, coords: meta.coords })
+        setReadNothing(false)
+        return
+      }
+    }
+    if (!hint) setReadNothing(true)
+  }
+
+  // The nearest LINKA place to where the photo was taken, if one is close —
+  // worked out from the places as they are now (they may arrive after the photo).
+  const hintPlace = useMemo(() => {
+    const coords = hint?.coords
+    if (!coords) return null
+    return places.map((place) => ({ place, metres: straightLineMeters(coords, place) })).sort((a, b) => a.metres - b.metres).find((c) => c.metres <= NEAR_METRES) ?? null
+  }, [hint, places])
+
+  // The photo's place replaces whatever is there. The date fills only an empty
+  // field. appliedHint stops this photo from writing again after a manual change.
+  const hintKey = hint ? `${hint.takenOn ?? ''}|${hint.coords?.lat ?? ''}|${hint.coords?.lng ?? ''}` : null
+  const placesReady = index !== null || placesError !== null
+  if (hint && hintKey && appliedHint !== hintKey && (!hint.coords || placesReady)) {
+    setAppliedHint(hintKey)
+    const dateEmpty = !date
+    if (hintPlace) {
+      setPlaceId(hintPlace.place.id)
+      setLabel('')
+      setWhereError(false)
+    }
+    // A failed place list is empty too, but that is not "nothing nearby".
+    const unmatched = hint.coords !== null && !hintPlace && !placesError
+    if (unmatched) setPlaceOpen(true)
+    const filledDate = Boolean(dateEmpty && hint.takenOn)
+    if (filledDate && hint.takenOn) {
+      setPrecision('day')
+      setDate(hint.takenOn)
+    }
+    if (hintPlace || unmatched || filledDate) setFromPhoto({ place: hintPlace ? hintPlace.place.name : null, date: filledDate, unmatched })
+    // A date the person already chose stays put and is only offered. Drop the
+    // coordinates so accepting that date cannot write the place a second time.
+    if (!dateEmpty && hint.takenOn) {
+      setAppliedHint(`${hint.takenOn}||`)
+      setHint({ takenOn: hint.takenOn, coords: null })
+    } else {
+      setHint(null)
+    }
+  }
+
+  function forgetPhotoPlace() {
+    setFromPhoto((current) => (current ? { ...current, place: null, unmatched: false } : current))
+  }
+  function forgetPhotoDate() {
+    setFromPhoto((current) => (current?.date ? { ...current, date: false } : current))
+  }
+
+  function acceptHint() {
+    if (!hint) return
+    if (hintPlace) {
+      setPlaceId(hintPlace.place.id)
+      setLabel('')
+    }
+    if (hint.takenOn) {
+      setPrecision('day')
+      setDate(hint.takenOn)
+    }
+    setHint(null)
+  }
+
+  function storedDate(): string | null {
+    if (!date) return null
+    if (precision === 'year') return /^\d{4}/.test(date) ? `${date.slice(0, 4)}-01-01` : null
+    if (precision === 'month') return /^\d{4}-\d{2}/.test(date) ? `${date.slice(0, 7)}-01` : null
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (!placeId && !label.trim()) {
+      setWhereError(true)
+      setPlaceOpen(true)
+      document.getElementById('past-where')?.scrollIntoView({ block: 'center' })
+      return
+    }
+    setWhereError(false)
+    setState('saving')
+    try {
+      let memory = await savePastMemory(existing, {
+        placeId,
+        placeLabel: label,
+        rememberedOn: storedDate(),
+        precision,
+        note,
+        mood,
+        idea,
+        visibility: placeId && shared ? 'public' : 'private',
+      })
+      // The entry is a memory now. Keep the draft from being rewritten while the
+      // photographs upload; it is dropped only once that attempt is finished.
+      savedAway.current = true
+      if (user) memorySaved(user.id, memory)
+      let failed = 0
+      const failedPhotos: File[] = []
+      if (photos.length > 0 && user) {
+        setState('uploading')
+        setUploaded(0)
+        for (const [i, photo] of photos.entries()) {
+          try {
+            const row = await addMemoryPhoto(memory, photo.file, memory.memory_photos.length)
+            memory = { ...memory, cover_photo_id: memory.cover_photo_id ?? row.id, memory_photos: [...memory.memory_photos, row] }
+            memorySaved(user.id, memory)
+          } catch {
+            failed += 1
+            failedPhotos.push(photo.file)
+          }
+          setUploaded(i + 1)
+        }
+      }
+      if (user && !existing) {
+        if (failedPhotos.length === 0) discardMemoryDraft(user.id)
+        else {
+          // The words are saved. Only the photographs that did not upload stay
+          // on this device, so a later visit can still send them.
+          try {
+            await writeMemoryDraftPhotos(user.id, failedPhotos)
+            writeMemoryDraftText(user.id, { placeId, label, precision, date, mood, note, idea, sendAnon, shared }, failedPhotos.length)
+          } catch {
+            // The memory itself is saved. The next page says the photographs did not all upload.
+          }
+        }
+      }
+      // A photo that could not be added can be added again on the page itself, which says so.
+      const asked = placeId && shared ? 'public' : 'private'
+      const shareSkipped = memory.visibility !== asked
+      // Consent sends the idea alone. The diary note stays on the memory.
+      let suggestionSkipped = false
+      const ideaText = idea.trim()
+      if (!existing && sendAnon && ideaText) {
+        const placeName = (chosen?.name ?? label).trim()
+        if (placeName) {
+          try {
+            await submitSuggestion({
+              name: placeName,
+              area: chosen?.locality?.trim() || placeName,
+              reason: ideaText,
+              referenceUrl: null,
+              point: chosen ? { lng: chosen.lng, lat: chosen.lat } : null,
+              attribution: 'anonymous',
+              locale,
+            })
+          } catch {
+            suggestionSkipped = true
+          }
+        }
+      }
+      navigate(`/moments/${memory.id}`, {
+        replace: true,
+        state: failed > 0 || shareSkipped || suggestionSkipped ? { photosFailed: failed || undefined, shareSkipped, suggestionSkipped } : null,
+      })
+    } catch {
+      setState('failed')
+    }
+  }
+
+  const field = 'block w-full rounded-xl bg-white px-3.5 py-3 text-[16px] font-light text-graphite outline-none ring-1 ring-graphite/12 placeholder:text-graphite-faint focus:ring-graphite/30'
+  const busy = state === 'saving' || state === 'uploading'
+  const placeName = chosen?.name || label.trim()
+  const shown = shownDate(date, precision, locale)
+
+  function pickFiles(input: HTMLInputElement | null) {
+    const files = Array.from(input?.files ?? []).slice(0, 10 - photos.length)
+    if (input) input.value = ''
+    if (files.length) void addPhotos(files)
+  }
+
+  function removePhoto(key: string) {
+    const photo = photos.find((item) => item.key === key)
+    if (photo) URL.revokeObjectURL(photo.src)
+    setPhotos((list) => list.filter((item) => item.key !== key))
+  }
+
+  function openDate() {
+    const input = dateRef.current
+    if (!input) return
+    try {
+      input.showPicker()
+    } catch {
+      input.focus()
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void save(e)} noValidate>
+      <header className="relative flex min-h-11 items-center justify-center">
+        <BackLink to={existing ? `/moments/${existing.id}` : '/moments'} label={cc.diary.back} />
+        <h1 className="text-[1.05rem] tracking-[0.12em] text-graphite">{existing ? f.editTitle : t.title}</h1>
+      </header>
+      {resumed && <p className="mt-3 text-center text-[0.72rem] font-light leading-relaxed text-graphite-soft">{copy.draft.resumed}</p>}
+
+      {!existing && (
+        <section className="mt-4">
+          {photos.length === 0 ? (
+            <label className="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-3 rounded-[1.35rem] border border-dashed border-graphite/25 bg-white/55 text-graphite">
+              <span aria-hidden className="text-[1.85rem] font-light leading-none">+</span>
+              <span className="text-[0.95rem]">{copy.memory.addPhoto}</span>
+              <input ref={libraryRef} type="file" accept="image/*,.heic,.heif" multiple className="sr-only" onChange={() => pickFiles(libraryRef.current)} />
+            </label>
+          ) : (
+            <div className="rounded-[1.35rem] border border-dashed border-graphite/25 bg-white/55 p-3">
+              <ul className="grid grid-cols-3 gap-2">
+                {photos.map((photo) => (
+                  <li key={photo.key} className="relative">
+                    <img src={photo.src} alt="" className="aspect-square w-full rounded-xl object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(photo.key)}
+                      aria-label={copy.memory.removePhoto}
+                      className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-graphite/80 text-[0.75rem] text-paper-lit"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+                {photos.length < 10 && (
+                  <li>
+                    <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-graphite/25 text-graphite">
+                      <span aria-hidden className="text-[1.4rem] leading-none">+</span>
+                      <input ref={libraryRef} type="file" accept="image/*,.heic,.heif" multiple className="sr-only" onChange={() => pickFiles(libraryRef.current)} />
+                    </label>
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
+          <div className="mt-3 flex items-start justify-between gap-4">
+            <p className="text-[0.72rem] leading-relaxed text-graphite-soft">{t.photoNote}</p>
+            <button type="button" onClick={() => cameraRef.current?.click()} className="shrink-0 text-[0.78rem] text-graphite underline underline-offset-[5px]">
+              {t.camera}
+            </button>
+            <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={() => pickFiles(cameraRef.current)} />
+          </div>
+          {hint && (hint.takenOn || hintPlace) && (
+            <div role="status" className="mt-4 rounded-xl bg-[#fbf3de] px-4 py-3.5 ring-1 ring-[#e8d49a]">
+              <p className="text-[0.64rem] tracking-[0.06em] text-graphite-soft">{t.basedOnPhoto}</p>
+              {hint.takenOn && <p className="mt-1.5 text-[0.84rem] text-graphite">{t.suggestedDate(formatCalendarDate(hint.takenOn, locale))}</p>}
+              {hintPlace && (
+                <p lang="ja" className="mt-0.5 text-[0.84rem] text-graphite">
+                  {t.suggestedPlace(hintPlace.place.name, formatDistance(hintPlace.metres, locale))}
+                </p>
+              )}
+              <div className="mt-3 flex gap-2">
+                <button type="button" onClick={acceptHint} className="min-h-10 rounded-full bg-graphite px-4 text-[0.74rem] text-paper-lit">{t.useSuggestion}</button>
+                <button type="button" onClick={() => setHint(null)} aria-label={f.cancel} className="min-h-10 rounded-full px-4 text-[0.74rem] text-graphite ring-1 ring-graphite/20">✕</button>
+              </div>
+            </div>
+          )}
+          {fromPhoto?.place && (
+            <p role="status" lang="ja" className="mt-3 text-[0.72rem] leading-relaxed text-graphite-soft">{t.filledPlace(fromPhoto.place)}</p>
+          )}
+          {fromPhoto?.date && <p role="status" className="mt-1 text-[0.72rem] leading-relaxed text-graphite-soft">{t.filledDate}</p>}
+          {fromPhoto?.unmatched && <p role="status" className="mt-3 text-[0.72rem] leading-relaxed text-graphite-soft">{t.noNearbyPlace}</p>}
+          {readNothing && !hint && !fromPhoto && <p className="mt-3 text-[0.68rem] text-graphite-faint">{t.noMetadata}</p>}
+        </section>
+      )}
+
+      <section id="past-where" className="mt-6 border-b border-graphite/10">
+        <button
+          type="button"
+          aria-expanded={placeOpen}
+          onClick={() => setPlaceOpen((open) => !open)}
+          className="flex min-h-14 w-full items-center gap-3 py-3 text-left"
+        >
+          <PinIcon />
+          <span className={cn('min-w-0 flex-1 truncate text-[0.95rem]', placeName ? 'text-graphite' : 'text-graphite-faint')}>
+            {placeName || t.addPlaceLater}
+          </span>
+          <ChevronIcon className={cn('transition-transform', placeOpen && 'rotate-90')} />
+        </button>
+        {placeOpen && (
+          <div className="pb-4">
+            {chosen ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 ring-1 ring-graphite/10">
+                <div className="min-w-0">
+                  <p lang="ja" className="truncate text-[0.95rem] text-graphite">{chosen.name}</p>
+                  <p className="text-[0.62rem] uppercase tracking-[0.16em] text-graphite-soft">{chosen.nameLatin}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlaceId(null)
+                    setShared(false)
+                    forgetPhotoPlace()
+                  }}
+                  className="min-h-10 shrink-0 rounded-full px-3.5 text-[0.72rem] text-graphite ring-1 ring-graphite/20"
+                >
+                  {f.change}
+                </button>
+              </div>
+            ) : (
+              <>
+                <label className="block text-[0.72rem] text-graphite-soft">
+                  {f.searchPlaces}
+                  <input value={query} onChange={(e) => setQuery(e.target.value)} type="search" className={cn(field, 'mt-2')} />
+                </label>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {matches.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlaceId(p.id)
+                          setLabel('')
+                          setWhereError(false)
+                          setPlaceOpen(false)
+                          forgetPhotoPlace()
+                        }}
+                        lang="ja"
+                        className="min-h-10 rounded-full bg-white px-3.5 text-[0.78rem] text-graphite ring-1 ring-graphite/12"
+                      >
+                        {p.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {query.trim() && matches.length === 0 && <p className="mt-2 text-[0.66rem] text-graphite-faint">{f.noMatch}</p>}
+                <label className="mt-4 block text-[0.72rem] text-graphite-soft">
+                  {t.ownWords}
+                  <input
+                    value={label}
+                    onChange={(e) => {
+                      setLabel(e.target.value)
+                      setWhereError(false)
+                      forgetPhotoPlace()
+                    }}
+                    maxLength={120}
+                    placeholder={t.ownWordsPlaceholder}
+                    aria-invalid={whereError}
+                    className={cn(field, 'mt-2', whereError && 'ring-[#a0442c]/60')}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+        )}
+        {whereError && <p role="alert" className="pb-3 text-[0.72rem] text-[#a0442c]">{f.needWhere}</p>}
+      </section>
+
+      <section className="flex items-center gap-3 border-b border-graphite/10 py-3">
+        <CalendarIcon />
+        {precision === 'year' ? (
+          <input
+            aria-label={t.dateLabel}
+            type="number"
+            inputMode="numeric"
+            value={date.slice(0, 4)}
+            onChange={(e) => {
+              setDate(e.target.value)
+              forgetPhotoDate()
+            }}
+            min={1900}
+            max={String(d.getFullYear())}
+            placeholder={t.dateEmpty}
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-[0.95rem] text-graphite outline-none placeholder:text-graphite-faint"
+          />
+        ) : (
+          <button type="button" onClick={openDate} className={cn('min-h-11 min-w-0 flex-1 truncate text-left text-[0.95rem]', shown ? 'text-graphite' : 'text-graphite-faint')}>
+            {shown || t.dateEmpty}
+          </button>
+        )}
+        {date && (
+          <button
+            type="button"
+            onClick={() => {
+              setDate('')
+              forgetPhotoDate()
+            }}
+            className="text-[0.68rem] text-graphite-soft underline underline-offset-4"
+          >
+            {f.clearDate}
+          </button>
+        )}
+        <CalendarIcon className="size-[1.05rem] text-graphite-soft" />
+        <div className="flex shrink-0 rounded-full bg-[#ece8e1] p-0.5">
+          {(['day', 'month', 'year'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={precision === p}
+              onClick={() => setPrecision(p)}
+              className={cn('min-h-8 min-w-8 rounded-full px-2 text-[0.78rem]', precision === p ? 'bg-graphite text-paper-lit' : 'text-graphite-soft')}
+            >
+              {t.precision[p]}
+            </button>
+          ))}
+        </div>
+        {precision !== 'year' && (
+          <input
+            ref={dateRef}
+            aria-hidden
+            type={precision === 'day' ? 'date' : 'month'}
+            value={precision === 'day' ? date : date.slice(0, 7)}
+            onChange={(e) => {
+              setDate(e.target.value)
+              forgetPhotoDate()
+            }}
+            max={precision === 'day' ? TODAY : undefined}
+            tabIndex={-1}
+            className="sr-only"
+          />
+        )}
+      </section>
+
+      <label className="mt-5 block">
+        <span className="sr-only">{t.textLabel}</span>
+        <textarea
+          id="past-note"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={4000}
+          rows={5}
+          placeholder={t.notePrompt}
+          className="block w-full resize-none rounded-2xl border border-graphite/10 bg-white/80 px-4 py-3.5 text-[16px] font-light leading-relaxed text-graphite outline-none placeholder:text-graphite-faint focus:border-graphite/25"
+        />
+      </label>
+
+      <div role="radiogroup" aria-label={t.moodLabel} className="mt-4 flex items-center justify-between px-1">
+        {MOODS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={mood === option}
+            aria-label={copy.memory.moods[option]}
+            onClick={() => setMood(mood === option ? null : option)}
+            className={cn('flex size-11 items-center justify-center rounded-full text-[1.45rem] leading-none', mood === option && 'bg-[#f0c36a]')}
+          >
+            <span aria-hidden>{MOOD_EMOJI[option]}</span>
+          </button>
+        ))}
+      </div>
+
+      <section className="mt-5 rounded-2xl bg-[#e7eef1] px-4 py-3.5">
+        <button
+          type="button"
+          aria-expanded={ideaOpen}
+          onClick={() => setIdeaOpen((open) => !open)}
+          className="flex w-full items-center gap-2 text-left"
+        >
+          <IdeaIcon />
+          <span className="flex-1 text-[0.95rem] font-light text-graphite">{t.ideaTitle}</span>
+          <ChevronDown className={cn('transition-transform', ideaOpen && 'rotate-180')} />
+        </button>
+        {ideaOpen && (
+          <div className="mt-2.5">
+            <p className="text-[0.8rem] font-light leading-relaxed text-graphite-soft">{t.ideaPrompt}</p>
+            <textarea
+              value={idea}
+              onChange={(event) => setIdea(event.target.value)}
+              maxLength={IDEA_MAX}
+              rows={3}
+              placeholder={t.ideaPlaceholder}
+              aria-label={t.ideaTitle}
+              className="mt-3 block w-full resize-none rounded-xl border border-white/80 bg-white/80 px-3.5 py-3 text-[0.92rem] font-light leading-relaxed text-graphite outline-none placeholder:text-graphite-faint focus:border-graphite/20"
+            />
+            <button
+              type="button"
+              aria-expanded={examplesOpen}
+              onClick={() => setExamplesOpen((open) => !open)}
+              className="mt-3 flex items-center gap-1.5 text-[0.78rem] text-graphite-soft"
+            >
+              <ChevronDown className={cn('size-3.5 transition-transform', !examplesOpen && '-rotate-90')} />
+              {t.ideaExamplesLabel}
+            </button>
+            {examplesOpen && (
+              <ul className="mt-1.5 space-y-1">
+                {t.ideaExamples.map((example) => (
+                  <li key={example}>
+                    <button
+                      type="button"
+                      onClick={() => setIdea(example)}
+                      className="text-left text-[0.8rem] font-light leading-relaxed text-graphite-soft hover:text-graphite"
+                    >
+                      ・{example}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-[0.68rem] font-light leading-relaxed text-graphite-soft">{t.ideaPrivate}</p>
+          </div>
+        )}
+      </section>
+
+      <label className="relative mt-4 inline-flex">
+        <LockIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <select
+          value={placeId && shared ? 'place' : 'private'}
+          onChange={(event) => setShared(event.target.value === 'place')}
+          aria-label={t.onlyMe}
+          className="appearance-none rounded-full bg-white py-2.5 pl-9 pr-8 text-[0.86rem] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/10 outline-none"
+        >
+          <option value="private">{t.onlyMe}</option>
+          {placeId && <option value="place">{t.onPlace}</option>}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+      </label>
+
+      {!existing && (
+        <label className="mt-4 flex items-center gap-2.5 text-[0.84rem] text-graphite">
+          <input
+            type="checkbox"
+            checked={sendAnon}
+            disabled={idea.trim().length === 0}
+            onChange={(event) => setSendAnon(event.target.checked)}
+            className="size-4 shrink-0 rounded-sm accent-graphite disabled:opacity-40"
+          />
+          <span>{t.sendAnonymously}</span>
+        </label>
+      )}
+
+      {state === 'failed' && <p role="alert" className="mt-4 text-center text-[0.74rem] text-[#a0442c]">{f.failed}</p>}
+      <button type="submit" disabled={busy} className="mt-8 min-h-14 w-full rounded-full bg-[#2a2724] text-[1.02rem] tracking-[0.08em] text-white disabled:opacity-50">
+        {state === 'uploading' ? f.uploading(uploaded, photos.length) : state === 'saving' ? f.saving : t.saveNow}
+      </button>
+      {state === 'uploading' && (
+        <div aria-hidden className="mt-3 h-1 overflow-hidden rounded-full bg-graphite/10">
+          <div className="h-full bg-graphite/60 transition-[width] duration-500" style={{ width: `${(uploaded / Math.max(1, photos.length)) * 100}%` }} />
+        </div>
+      )}
+    </form>
+  )
+}
+
+function shownDate(date: string, precision: Precision, locale: Locale): string {
+  if (!date) return ''
+  if (precision === 'year') return date.slice(0, 4)
+  if (precision === 'month') {
+    const [year, month] = [date.slice(0, 4), date.slice(5, 7)]
+    return year && month ? `${year}/${month}` : date
+  }
+  if (locale === 'en') return formatCalendarDate(date, locale)
+  const [year, month, day] = date.slice(0, 10).split('-')
+  return year && month && day ? `${year}/${month}/${day}` : date
+}
+
+function BackLink({ to, label }: { to: string; label: string }) {
+  return (
+    <Link to={to} aria-label={label} className="absolute left-0 top-0 flex size-11 items-center justify-center rounded-full text-graphite outline-none focus-visible:ring-2 focus-visible:ring-graphite/30">
+      <svg aria-hidden viewBox="0 0 24 24" className="size-5">
+        <path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </Link>
+  )
+}
+
+function IdeaIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0 text-graphite-soft">
+      <circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M12 16.2v.4M9.6 10.2a2.4 2.4 0 1 1 3.7 2c-.7.5-1.3 1-1.3 1.9v.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function PinIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-5 shrink-0 text-graphite', className)}>
+      <path d="M12 21s6-5.1 6-10a6 6 0 1 0-12 0c0 4.9 6 10 6 10z" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="12" cy="11" r="1.7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  )
+}
+
+function CalendarIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-5 shrink-0 text-graphite', className)}>
+      <rect x="4" y="5.5" width="16" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function ChevronIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 shrink-0 text-graphite-faint', className)}>
+      <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 text-[#e0a15a]', className)}>
+      <rect x="6" y="11" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function ChevronDown({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 text-graphite-soft', className)}>
+      <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}

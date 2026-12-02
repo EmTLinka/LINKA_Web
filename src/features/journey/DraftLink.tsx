@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useAuth } from '@/features/auth/useAuth'
-import { readDraft } from '@/features/memories/draft'
+import { readDraft } from '@/features/memories/editorDraft'
 import { cn } from '@/lib/cn'
 import { useMemoryMessages } from '@/lib/i18n/useMemoryMessages'
 

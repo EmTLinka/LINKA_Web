@@ -4,9 +4,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ideasCsv } from '../../src/features/admin/ideasCsv.ts'
 import { localDateOf, storedDateOf } from '../../src/features/memories/dates.ts'
-import { draftVisibleTo, DRAFT_DAYS } from '../../src/features/memories/draft.ts'
+import { draftVisibleTo, DRAFT_DAYS } from '../../src/features/memories/editorDraft.ts'
 import { fileProblem, MAX_SOURCE_BYTES } from '../../src/features/memories/limits.ts'
 import { locationGroups, metresBetween, nearest } from '../../src/features/memories/location.ts'
 import { layoutPins, PIN } from '../../src/features/world/pinLayout.ts'
@@ -74,13 +73,6 @@ test('pins never cover one another; places too close to show apart become one gr
   assert.deepEqual(placed.flatMap((p) => p.keys).sort(), ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], 'every place is reachable')
   assert.ok(placed.some((p) => p.keys.length > 1))
   assert.deepEqual(placed.find((p) => p.keys.includes('h')).keys, ['h'])
-})
-
-test('the ideas export has no author and runs no formula', () => {
-  const csv = ideasCsv([{ place_id: 'x', place_name: '宿根木', place_slug: 'shukunegi', latitude: 37.8, longitude: 138.2, idea: '=HYPERLINK("http://evil")', consented_on: '2026-11-29' }])
-  assert.match(csv, /^﻿place_name,place_slug,latitude,longitude,consented_on,idea\r\n/)
-  assert.match(csv, /"'=HYPERLINK\(""http:\/\/evil""\)"/)
-  assert.ok(!csv.includes('place_id') && !csv.includes('user'))
 })
 
 test('a draft is a guest’s or its owner’s, and expires', () => {
