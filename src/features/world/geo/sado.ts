@@ -35,10 +35,14 @@ const COAST_TRACE = [
   138.485, 38.33,
 ] as const
 
-/** 加茂湖 Lake Kamo, behind Ryōtsu. */
+/**
+ * 加茂湖 Lake Kamo, behind Ryōtsu: the town stands on the sandbar between it
+ * and Ryōtsu Bay. Centred on 38.06889, 138.43000 with about its 4.85 km² of
+ * water (ja.wikipedia 加茂湖); the outline itself is drawn, not surveyed.
+ */
 const KAMO_LAKE = [
-  138.436, 38.09, 138.445, 38.095, 138.452, 38.103, 138.451, 38.112, 138.444, 38.116, 138.437,
-  38.109, 138.433, 38.099,
+  138.4277, 38.0825, 138.4366, 38.0796, 138.4407, 38.0755, 138.4413, 38.0677, 138.4387, 38.0594,
+  138.4309, 38.0531, 138.4231, 38.0557, 138.4186, 38.0635, 138.4194, 38.0724, 138.4231, 38.0796,
 ]
 
 /** The spines of the two ranges. Contours are drawn around them. */
@@ -315,6 +319,7 @@ let contours: number[][] | null = null
 export const SADO_MAP: LocalMapData = {
   coast: COAST,
   lakes: [KAMO_LAKE],
+  featured: [KAMO_LAKE],
   get contours() {
     return (contours ??= drawContours())
   },

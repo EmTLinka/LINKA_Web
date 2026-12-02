@@ -74,6 +74,10 @@ type BaseMessages = {
     fallback: (shownIn: string) => string
     close: string
     activities: string
+    /** An unconfirmed detail of a local business or a missing photograph. */
+    comingSoon: string
+    photoComingSoon: string
+    highlightCategory: Record<'oysters' | 'sake' | 'farms' | 'food', string>
     /** The photograph before the one on screen. */
     prevPhoto: string
     /** Advances the place profile through its photograph and public memories. */
@@ -169,6 +173,9 @@ const en: BaseMessages = {
     fallback: (shownIn) => `Shown in ${shownIn} — not yet written in English.`,
     close: 'Close',
     activities: 'Things to do',
+    comingSoon: 'Coming soon',
+    photoComingSoon: 'Photo coming soon',
+    highlightCategory: { oysters: 'Oysters', sake: 'Sake', farms: 'Farming', food: 'Food & experiences' },
     prevPhoto: 'Previous photo',
     nextPhoto: 'Next photo',
     viewPhoto: 'View this photograph',
@@ -255,6 +262,9 @@ const ja: BaseMessages = {
     fallback: (shownIn) => `${shownIn}で表示しています（日本語の説明は準備中です）。`,
     close: '閉じる',
     activities: 'できること',
+    comingSoon: '準備中',
+    photoComingSoon: '写真は準備中です',
+    highlightCategory: { oysters: '牡蠣', sake: '酒', farms: '農業', food: '食と体験' },
     prevPhoto: '前の写真',
     nextPhoto: '次の写真',
     viewPhoto: 'この写真を大きく見る',
@@ -341,6 +351,9 @@ const zhHans: BaseMessages = {
     fallback: (shownIn) => `暂无简体中文介绍，以下以${shownIn}显示。`,
     close: '关闭',
     activities: '可以做的事',
+    comingSoon: '准备中',
+    photoComingSoon: '照片准备中',
+    highlightCategory: { oysters: '牡蛎', sake: '酒', farms: '农业', food: '餐饮与体验' },
     prevPhoto: '上一张照片',
     nextPhoto: '下一张照片',
     viewPhoto: '查看这张照片',

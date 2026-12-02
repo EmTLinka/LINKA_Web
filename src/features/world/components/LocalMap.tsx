@@ -28,6 +28,8 @@ const LEAF = '#5d6e59'
 const LEAF_WASH = '#c6d5c2'
 /** 朱鷺色 — the pale pink of a toki's wing. */
 const TOKI = '#efc2b1'
+/** 深墨緑: a featured lake's fine line and faint wash, quieter than any touched place. */
+const DEEP_GREEN = '#3f5a4a'
 /** A warm grey for the untouched sea's edge: the shape of the water, without its colour. */
 const SHORE = '#d8d3ca'
 
@@ -159,6 +161,28 @@ export default function LocalMap({
               </Stage>
             </g>
           )}
+
+          {/* A featured lake, a little forward: before anyone has been, and under every touch's colour. */}
+          {detail && detail.featured.length > 0 && (
+            <Stage resolved={resolved} delay={300} duration={900}>
+              <g data-featured-lake>
+                {detail.featured.map((d, i) => (
+                  <path
+                    key={i}
+                    d={d}
+                    fill={DEEP_GREEN}
+                    fillOpacity="0.045"
+                    stroke={DEEP_GREEN}
+                    strokeOpacity="0.34"
+                    strokeWidth="0.85"
+                    strokeLinejoin="round"
+                    filter={fx('pen-fine')}
+                  />
+                ))}
+              </g>
+            </Stage>
+          )}
+
 
           {/* Watercolour where a touch has been, spreading from the place itself. */}
           <g clipPath={url('land')}>
@@ -335,6 +359,7 @@ function drawDetail(frame: WorldFrame, map: LocalMapData) {
   return {
     contours: map.contours.map((loop) => smoothClosedPath(projectCoords(frame, loop))),
     lakes: map.lakes.map((lake) => smoothClosedPath(projectCoords(frame, lake))),
+    featured: (map.featured ?? []).map((lake) => smoothClosedPath(projectCoords(frame, lake))),
     rivers: map.rivers.map((line) => smoothOpenPath(projectCoords(frame, line))),
     roads: map.roads.map((line) => smoothOpenPath(projectCoords(frame, line))),
     trees: map.trees.map((tree) => ({

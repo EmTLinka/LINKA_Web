@@ -1,4 +1,6 @@
+import PlaceHighlights from '@/features/places/components/PlaceHighlights'
 import PlaceSheet from '@/features/places/components/PlaceSheet'
+import { highlightsFor, photoPending } from '@/features/places/highlights'
 import { nearbyPlaces } from '@/features/places/nearby'
 import { usePlaceExtras } from '@/data/places'
 import type { DiscoveryPlace } from '@/features/world/model/types'
@@ -31,6 +33,7 @@ export default function DiscoveryCard({ place, shown, onClose, visitedOn = null,
   const copy = useMessages()
   const tab = shown ? 0 : -1
   const extras = usePlaceExtras(shown ? place.id : null, place.regionId ?? null)
+  const highlights = place.slug ? highlightsFor(place.slug) : null
 
   return (
     <section
@@ -84,6 +87,8 @@ export default function DiscoveryCard({ place, shown, onClose, visitedOn = null,
           }))}
           onOpenOther={onOpenOther}
           activities={place.activities}
+          highlights={highlights ? <PlaceHighlights highlights={highlights} tabIndex={tab} /> : null}
+          photoPlaceholder={Boolean(place.slug && photoPending(place.slug))}
         />
       </div>
     </section>
