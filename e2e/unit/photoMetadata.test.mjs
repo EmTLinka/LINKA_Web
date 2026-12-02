@@ -84,7 +84,7 @@ function heicWithExif() {
   const whole = new Uint8Array(jpeg().buffer)
   const app1Len = (whole[4] << 8) | whole[5]
   const tiff = whole.subarray(12, 4 + app1Len)
-  const payload = [0, 0, 0, 6, 0, 0, ...tiff]
+  const payload = [0, 0, 0, 6, ...Buffer.from('Exif'), 0, 0, ...tiff]
   const ftyp = box('ftyp', [...Buffer.from('heic'), 0, 0, 0, 0, ...Buffer.from('mif1')])
   const infe = box('infe', [2, 0, 0, 0, 0, 1, 0, 0, ...Buffer.from('Exif'), 0])
   const iinf = box('iinf', [0, 0, 0, 0, 0, 1, ...infe])

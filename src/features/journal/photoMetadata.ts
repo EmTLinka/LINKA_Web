@@ -181,14 +181,11 @@ async function readHeifMetadata(file: Blob): Promise<PhotoMetadata> {
 }
 
 function metadataFromExifItem(view: DataView): PhotoMetadata {
-  if (view.byteLength < 8) return NOTHING
-  const pointed = view.getUint32(0)
-  if (pointed >= 4 && pointed + 8 <= view.byteLength) {
-    const mark = view.getUint16(pointed)
-    if (mark === 0x4949 || mark === 0x4d4d) return parseTiff(view, pointed)
+  const tiff = 4 + view.getUint32(0)
+  if (tiff + 8 <= view.byteLength) {
+    const mark = view.getUint16(tiff)
+    if (mark === 0x4949 || mark === 0x4d4d) return parseTiff(view, tiff)
   }
-  const mark = view.getUint16(0)
-  if (mark === 0x4949 || mark === 0x4d4d) return parseTiff(view, 0)
   return NOTHING
 }
 

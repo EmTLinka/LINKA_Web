@@ -242,7 +242,8 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
       setLabel('')
       setWhereError(false)
     }
-    const unmatched = hint.coords !== null && !hintPlace
+    // A failed place list is empty too, but that is not "nothing nearby".
+    const unmatched = hint.coords !== null && !hintPlace && !placesError
     if (unmatched) setPlaceOpen(true)
     const filledDate = Boolean(dateEmpty && hint.takenOn)
     if (filledDate && hint.takenOn) {
