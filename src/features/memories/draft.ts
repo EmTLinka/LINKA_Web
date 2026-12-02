@@ -1,4 +1,4 @@
-import { MOODS, type Mood } from '@/lib/i18n/journeyMessages'
+import { MOODS, type Mood } from '../../lib/i18n/journeyMessages.ts'
 
 /**
  * An unfinished journal entry, kept on this device only.
