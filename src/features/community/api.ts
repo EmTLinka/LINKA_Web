@@ -94,10 +94,12 @@ export async function fetchMySuggestions(): Promise<MySuggestionRow[]> {
   return data
 }
 
-export async function fetchSuggestionPoint(name: string): Promise<{ lng: number; lat: number } | null> {
+/** The latest point this person put on a suggestion of this name. Name alone is not unique. */
+export async function fetchSuggestionPoint(name: string, userId: string): Promise<{ lng: number; lat: number } | null> {
   const { data, error } = await (await getSupabase())
     .from('place_suggestions')
     .select('latitude, longitude')
+    .eq('user_id', userId)
     .eq('name', name)
     .not('latitude', 'is', null)
     .order('created_at', { ascending: false })

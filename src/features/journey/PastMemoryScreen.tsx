@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
+import LanguageSwitcher from '@/components/ui/LanguageSwitcher'
 import { memorySaved, suggestionsChanged, useMyMemories } from '@/data/journey'
 import { usePlaces, type PlaceIndex } from '@/data/places'
 import { useResource } from '@/data/store'
@@ -96,33 +97,25 @@ export default function PastMemoryScreen() {
   return (
     <AppShell active="moments">
       <div className="h-full overflow-y-auto overscroll-contain bg-[#f7f4ee]">
-        <div className="relative mx-auto max-w-md px-5 pb-32 pt-[max(0.85rem,env(safe-area-inset-top))]">
+        <div className="relative mx-auto max-w-md px-5 pb-32 pt-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))]">
           {!session ? (
             <>
-              <div className="relative min-h-11">
-                <BackLink to="/moments" label={cc.diary.back} />
-              </div>
+              <PageHead to="/moments" label={cc.diary.back} />
               <SignInGate />
             </>
           ) : id && memories.data === undefined ? (
             <>
-              <div className="relative min-h-11">
-                <BackLink to={`/moments/${id}`} label={cc.diary.back} />
-              </div>
+              <PageHead to={`/moments/${id}`} label={cc.diary.back} />
               <div className="mt-6 h-72 animate-pulse rounded-sm bg-graphite/[0.04] motion-reduce:animate-none" />
             </>
           ) : id && !existing ? (
             <>
-              <div className="relative min-h-11">
-                <BackLink to="/moments" label={cc.diary.back} />
-              </div>
+              <PageHead to="/moments" label={cc.diary.back} />
               <p className="mt-16 text-center text-[0.86rem] font-light text-graphite-soft">{cc.diary.notFound}</p>
             </>
           ) : formDraft === undefined ? (
             <>
-              <div className="relative min-h-11">
-                <BackLink to="/moments" label={cc.diary.back} />
-              </div>
+              <PageHead to="/moments" label={cc.diary.back} />
               <div className="mt-6 h-72 animate-pulse rounded-sm bg-graphite/[0.04] motion-reduce:animate-none" />
             </>
           ) : (
@@ -203,16 +196,16 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   }, [photos])
   useEffect(() => () => previews.current.forEach((p) => URL.revokeObjectURL(p.src)), [])
   useEffect(() => {
-    if (!existing || existing.place_id || existing.proposal_lat != null || !existing.place_label) return
+    if (!user || !existing || existing.place_id || existing.proposal_lat != null || !existing.place_label) return
     let active = true
-    void fetchSuggestionPoint(existing.place_label).then((found) => {
+    void fetchSuggestionPoint(existing.place_label, user.id).then((found) => {
       if (!active || !found) return
       setPin((current) => (current === undefined ? found : current))
     })
     return () => {
       active = false
     }
-  }, [existing])
+  }, [existing, user])
   useEffect(() => {
     const count = initialDraft?.photoCount ?? 0
     if (!count || !user?.id) return
@@ -485,8 +478,9 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
       const asked = shared && (placeId || showProposeMap) ? 'public' : 'private'
       const shareSkipped = memory.visibility !== asked
       // A new place on the map is sent for review, with the mark when there is one.
-      // Public shows the nickname; only-me stays anonymous. An idea for a place
-      // already chosen is sent only when they ask, and only anonymously.
+      // The idea they wrote is the reason a reviewer reads; without one, a short
+      // fallback is used. Public shows the nickname; only-me stays anonymous.
+      // An idea for a place already chosen is sent only when they ask, and only anonymously.
       let suggestionSkipped = false
       const ideaText = idea.trim()
       if (!existing && showProposeMap && label.trim()) {
@@ -494,7 +488,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
           await submitSuggestion({
             name: label.trim(),
             area: label.trim(),
-            reason: t.proposeReasonFallback,
+            reason: ideaText || t.proposeReasonFallback,
             referenceUrl: null,
             point: pinPoint ? { lng: pinPoint.lng, lat: pinPoint.lat } : null,
             attribution: shared ? 'nickname' : 'anonymous',
@@ -586,14 +580,11 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
 
   return (
     <form onSubmit={(e) => void save(e)} noValidate>
-      <header className="relative flex min-h-11 items-center justify-center">
-        <BackLink to={existing ? `/moments/${existing.id}` : '/moments'} label={cc.diary.back} />
-        <h1 className="text-[1.05rem] tracking-[0.12em] text-graphite">{existing ? f.editTitle : t.title}</h1>
-      </header>
+      <PageHead to={existing ? `/moments/${existing.id}` : '/moments'} label={cc.diary.back} title={existing ? f.editTitle : t.title} />
       {resumed && <p className="mt-3 text-center text-[0.72rem] font-light leading-relaxed text-graphite-soft">{copy.draft.resumed}</p>}
 
       {!existing && (
-        <section className="mt-4">
+        <section className="mt-7">
           {photos.length === 0 ? (
             <label className="flex min-h-56 cursor-pointer flex-col items-center justify-center gap-3 rounded-[1.35rem] border border-dashed border-graphite/25 bg-white/55 text-graphite">
               <span aria-hidden className="text-[1.85rem] font-light leading-none">+</span>
@@ -1072,6 +1063,18 @@ function shownDate(date: string, precision: Precision, locale: Locale): string {
   if (locale === 'en') return formatCalendarDate(date, locale)
   const [year, month, day] = date.slice(0, 10).split('-')
   return year && month && day ? `${year}/${month}/${day}` : date
+}
+
+function PageHead({ to, label, title }: { to: string; label: string; title?: string }) {
+  return (
+    <header className="relative pt-2">
+      <div className="relative flex min-h-11 items-center justify-end">
+        <BackLink to={to} label={label} />
+        <LanguageSwitcher />
+      </div>
+      {title && <h1 className="mt-5 text-center text-[1.05rem] tracking-[0.12em] text-graphite">{title}</h1>}
+    </header>
+  )
 }
 
 function BackLink({ to, label }: { to: string; label: string }) {

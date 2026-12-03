@@ -1,12 +1,13 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import LanguageSwitcher from '@/components/ui/LanguageSwitcher'
 import LoadFailed from '@/components/ui/LoadFailed'
 import { entryDate, memoryRemoved, memorySaved, type JourneyEntry } from '@/data/journey'
-import { regionOf, usePlaces } from '@/data/places'
+import { usePlaces } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
 import SignInGate from '@/features/journey/SignInGate'
+import { proposalKindOf } from '@/features/journey/proposalKind'
 import { useJourney } from '@/features/journey/useJourney'
 import { deletePastMemory, removeMemoryPhoto, saveMemory } from '@/features/memories/api'
 import MemoryDraftNotice from '@/features/memories/MemoryDraftNotice'
@@ -23,8 +24,8 @@ const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'
 
 /**
  * Moments — the travel journal as a list. Newest first, divided by year.
- * A year and an area can narrow it. A LINKA Touch keeps its :))) mark; a
- * journal entry is the person's own record. Neither is counted here.
+ * A place on Sado, a proposal, or any words can narrow it. A LINKA Touch
+ * keeps its :))) mark; a journal entry is the person's own record.
  */
 export default function MomentsScreen() {
   const copy = useMessages()
@@ -33,34 +34,15 @@ export default function MomentsScreen() {
   const { session } = useAuth()
   const { locale } = useLocale()
   const { index } = usePlaces()
-  const [year, setYear] = useState('all')
-  const [region, setRegion] = useState('all')
+  const [query, setQuery] = useState('')
+  const [place, setPlace] = useState('all')
 
-  const regions = useMemo(() => {
-    const byId = new Map<string, string>()
-    for (const entry of journey.moments) {
-      const area = areaOf(entry, index)
-      if (area) byId.set(area.id, area.name)
-    }
-    return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, locale))
-  }, [journey.moments, index, locale])
-
-  const years = useMemo(() => {
-    const found = new Set<string>()
-    for (const entry of journey.moments) {
-      const value = entryDate(entry)?.slice(0, 4)
-      if (value) found.add(value)
-    }
-    return [...found].sort((a, b) => b.localeCompare(a))
-  }, [journey.moments])
-
-  const chosenYear = years.includes(year) ? year : 'all'
-  const chosenRegion = regions.some((item) => item.id === region) ? region : 'all'
+  const choices = useMemo(() => placeChoices(journey.moments, index?.all ?? [], locale), [journey.moments, index, locale])
+  const chosenPlace = choices.searchable.some((item) => item.id === place) ? place : 'all'
 
   const shown = journey.moments.filter((entry) => {
-    if (chosenYear !== 'all' && entryDate(entry)?.slice(0, 4) !== chosenYear) return false
-    if (chosenRegion !== 'all' && areaOf(entry, index)?.id !== chosenRegion) return false
-    return true
+    if (chosenPlace !== 'all' && placeKey(entry) !== chosenPlace) return false
+    return matchesQuery(entry, query, kindLabel(entry, cc))
   })
 
   const groups: { year: string; entries: JourneyEntry[] }[] = []
@@ -117,19 +99,27 @@ export default function MomentsScreen() {
           )}
 
           {session && journey.ready && journey.moments.length > 0 && (
-            <div className="mt-5 flex flex-wrap gap-2">
-              <FilterSelect label={cc.diary.allYears} value={chosenYear} onChange={setYear}>
-                <option value="all">{cc.diary.allYears}</option>
-                {years.map((item) => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
-              </FilterSelect>
-              <FilterSelect label={cc.diary.allRegions} value={chosenRegion} onChange={setRegion}>
-                <option value="all">{cc.diary.allRegions}</option>
-                {regions.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
-                ))}
-              </FilterSelect>
+            <div className="mt-5 space-y-2">
+              <label className="block">
+                <span className="sr-only">{cc.diary.search}</span>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={cc.diary.search}
+                  className="min-h-11 w-full rounded-full bg-white px-4 text-[0.86rem] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/10 outline-none placeholder:text-graphite-soft"
+                />
+              </label>
+              <PlaceFilter
+                allLabel={cc.diary.allPlaces}
+                searchLabel={cc.diary.placeSearch}
+                emptyLabel={cc.diary.noPlace}
+                proposalLabel={cc.diary.proposal}
+                value={chosenPlace}
+                onChange={setPlace}
+                journal={choices.journal}
+                searchable={choices.searchable}
+              />
             </div>
           )}
 
@@ -169,31 +159,117 @@ export default function MomentsScreen() {
   )
 }
 
-function FilterSelect({
-  label,
+type PlaceChoice = { id: string; name: string; search: string; proposal: boolean }
+
+function PlaceFilter({
+  allLabel,
+  searchLabel,
+  emptyLabel,
+  proposalLabel,
   value,
   onChange,
-  children,
+  journal,
+  searchable,
 }: {
-  label: string
+  allLabel: string
+  searchLabel: string
+  emptyLabel: string
+  proposalLabel: string
   value: string
-  onChange: (value: string) => void
-  children: ReactNode
+  onChange: (id: string) => void
+  journal: PlaceChoice[]
+  searchable: PlaceChoice[]
 }) {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const root = useRef<HTMLDivElement>(null)
+  const selected = value === 'all' ? null : searchable.find((item) => item.id === value) ?? null
+
+  useEffect(() => {
+    if (!open) return
+    function onPointer(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false)
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const q = text.trim().toLowerCase()
+  const shown = q
+    ? searchable.filter((item) => `${item.name} ${item.search}`.toLowerCase().includes(q)).slice(0, 20)
+    : journal
+
+  function pick(id: string) {
+    onChange(id)
+    setText('')
+    setOpen(false)
+  }
+
   return (
-    <label className="relative">
-      <span className="sr-only">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="min-h-11 appearance-none rounded-full bg-white py-2 pl-4 pr-9 text-[0.86rem] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/10 outline-none"
-      >
-        {children}
-      </select>
-      <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-graphite-soft">
-        <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </label>
+    <div ref={root} className="relative">
+      <div className="flex min-h-11 items-center rounded-full bg-white shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/10">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          onClick={() => setOpen((current) => !current)}
+          className="flex min-h-11 min-w-0 flex-1 items-center px-4 text-left text-[0.86rem] text-graphite outline-none"
+        >
+          <span className="truncate">{selected ? selected.name : allLabel}</span>
+        </button>
+        {selected ? (
+          <button type="button" aria-label={allLabel} onClick={() => pick('all')} className="mr-1 flex size-9 shrink-0 items-center justify-center rounded-full text-graphite-soft">
+            <ClearIcon />
+          </button>
+        ) : (
+          <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none mr-3 size-4 shrink-0 text-graphite-soft">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
+      </div>
+      {open && (
+        <div className="absolute inset-x-0 z-30 mt-2 rounded-2xl bg-white p-2 shadow-[0_16px_40px_-24px_rgba(51,48,43,0.45)] ring-1 ring-graphite/10">
+          <input
+            autoFocus
+            type="search"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder={searchLabel}
+            aria-label={searchLabel}
+            className="min-h-11 w-full rounded-full bg-[#f7f4ee] px-4 text-[0.86rem] text-graphite outline-none placeholder:text-graphite-soft"
+          />
+          <ul role="listbox" className="mt-1 max-h-64 overflow-y-auto">
+            <li>
+              <button type="button" onClick={() => pick('all')} className="flex min-h-11 w-full items-center rounded-xl px-3 text-left text-[0.86rem] text-graphite">
+                {allLabel}
+              </button>
+            </li>
+            {shown.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={item.id === value}
+                  onClick={() => pick(item.id)}
+                  className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-[0.86rem] text-graphite"
+                >
+                  <span className="truncate">{item.name}</span>
+                  {item.proposal && <span className="shrink-0 text-[0.72rem] text-graphite-soft">{proposalLabel}</span>}
+                </button>
+              </li>
+            ))}
+            {q && shown.length === 0 && <li className="px-3 py-3 text-[0.78rem] text-graphite-soft">{emptyLabel}</li>}
+          </ul>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -208,6 +284,7 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
   const written = Boolean(memory?.note?.trim() || memory?.mood)
   const hasPhotos = (memory?.memory_photos.length ?? 0) > 0
   const shared = memory?.visibility === 'public'
+  const kind = proposalKindOf(memory?.proposal_kind)
   const date = dayLabel(entry, locale)
   const mapHref = place ? worldHref(worldPathOf(place), place.slug) : null
   const writeHref = entry.kind === 'past' ? `/moments/${entry.id}/edit` : `/moments/${entry.id}`
@@ -285,6 +362,11 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
         ) : (
           <span className="text-graphite-soft">{cc.diary.pastBadge}</span>
         )}
+        {kind && (
+          <span className="rounded-full bg-white px-2.5 py-1 ring-1 ring-graphite/10">
+            {cc.addPast.proposeKinds[kind]}
+          </span>
+        )}
         {memory?.mood && <Mood mood={memory.mood} label={copy.memory.moods[memory.mood]} />}
       </div>
       </Link>
@@ -343,13 +425,72 @@ function Mood({ mood, label }: { mood: Mood; label: string }) {
   )
 }
 
-function areaOf(entry: JourneyEntry, index: ReturnType<typeof usePlaces>['index']): { id: string; name: string } | null {
-  const place = entry.kind === 'visit' ? entry.place : entry.place
-  if (!place || !index) return null
-  const region = regionOf(place, index)
-  if (region) return { id: region.id, name: region.name }
-  if (place.locality) return { id: `locality:${place.locality}`, name: place.locality }
+function placeChoices(entries: readonly JourneyEntry[], places: readonly { id: string; kind: string; name: string; nameLatin: string; locality: string | null; romanizedName: string | null }[], locale: string): { journal: PlaceChoice[]; searchable: PlaceChoice[] } {
+  const byPlace = new Map<string, PlaceChoice>()
+  for (const place of places) {
+    if (place.kind !== 'destination') continue
+    byPlace.set(place.id, {
+      id: `place:${place.id}`,
+      name: place.name,
+      search: `${place.name} ${place.nameLatin} ${place.locality ?? ''} ${place.romanizedName ?? ''}`,
+      proposal: false,
+    })
+  }
+  const seen = new Set<string>()
+  const proposals: PlaceChoice[] = []
+  for (const entry of entries) {
+    const key = placeKey(entry)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    if (key.startsWith('proposal:') && entry.kind === 'past' && entry.label?.trim()) {
+      const name = entry.label.trim()
+      proposals.push({ id: key, name, search: name, proposal: true })
+    } else if (entry.place && !byPlace.has(entry.place.id)) {
+      byPlace.set(entry.place.id, {
+        id: key,
+        name: entry.place.name,
+        search: `${entry.place.name} ${entry.place.nameLatin} ${entry.place.locality ?? ''} ${entry.place.romanizedName ?? ''}`,
+        proposal: false,
+      })
+    }
+  }
+  const byName = (a: PlaceChoice, b: PlaceChoice) => a.name.localeCompare(b.name, locale) || a.id.localeCompare(b.id)
+  const journalPlaces = [...byPlace.values()].filter((item) => seen.has(item.id)).sort(byName)
+  const proposalList = proposals.sort(byName)
+  return {
+    journal: [...journalPlaces, ...proposalList],
+    searchable: [...byPlace.values(), ...proposalList].sort((a, b) => Number(a.proposal) - Number(b.proposal) || byName(a, b)),
+  }
+}
+
+function placeKey(entry: JourneyEntry): string | null {
+  if (entry.place) return `place:${entry.place.id}`
+  if (entry.kind === 'past' && entry.label?.trim()) return `proposal:${entry.label.trim().toLowerCase()}`
   return null
+}
+
+function kindLabel(entry: JourneyEntry, cc: ReturnType<typeof useCommunityMessages>): string {
+  const kind = proposalKindOf(entry.memory?.proposal_kind)
+  return kind ? cc.addPast.proposeKinds[kind] : ''
+}
+
+function matchesQuery(entry: JourneyEntry, query: string, label: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  const place = entry.place
+  const blob = [place?.name, place?.nameLatin, place?.romanizedName, place?.locality, entry.kind === 'past' ? entry.label : '', entry.memory?.note, label]
+    .filter(Boolean)
+    .join('\n')
+    .toLowerCase()
+  return q.split(/\s+/).every((part) => blob.includes(part))
+}
+
+function ClearIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-4">
+      <path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  )
 }
 
 function dayLabel(entry: JourneyEntry, locale: Locale): string {

@@ -131,8 +131,11 @@ export type CommunityAppMessages = {
     photoOf: (n: number, of: number) => string
     openPlace: string
     notFound: string
-    allYears: string
-    allRegions: string
+    search: string
+    allPlaces: string
+    placeSearch: string
+    proposal: string
+    noPlace: string
     seeMap: string
     published: string
     remove: string
@@ -324,7 +327,7 @@ const en: CommunityAppMessages = {
     verifiedBadge: 'Touched with LINKA',
     pastBadge: 'From my journal',
     verifiedExplain: 'You were here — recorded by a LINKA Touch Point. It colours your map.',
-    pastExplain: 'Your own record of this journey. Kept with the same care;',
+    pastExplain: 'Your own record of this journey. Kept with the same care',
     noDate: 'Undated',
     edit: 'Edit',
     delete: 'Delete this memory',
@@ -338,13 +341,16 @@ const en: CommunityAppMessages = {
     photoOf: (n, of) => `Photo ${n} of ${of}`,
     openPlace: 'About this place',
     notFound: 'This memory is not in your journal.',
-    allYears: 'All years',
-    allRegions: 'All areas',
+    search: 'Search',
+    allPlaces: 'All places',
+    placeSearch: 'Search places and proposals',
+    proposal: 'Proposal',
+    noPlace: 'No place by that name.',
     seeMap: 'See on the map',
     published: 'Public',
     remove: 'Delete',
     clearConfirm: 'Delete what you wrote and the photos from this day? The LINKA Touch stays.',
-    filterEmpty: 'Nothing in this year or area.',
+    filterEmpty: 'Nothing matches.',
   },
   pastForm: {
     editTitle: 'Edit memory',
@@ -545,8 +551,11 @@ const ja: CommunityAppMessages = {
     photoOf: (n, of) => `${of}枚中${n}枚目`,
     openPlace: 'この場所について',
     notFound: 'この思い出はノートにありません。',
-    allYears: 'すべての年',
-    allRegions: 'すべての地域',
+    search: '検索',
+    allPlaces: 'すべての場所',
+    placeSearch: '場所・提案を探す',
+    proposal: '提案',
+    noPlace: '該当する場所はありません。',
     seeMap: '地図で見る',
     published: '公開中',
     remove: '削除',
@@ -748,8 +757,11 @@ const zhHans: CommunityAppMessages = {
     photoOf: (n, of) => `第 ${n} 张，共 ${of} 张`,
     openPlace: '关于这个地点',
     notFound: '这段回忆不在你的笔记中。',
-    allYears: '全部年份',
-    allRegions: '全部地区',
+    search: '搜索',
+    allPlaces: '全部地点',
+    placeSearch: '搜索地点和建议',
+    proposal: '建议',
+    noPlace: '没有这个地点。',
     seeMap: '在地图上看',
     published: '公开中',
     remove: '删除',

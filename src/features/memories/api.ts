@@ -270,11 +270,13 @@ export type PastMemoryInput = {
  * never become verified presence.
  *
  * `visibility` is written as the caller asked. A rejected visibility write is
- * retried without that column, which leaves the stored value.
+ * retried without that column, which leaves the stored value. A database
+ * without the proposal point columns is retried without those keys, keeping
+ * the visibility decision the previous attempt already made.
  */
 export async function savePastMemory(existing: MemoryRecord | null, input: PastMemoryInput): Promise<MemoryRecord> {
   const supabase = await getSupabase()
-  const write = (withVisibility: boolean) => {
+  const write = (withVisibility: boolean, withPoint = true) => {
     const fields: {
       place_id: string | null
       place_label: string | null
@@ -284,20 +286,22 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       mood: Mood | null
       idea: string | null
       proposal_kind: ProposalKind | null
-      proposal_lat: number | null
-      proposal_lng: number | null
+      proposal_lat?: number | null
+      proposal_lng?: number | null
       visibility?: MemoryVisibility
     } = {
       place_id: input.placeId,
       place_label: input.placeId ? null : input.placeLabel?.trim() || null,
       proposal_kind: input.placeId ? null : input.proposalKind,
-      proposal_lat: input.placeId ? null : input.proposalPoint?.lat ?? null,
-      proposal_lng: input.placeId ? null : input.proposalPoint?.lng ?? null,
       remembered_on: input.rememberedOn,
       date_precision: input.precision,
       note: input.note.trim() || null,
       mood: input.mood,
       idea: input.idea.trim() || null,
+    }
+    if (withPoint) {
+      fields.proposal_lat = input.placeId ? null : input.proposalPoint?.lat ?? null
+      fields.proposal_lng = input.placeId ? null : input.proposalPoint?.lng ?? null
     }
     if (withVisibility) fields.visibility = input.visibility
     const query = existing
@@ -305,15 +309,12 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       : supabase.from('memories').insert({ ...fields, kind: 'past' })
     return query.select(MEMORY_COLUMNS).single()
   }
-  let { data, error } = await write(true)
+  let withVisibility = true
+  let { data, error } = await write(withVisibility)
   // A rejected visibility write is omitted, so the stored value remains.
-  if (isVisibilityRejected(error)) ({ data, error } = await write(false))
-  if (isMissingPointColumn(error)) {
-    const saved = input.proposalPoint
-    input.proposalPoint = null
-    ;({ data, error } = await write(true))
-    input.proposalPoint = saved
-  }
+  if (isVisibilityRejected(error)) ({ data, error } = await write((withVisibility = false)))
+  // Null keys still name the columns. Omit them once the schema has neither.
+  if (isMissingPointColumn(error)) ({ data, error } = await write(withVisibility, false))
   if (error) throw error
   return data as unknown as MemoryRecord
 }
