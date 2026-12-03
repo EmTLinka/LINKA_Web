@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { GRAIN, SketchCover, Stamp, Tape } from '@/components/notebook/Notebook'
 import LoadFailed from '@/components/ui/LoadFailed'
 import { memoryRemoved, memorySaved, type JourneyEntry } from '@/data/journey'
 import { useAuth } from '@/features/auth/useAuth'
+import { fetchSuggestionPoint } from '@/features/community/api'
+import SadoSketch from '@/features/community/components/SadoSketch'
+import { onSketch } from '@/features/community/components/sketchProjection'
+import { proposalKindOf } from '@/features/journey/proposalKind'
 import { MOOD_TINT } from '@/features/journal/mood'
 import MemoryPhotos from '@/features/journal/components/MemoryPhotos'
 import { faceOf } from '@/features/journal/entry'
@@ -81,6 +85,7 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
   const { state } = useLocation() as { state: { photosFailed?: number; suggestionSkipped?: boolean } | null }
   const face = faceOf(entry, locale)
   const memory = entry.memory
+  const kind = proposalKindOf(memory?.proposal_kind)
   const cover = face.photos[0]
   const urls = usePhotoUrls(cover ? [cover] : [])
   const [viewing, setViewing] = useState(false)
@@ -133,6 +138,7 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
           )}
         </p>
         <h1 lang={HTML_LANG[locale]} className="mt-2 text-[1.8rem] font-extralight leading-snug tracking-[0.1em] text-graphite">{face.name}</h1>
+        {kind && <p className="mt-2 text-[0.78rem] text-graphite-soft">{cc.addPast.proposeKindLabel} · {cc.addPast.proposeKinds[kind]}</p>}
         {face.second && <p className="text-[0.58rem] uppercase tracking-[0.24em] text-graphite-soft">{face.second}</p>}
         <p className="mt-3 max-w-sm text-[0.7rem] font-light leading-relaxed text-graphite-soft">{face.verified ? cc.diary.verifiedExplain : cc.diary.pastExplain}</p>
         {face.slug && (
@@ -141,6 +147,18 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
           </Link>
         )}
       </header>
+
+      {entry.kind === 'past' && !entry.place && entry.label && (
+        <ProposalMark
+          name={entry.label}
+          userId={user?.id ?? null}
+          stored={
+            memory?.proposal_lat != null && memory.proposal_lng != null
+              ? { lat: memory.proposal_lat, lng: memory.proposal_lng }
+              : null
+          }
+        />
+      )}
 
       {!face.verified && (memory?.mood || memory?.note) && (
         <section className="mt-6 px-5">
@@ -219,5 +237,29 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
         <PhotoViewer src={urls[cover.storage_path]} alt={copy.memory.photoAlt(face.name)} width={cover.width} height={cover.height} onClose={() => setViewing(false)} />
       )}
     </article>
+  )
+}
+
+function ProposalMark({ name, userId, stored }: { name: string; userId: string | null; stored: { lng: number; lat: number } | null }) {
+  const cc = useCommunityMessages()
+  const [point, setPoint] = useState(stored)
+  useEffect(() => {
+    if (stored || !userId) return
+    let active = true
+    void fetchSuggestionPoint(name, userId).then((found) => {
+      if (active && found) setPoint(found)
+    })
+    return () => {
+      active = false
+    }
+  }, [name, stored, userId])
+  if (!point || !onSketch(point.lng, point.lat)) return null
+  return (
+    <section className="mt-6 px-5">
+      <p className="text-[0.72rem] text-graphite-soft">{cc.addPast.proposalSavedMap}</p>
+      <div className="mt-2 rounded-xl bg-white/70 p-2 ring-1 ring-graphite/10">
+        <SadoSketch className="mx-auto w-full" label={cc.addPast.proposalSavedMap} pins={[{ id: 'pin', kind: 'suggested', lng: point.lng, lat: point.lat }]} />
+      </div>
+    </section>
   )
 }

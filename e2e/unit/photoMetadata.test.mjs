@@ -43,6 +43,7 @@ function jpeg({ little = false, date = '2019:08:12 16:20:05', lat = [37, 48, 38.
 test('reads the capture date and GPS position (big-endian)', () => {
   const meta = parseExif(jpeg())
   assert.equal(meta.takenOn, '2019-08-12')
+  assert.equal(meta.takenAt, '2019-08-12T16:20:05')
   assert.ok(Math.abs(meta.coords.lat - 37.81058) < 1e-4 && Math.abs(meta.coords.lng - 138.23603) < 1e-4, JSON.stringify(meta))
 })
 
@@ -110,11 +111,12 @@ test('HEIC Exif item yields the same date and GPS position', async () => {
   const bytes = heicWithExif()
   const meta = await readPhotoMetadata(new Blob([bytes], { type: 'image/heic' }))
   assert.equal(meta.takenOn, '2019-08-12')
+  assert.equal(meta.takenAt, '2019-08-12T16:20:05')
   assert.ok(Math.abs(meta.coords.lat - 37.81058) < 1e-4 && Math.abs(meta.coords.lng - 138.23603) < 1e-4, JSON.stringify(meta))
 })
 
 test('a HEIC without an Exif item, and a truncated file, yield nothing and never throw', async () => {
-  const empty = { takenOn: null, coords: null }
+  const empty = { takenOn: null, takenAt: null, coords: null }
   const ftyp = [0, 0, 0, 16, ...Buffer.from('ftypheic'), 0, 0, 0, 0]
   assert.deepEqual(await readPhotoMetadata(new Blob([new Uint8Array(ftyp)])), empty)
   assert.deepEqual(await readPhotoMetadata(new Blob([new Uint8Array([0, 0, 0, 8])])), empty)
@@ -123,7 +125,7 @@ test('a HEIC without an Exif item, and a truncated file, yield nothing and never
 })
 
 test('not a JPEG, a JPEG without EXIF, truncated data: nothing, never an error', () => {
-  const empty = { takenOn: null, coords: null }
+  const empty = { takenOn: null, takenAt: null, coords: null }
   assert.deepEqual(parseExif(new DataView(new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer)), empty)
   assert.deepEqual(parseExif(new DataView(new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2]).buffer)), empty)
   const whole = new Uint8Array(jpeg().buffer)

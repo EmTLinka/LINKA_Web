@@ -55,6 +55,9 @@ export type Database = {
           note: string | null
           place_id: string | null
           place_label: string | null
+          proposal_kind: string | null
+          proposal_lat: number | null
+          proposal_lng: number | null
           remembered_on: string | null
           touch_event_id: string | null
           updated_at: string
@@ -73,6 +76,9 @@ export type Database = {
           note?: string | null
           place_id?: string | null
           place_label?: string | null
+          proposal_kind?: string | null
+          proposal_lat?: number | null
+          proposal_lng?: number | null
           remembered_on?: string | null
           touch_event_id?: string | null
           updated_at?: string
@@ -91,6 +97,9 @@ export type Database = {
           note?: string | null
           place_id?: string | null
           place_label?: string | null
+          proposal_kind?: string | null
+          proposal_lat?: number | null
+          proposal_lng?: number | null
           remembered_on?: string | null
           touch_event_id?: string | null
           updated_at?: string

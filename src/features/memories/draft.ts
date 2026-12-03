@@ -1,4 +1,5 @@
 import { MOODS, type Mood } from '@/lib/i18n/journeyMessages'
+import { proposalKindOf, type ProposalKind } from '../journey/proposalKind'
 
 /**
  * An unfinished journal entry, kept on this device only.
@@ -18,6 +19,8 @@ const STORE = 'photos'
 export type MemoryDraftFields = {
   placeId: string | null
   label: string
+  /** Kind of a new place. Empty until they choose one. */
+  proposalKind: ProposalKind | null
   precision: 'day' | 'month' | 'year'
   date: string
   mood: Mood | null
@@ -42,6 +45,7 @@ export function memoryDraftHasContent(input: MemoryDraftFields & { photoCount: n
   return Boolean(
     input.placeId ||
       input.label.trim() ||
+      input.proposalKind ||
       input.date.trim() ||
       input.mood ||
       input.note.trim() ||
@@ -74,6 +78,7 @@ export function parseMemoryDraft(raw: string | null, now = Date.now()): MemoryDr
   const draft: MemoryDraftText = {
     placeId: typeof row.placeId === 'string' && row.placeId ? row.placeId : null,
     label: typeof row.label === 'string' ? row.label.slice(0, 120) : '',
+    proposalKind: proposalKindOf(row.proposalKind),
     precision,
     date: typeof row.date === 'string' ? row.date.slice(0, 10) : '',
     mood,

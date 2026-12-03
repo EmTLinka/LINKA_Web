@@ -1,5 +1,6 @@
 import { onPrivateReset } from '@/data/store'
 import { preparePhoto, randomName, thumbPathOf } from '@/features/memories/photos'
+import type { ProposalKind } from '@/features/journey/proposalKind'
 import type { Mood } from '@/lib/i18n/journeyMessages'
 import { getSupabase, type LinkaSupabaseClient } from '@/lib/supabase'
 import type { Tables, TablesUpdate } from '@/types/database.types'
@@ -38,6 +39,9 @@ export type MemoryRecord = Pick<
   | 'updated_at'
   | 'kind'
   | 'place_label'
+  | 'proposal_kind'
+  | 'proposal_lat'
+  | 'proposal_lng'
   | 'remembered_on'
   | 'date_precision'
   | 'visibility'
@@ -253,6 +257,10 @@ export type PastMemoryInput = {
   mood: Mood | null
   /** A short private idea for the place. Empty is stored as null. */
   idea: string
+  /** Kind of a newly proposed place. Null for a place already on LINKA. */
+  proposalKind: ProposalKind | null
+  /** The mark on the map. Null when they did not place one, or chose a LINKA place. */
+  proposalPoint: { lng: number; lat: number } | null
   visibility: 'private' | 'public'
 }
 
@@ -262,11 +270,13 @@ export type PastMemoryInput = {
  * never become verified presence.
  *
  * `visibility` is written as the caller asked. A rejected visibility write is
- * retried without that column, which leaves the stored value.
+ * retried without that column, which leaves the stored value. A database
+ * without the proposal point columns is retried without those keys. Either
+ * error can come first, so each is dropped on its own attempt.
  */
 export async function savePastMemory(existing: MemoryRecord | null, input: PastMemoryInput): Promise<MemoryRecord> {
   const supabase = await getSupabase()
-  const write = (withVisibility: boolean) => {
+  const write = (withVisibility: boolean, withPoint = true) => {
     const fields: {
       place_id: string | null
       place_label: string | null
@@ -275,15 +285,23 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       note: string | null
       mood: Mood | null
       idea: string | null
+      proposal_kind: ProposalKind | null
+      proposal_lat?: number | null
+      proposal_lng?: number | null
       visibility?: MemoryVisibility
     } = {
       place_id: input.placeId,
       place_label: input.placeId ? null : input.placeLabel?.trim() || null,
+      proposal_kind: input.placeId ? null : input.proposalKind,
       remembered_on: input.rememberedOn,
       date_precision: input.precision,
       note: input.note.trim() || null,
       mood: input.mood,
       idea: input.idea.trim() || null,
+    }
+    if (withPoint) {
+      fields.proposal_lat = input.placeId ? null : input.proposalPoint?.lat ?? null
+      fields.proposal_lng = input.placeId ? null : input.proposalPoint?.lng ?? null
     }
     if (withVisibility) fields.visibility = input.visibility
     const query = existing
@@ -291,11 +309,22 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       : supabase.from('memories').insert({ ...fields, kind: 'past' })
     return query.select(MEMORY_COLUMNS).single()
   }
-  let { data, error } = await write(true)
-  // A rejected visibility write is omitted, so the stored value remains.
-  if (isVisibilityRejected(error)) ({ data, error } = await write(false))
+  let withVisibility = true
+  let withPoint = true
+  let { data, error } = await write(withVisibility, withPoint)
+  // Each missing column is one error. Drop that one and try the other.
+  for (let i = 0; i < 2 && error; i++) {
+    if (withVisibility && isVisibilityRejected(error)) withVisibility = false
+    else if (withPoint && isMissingPointColumn(error)) withPoint = false
+    else break
+    ;({ data, error } = await write(withVisibility, withPoint))
+  }
   if (error) throw error
   return data as unknown as MemoryRecord
+}
+
+function isMissingPointColumn(error: { code?: string; message?: string } | null): boolean {
+  return Boolean(error && (error.code === 'PGRST204' || error.code === '42703') && (error.message?.includes('proposal_lat') || error.message?.includes('proposal_lng')))
 }
 
 /**

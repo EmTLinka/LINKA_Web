@@ -9,7 +9,7 @@ import { addSuggestionPhoto, problemOf, submitSuggestion } from '@/features/comm
 import { problemText } from '@/features/community/problems'
 import CommunityFrame from '@/features/community/components/CommunityFrame'
 import SadoSketch from '@/features/community/components/SadoSketch'
-import { pointAt } from '@/features/community/components/sketchProjection'
+import { pointOnSketch } from '@/features/community/components/sketchProjection'
 import PhotoTray, { type TrayPhoto } from '@/features/journal/components/PhotoTray'
 import SignInGate from '@/features/journey/SignInGate'
 import { useProfileContext } from '@/features/onboarding/useProfileContext'
@@ -116,8 +116,8 @@ export default function SuggestPlaceScreen() {
   }
 
   function mark(event: MouseEvent<HTMLDivElement>) {
-    const box = event.currentTarget.getBoundingClientRect()
-    setPoint(pointAt((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height))
+    const point = pointOnSketch(event)
+    if (point) setPoint(point)
   }
 
   if (!session) {

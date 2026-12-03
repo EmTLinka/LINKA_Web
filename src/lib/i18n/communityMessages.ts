@@ -95,6 +95,39 @@ export type CommunityMessages = {
     filledPlace: (place: string) => string
     filledDate: string
     noNearbyPlace: string
+    /** Possible Touch Point orders, from the photos' times and positions. */
+    checkpointOrders: string
+    /** Shown when those orders never become a place: mark the island and suggest it. */
+    proposeMap: string
+    proposeMapHint: string
+    proposeWithPin: string
+    /** Leaves the place list and opens the map. */
+    proposeOpen: string
+    /** Returns from the map to the place list. */
+    proposeBack: string
+    /** Publish the memory, or keep it private. A new place is the one that is reviewed. */
+    proposeOnlyMe: string
+    proposePublic: string
+    proposeReviewNote: string
+    /** Sent with a new place, so the mark on the map is part of the review. */
+    proposeReasonFallback: string
+    /** The saved mark, shown on the memory. */
+    proposalSavedMap: string
+    /** What kind of new place this memory proposes. */
+    proposeKindLabel: string
+    proposeKindPlaceholder: string
+    proposeKindNeeded: string
+    proposeKinds: {
+      shop: string
+      food: string
+      nature: string
+      lake: string
+      mountain: string
+      sea: string
+      onsen: string
+      town: string
+      other: string
+    }
     placeLabel: string
     placeSearch: string
     ownWords: string
@@ -266,6 +299,31 @@ const en: CommunityMessages = {
     filledPlace: (place) => `Filled in “${place}” from this photo’s location. Change it below if that isn’t right.`,
     filledDate: 'Filled in the date from this photo.',
     noNearbyPlace: 'This photo has a location, but no LINKA place is close enough. Choose or type one below.',
+    checkpointOrders: 'Possible checkpoint order',
+    proposeMap: 'Mark the map to suggest it',
+    proposeMapHint: 'A photo taken on Sado places the mark. Otherwise tap the map to put it down. Name it under “Somewhere else”.',
+    proposeWithPin: 'Suggest this marked place, anonymously',
+    proposeOpen: 'It isn’t here — mark it on the map',
+    proposeBack: 'Back to the list',
+    proposeOnlyMe: 'Only me (send for review)',
+    proposePublic: 'Public (send for review)',
+    proposeReviewNote: 'Only me or public, it goes for review. It becomes a checkpoint after an admin adds it. Public shows your nickname only after that review.',
+    proposeReasonFallback: 'Suggested from a journal memory.',
+    proposalSavedMap: 'Where you marked it',
+    proposeKindLabel: 'Kind of place',
+    proposeKindPlaceholder: 'Choose one',
+    proposeKindNeeded: 'Choose what kind of place this is.',
+    proposeKinds: {
+      shop: 'Shop',
+      food: 'Food',
+      nature: 'Nature',
+      lake: 'Lake',
+      mountain: 'Mountain',
+      sea: 'Sea',
+      onsen: 'Hot spring',
+      town: 'Town',
+      other: 'Something else',
+    },
     placeLabel: 'Where',
     placeSearch: 'LINKA places',
     ownWords: 'Somewhere else',
@@ -414,6 +472,31 @@ const ja: CommunityMessages = {
     filledPlace: (place) => `写真の位置情報から「${place}」を入れました。違っていたら、下で変えられます。`,
     filledDate: '写真の撮影日から、日付を入れました。',
     noNearbyPlace: '写真に位置情報はありましたが、近い場所が見つかりませんでした。下で選ぶか、入力してください。',
+    checkpointOrders: 'チェックポイントの順の候補',
+    proposeMap: '地図に印をつけて提案',
+    proposeMapHint: '佐渡で撮った写真があれば、印はその位置に付きます。なければ、地図をタップして置いてください。名前は「ほかの場所」に書きます。',
+    proposeWithPin: 'この印の場所を、匿名で提案する',
+    proposeOpen: 'ここにない場所を、地図で提案',
+    proposeBack: '一覧に戻る',
+    proposeOnlyMe: '自分だけ（審査に出す）',
+    proposePublic: '公開（審査に出す）',
+    proposeReviewNote: '自分だけでも公開でも、審査に出ます。チェックポイントになるのは、管理者が確認して追加したあとです。公開を選ぶと、そのあとニックネームが表示されます。',
+    proposeReasonFallback: '思い出から提案した場所です。',
+    proposalSavedMap: '地図に付けた位置',
+    proposeKindLabel: '種類',
+    proposeKindPlaceholder: '選んでください',
+    proposeKindNeeded: '種類を選んでください。',
+    proposeKinds: {
+      shop: 'お店',
+      food: '食事',
+      nature: '自然',
+      lake: '湖',
+      mountain: '山',
+      sea: '海',
+      onsen: '温泉',
+      town: 'まち',
+      other: 'その他',
+    },
     placeLabel: '場所',
     placeSearch: 'LINKAの場所',
     ownWords: 'ほかの場所',
@@ -442,7 +525,7 @@ const ja: CommunityMessages = {
     ],
     ideaPrivate: '同意しない提案は、あなただけが読めます。日記を公開しても提案は公開されません。',
     onlyMe: '自分だけ',
-    onPlace: 'この場所に載せる',
+    onPlace: '公開する',
     sendAnonymously: '提案を匿名で地域に届ける',
     saveNow: '保存する',
   },
@@ -562,6 +645,31 @@ const zhHans: CommunityMessages = {
     filledPlace: (place) => `已根据照片的位置信息填入「${place}」。如果不对，可以在下面修改。`,
     filledDate: '已根据照片的拍摄日期填入日期。',
     noNearbyPlace: '照片里有位置信息，但附近没有足够近的 LINKA 地点。请在下面选择或输入。',
+    checkpointOrders: '可能的打卡顺序',
+    proposeMap: '在地图上标出并推荐',
+    proposeMapHint: '如果照片是在佐渡拍摄的，标记会落在那个位置。否则请点按地图放置。请在「其他地方」写下名字。',
+    proposeWithPin: '匿名推荐这个标出的地点',
+    proposeOpen: '这里没有的地点，在地图上推荐',
+    proposeBack: '返回列表',
+    proposeOnlyMe: '仅自己 （送去审核）',
+    proposePublic: '公开 （送去审核）',
+    proposeReviewNote: '无论仅自己还是公开，都会送去审核。打卡点要等管理员确认并添加之后才会出现。选择公开的话，审核之后会显示昵称。',
+    proposeReasonFallback: '从一段回忆推荐的地点。',
+    proposalSavedMap: '在地图上标出的位置',
+    proposeKindLabel: '类型',
+    proposeKindPlaceholder: '请选择',
+    proposeKindNeeded: '请选择地点的类型。',
+    proposeKinds: {
+      shop: '店铺',
+      food: '餐饮',
+      nature: '自然',
+      lake: '湖',
+      mountain: '山',
+      sea: '海',
+      onsen: '温泉',
+      town: '城镇',
+      other: '其他',
+    },
     placeLabel: '地点',
     placeSearch: 'LINKA 地点',
     ownWords: '其他地方',
