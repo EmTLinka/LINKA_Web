@@ -14,9 +14,10 @@ export type MemoryPinData = {
 }
 
 /**
- * A pin for memories the person kept at a place. It stands on the coordinate
- * and never colours the land — only a LINKA Touch does that. With a photo it
- * is that photograph; without one it is the pale green of "my memory".
+ * A pin for memories the person kept at a place. It stands on the coordinate.
+ * The land's green is painted from the snapshot — a Touch, or a journal entry
+ * at a LINKA place — not from this pin. With a photo it is that photograph;
+ * without one it is the pale green of "my memory".
  */
 export default function MemoryPin({
   pin,

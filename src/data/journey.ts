@@ -26,10 +26,11 @@ import type { Locale } from '@/lib/i18n/locale'
  *
  * Verified presence comes ONLY from visits, which only `record_touch()` (a
  * physical Touch) can create. A past entry joins `JourneyEntry` as its own
- * kind and is never a visit: it must not colour the map, count as a verified
- * place, move region progress or reach visitor analytics. Everything below
- * that means "verified" reads `journey.verified`, which is built from visits
- * alone — past entries are not even passed to it.
+ * kind and is never a visit: it must not count as a verified place, move
+ * region progress or reach visitor analytics. When it names a LINKA place,
+ * the map paints one light neighbourhood there — colour, not a Touch.
+ * Everything below that means "verified" reads `journey.verified`, which is
+ * built from visits alone — past entries are not even passed to it.
  */
 
 const keys = {
@@ -113,7 +114,7 @@ export type Journey = {
   visits: readonly VisitEntry[]
   /** Only the past entries, newest first. */
   past: readonly PastEntry[]
-  /** Presence proven by a physical Touch. The only source for colour, progress and "places". */
+  /** Presence proven by a physical Touch. The only source for progress and "places". Colour also reads journal places. */
   verified: {
     placeIds: ReadonlySet<string>
     firstVisit: ReadonlyMap<string, VisitRow>
@@ -225,11 +226,10 @@ export function regionProgress(place: LocalizedPlace, index: PlaceIndex, verifie
  * The signed-in user's journey, built once from places, visits and memories.
  *
  * `journey` is null for a guest (nothing private is requested) and until the
- * places and visits have arrived — which is all the map needs. Memories fill
- * in when they arrive; `memoriesReady` says whether they have, so screens
- * that show memories never mistake "not loaded yet" for "none". A screen
- * that shows no memories (the map) passes `withMemories: false` and never
- * asks for them.
+ * places and visits have arrived. Memories fill in when they arrive;
+ * `memoriesReady` says whether they have, so a screen never mistakes
+ * "not loaded yet" for "none". The map asks for them too: a journal entry
+ * that names a LINKA place is what colours that place.
  */
 export function useJourneyModel({ withMemories = true }: { withMemories?: boolean } = {}): {
   journey: Journey | null

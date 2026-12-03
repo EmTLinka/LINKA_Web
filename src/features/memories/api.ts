@@ -19,9 +19,10 @@ export type MemoryPhotoRow = Pick<Tables<'memory_photos'>, 'id' | 'storage_path'
  *   visit — the memory of a verified Visit (one per visit; the database
  *           enforces it). Its date is the visit's local date.
  *   past  — a journal entry: a place and a time the person records
- *           themselves, with no visit. It can never colour the map, count as
- *           a verified place or reach analytics — the database gives it no
- *           visit and no way to gain one (`kind` is not updatable).
+ *           themselves, with no visit. It can never count as a verified
+ *           place or reach analytics — the database gives it no visit and
+ *           no way to gain one (`kind` is not updatable). Naming a LINKA
+ *           place colours that place on the author's own map.
  *
  * `touch_event_id` is only set on memories created before visits existed; it
  * stays readable, but nothing new is keyed by it.
@@ -259,7 +260,7 @@ export type PastMemoryInput = {
 /**
  * Create or update a past journal entry. It is written with `kind = 'past'`
  * and no visit — the one shape the database accepts for it — so it can
- * never become verified presence.
+ * never become verified presence. A LINKA place on it colours the map.
  *
  * `visibility` is written as the caller asked. A rejected visibility write is
  * retried without that column, which leaves the stored value.
