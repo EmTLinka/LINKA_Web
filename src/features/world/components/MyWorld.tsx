@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import CountryMap, { type AreaWash } from '@/features/world/components/CountryMap'
@@ -208,7 +208,10 @@ export default function MyWorld({
 
   // ─── the camera ─────────────────────────────────────────────────────────────
 
-  const worldFrame = useMemo(() => frameHome(width, height), [width, height])
+  // The globe turns under a finger: which way it faces, once someone has turned it.
+  const [turn, setTurn] = useState<{ lng0: number; lat0: number } | null>(null)
+  const [turning, setTurning] = useState(false)
+  const worldFrame = useMemo(() => ({ ...frameHome(width, height), ...(turn ?? {}) }), [width, height, turn])
 
   const target = useMemo<View | null>(() => {
     if (width === 0) return null
@@ -488,7 +491,78 @@ export default function MyWorld({
       : []
   const labelSides = new Map(localLabels.map(({ id, side }) => [id, side]))
 
+  // ─── turning the globe ──────────────────────────────────────────────────────
+  // A drag on the world map turns the globe; it keeps a little momentum when
+  // let go. A tap (moved only a few px) is still a tap: it goes into a country.
+  const drag = useRef<{ id: number; x: number; y: number; lng0: number; lat0: number; moved: boolean; vx: number; vy: number; t: number; lastLng: number; lastLat: number } | null>(null)
+  const swallowClick = useRef(false)
+  const glide = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(glide.current), [])
+
+  const canTurn = location.level === 0 && !moving && width > 0
+  /** Degrees of the globe under one pixel of finger, near its centre. */
+  const degreesPerPx = () => 180 / Math.PI / Math.max(1, worldFrame.r)
+  const clampLat = (lat: number) => Math.max(-70, Math.min(80, lat))
+
+  function startTurn(event: PointerEvent<HTMLDivElement>) {
+    if (!canTurn || event.button !== 0) return
+    cancelAnimationFrame(glide.current)
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, lng0: worldFrame.lng0, lat0: worldFrame.lat0, moved: false, vx: 0, vy: 0, t: performance.now(), lastLng: worldFrame.lng0, lastLat: worldFrame.lat0 }
+  }
+
+  function moveTurn(event: PointerEvent<HTMLDivElement>) {
+    const d = drag.current
+    if (!d || d.id !== event.pointerId) return
+    const dx = event.clientX - d.x
+    const dy = event.clientY - d.y
+    if (!d.moved && Math.hypot(dx, dy) < 6) return
+    if (!d.moved) {
+      d.moved = true
+      setTurning(true)
+      event.currentTarget.setPointerCapture(event.pointerId)
+    }
+    const k = degreesPerPx()
+    const next = { lng0: d.lng0 - dx * k, lat0: clampLat(d.lat0 + dy * k) }
+    // Speed of the last move, for the momentum on release (deg per ms).
+    const now = performance.now()
+    const dt = Math.max(1, now - d.t)
+    d.vx = (next.lng0 - d.lastLng) / dt
+    d.vy = (next.lat0 - d.lastLat) / dt
+    d.t = now
+    d.lastLng = next.lng0
+    d.lastLat = next.lat0
+    setTurn(next)
+  }
+
+  function endTurn(event: PointerEvent<HTMLDivElement>) {
+    const d = drag.current
+    if (!d || d.id !== event.pointerId) return
+    drag.current = null
+    if (!d.moved) return
+    swallowClick.current = true
+    // Let go: the globe keeps turning a little and slows to rest.
+    let { vx, vy } = d
+    let last = performance.now()
+    const step = (now: number) => {
+      const dt = now - last
+      last = now
+      vx *= Math.pow(0.94, dt / 16)
+      vy *= Math.pow(0.94, dt / 16)
+      if (Math.abs(vx) < 0.0005 && Math.abs(vy) < 0.0005) {
+        setTurning(false)
+        return
+      }
+      setTurn((current) => (current ? { lng0: current.lng0 + vx * dt, lat0: clampLat(current.lat0 + vy * dt) } : current))
+      glide.current = requestAnimationFrame(step)
+    }
+    glide.current = requestAnimationFrame(step)
+  }
+
   function handleStageClick(event: MouseEvent<HTMLDivElement>) {
+    if (swallowClick.current) {
+      swallowClick.current = false
+      return
+    }
     const box = event.currentTarget.getBoundingClientRect()
     const x = event.clientX - box.left
     const y = event.clientY - box.top
@@ -561,13 +635,18 @@ export default function MyWorld({
           data-stage
           role="img"
           aria-label={stageLabel(location, isQuiet, copy)}
-          className="absolute inset-0"
+          className={cn('absolute inset-0', canTurn && (turning ? 'cursor-grabbing' : 'cursor-grab'))}
+          style={canTurn ? { touchAction: 'none' } : undefined}
           onClick={handleStageClick}
+          onPointerDown={startTurn}
+          onPointerMove={moveTurn}
+          onPointerUp={endTurn}
+          onPointerCancel={endTurn}
         >
           {view && land && (
             <div className="absolute inset-0" style={{ opacity: globeOpacity }}>
               <WorldGlobe
-                moving={moving}
+                moving={moving || turning}
                 width={width}
                 height={height}
                 frame={view}
