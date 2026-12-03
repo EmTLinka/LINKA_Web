@@ -41,11 +41,6 @@ export type PlaceRecord = Pick<
 // picked up — and its absence before then is not an error.
 const PLACE_COLUMNS = '*, place_translations(*), place_sources(url, publisher, covers, checked_at)'
 
-/**
- * Every published place, with all its translations — so switching language
- * never needs another request. Cached for the session by `usePlaces`
- * (src/data/places.ts); call that, not this, from screens.
- */
 export type CheckpointRecord = {
   id: string
   name: string
@@ -72,6 +67,11 @@ export async function fetchCheckpoints(): Promise<CheckpointRecord[]> {
   )
 }
 
+/**
+ * Every published place, with all its translations — so switching language
+ * never needs another request. Cached for the session by `usePlaces`
+ * (src/data/places.ts); call that, not this, from screens.
+ */
 export async function fetchPlaces(): Promise<PlaceRecord[]> {
   const { data, error } = await (await getSupabase()).from('places').select(PLACE_COLUMNS).order('slug')
   if (error) throw error

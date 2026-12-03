@@ -259,22 +259,20 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
       previews.current = next
       return next
     })
-    // Every photo is read here, on the device. The first one that says anything fills the empty fields.
+    // Every photo is read here, on the device. The first one still here that says anything fills the empty fields.
     const fixes: PhotoFix[] = []
-    let first: Hint | null = null
-    let firstKey: string | null = null
+    const metas: (Hint & { key: string })[] = []
     for (const { key, file } of picked) {
       const meta = await readPhotoMetadata(file)
       fixes.push({ key, takenAt: meta.takenAt, coords: meta.coords })
-      if (!first && (meta.takenOn || meta.coords)) {
-        first = { takenOn: meta.takenOn, coords: meta.coords }
-        firstKey = key
-      }
+      metas.push({ key, takenOn: meta.takenOn, coords: meta.coords })
     }
     const kept = fixes.filter((fix) => previews.current.some((photo) => photo.key === fix.key))
     setPhotoFixes((list) => [...list, ...kept])
-    if (first && firstKey && kept.some((fix) => fix.key === firstKey)) {
-      setHint(first)
+    const keptKeys = new Set(kept.map((fix) => fix.key))
+    const firstKept = metas.find((meta) => keptKeys.has(meta.key) && (meta.takenOn || meta.coords))
+    if (firstKept) {
+      setHint({ takenOn: firstKept.takenOn, coords: firstKept.coords })
       setReadNothing(false)
     } else if (!hint && kept.length > 0) setReadNothing(true)
   }
