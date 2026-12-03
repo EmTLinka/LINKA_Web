@@ -38,8 +38,8 @@ const EDGE_SEEDS = [3, 17, 43] as const
  *
  * The whole island is already there — its hills, woods, fields, roads and
  * water, drawn in pencil, readable and quiet. Nothing about it is hidden.
- * What a touch changes is colour: around each Touch Point, a small pocket of
- * the island turns green. Where two points sit close together their pockets
+ * What a touch or a journal place changes is colour: around each one, a small
+ * pocket of the island turns green. Where two points sit close together their pockets
  * overlap and join, so over the years the pencil island becomes, piece by
  * piece, the user's own.
  */

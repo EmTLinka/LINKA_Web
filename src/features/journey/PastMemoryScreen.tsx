@@ -59,8 +59,8 @@ type Precision = 'day' | 'month' | 'year'
  *   leave in the form is saved. The photos themselves are re-encoded before
  *   upload, so their EXIF (and GPS) never leaves the device.
  *
- * Saved as `kind = 'past'` with no visit — it cannot colour the map, count
- * as a verified place or change progress.
+ * Saved as `kind = 'past'` with no visit — it does not count as a verified
+ * place or change progress. A LINKA place chosen here colours the map.
  *
  * Until it is saved, a new entry stays on this device for 30 days. The globe
  * home says so, and opening the form again continues from that draft.

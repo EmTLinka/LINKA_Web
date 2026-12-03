@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import {
   TOUCH_SATURATION,
   checkpointsFromFixes,
+  memoryCheckpoints,
   neighbourhoodGreen,
   touchDepths,
 } from '../../src/features/world/touchDepth.ts'
@@ -63,4 +64,20 @@ test('checkpoints keep their own coordinates and counts, and a visit without a r
   assert.equal(pier?.lat, 38.03)
   assert.equal(kinzan?.touches, 1)
   assert.equal(spots.some((spot) => spot.placeId === 'missing'), false)
+})
+
+test('a journal place colours the map once, and a touched place keeps its touch', () => {
+  const spots = memoryCheckpoints(
+    [
+      { id: 'shukunegi', lat: 37.8, lng: 138.2 },
+      { id: 'shukunegi', lat: 37.8, lng: 138.2 },
+      { id: 'toki', lat: 38.0, lng: 138.4 },
+    ],
+    new Set(['toki']),
+  )
+  assert.equal(spots.length, 1)
+  assert.equal(spots[0].id, 'memory:shukunegi')
+  assert.equal(spots[0].touches, 1)
+  assert.equal(spots[0].lat, 37.8)
+  assert.equal(spots[0].lng, 138.2)
 })

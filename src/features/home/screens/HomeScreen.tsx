@@ -27,9 +27,8 @@ export type HomeArrivalState = { arrivalPlaceId?: string } | null
  * The globe itself always rests on the same view of the earth. Places and
  * touches are drawn onto it once they arrive; they do not move the camera.
  *
- * The journal's memories are a second, quieter layer, shown only on a local
- * map — so they are fetched only once someone is on one, never while the
- * globe is turning — placed beside the land they belong to, never colouring it.
+ * A journal entry that names a LINKA place colours that place. The pins are
+ * the second layer, drawn only on a local map, beside the land they belong to.
  * Community is fetched when someone reaches for its entry, not before: parsing
  * it on idle landed in the middle of map flights.
  */

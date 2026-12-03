@@ -70,7 +70,8 @@ type MyWorldProps = {
   openPlaceId?: string | null
   /**
    * The second layer: memories kept at a place, one standing pin each.
-   * They never colour the land, and they are not places touched.
+   * The pin itself does not colour the land. A journal entry that names a
+   * LINKA place colours it through the snapshot, and it is not a place touched.
    */
   memoryPins?: readonly MemoryPinData[]
   /** The place whose memory sheet is open, so its pin stays selected. */
@@ -111,6 +112,7 @@ const noop = () => {}
  *
  *   ○      discoverable — there, readable, open to explore, never counted
  *   :)))   touched      — a verified physical visit, and green around its Touch Point
+ *   green, still ○      — a journal memory at a LINKA place: the land is coloured, it is not a Touch
  *   :))) + photograph   — remembered: a real moment laid on the drawn map
  *
  * On the world, a tap on a country's land — or on a checkpoint in it — goes
@@ -183,7 +185,7 @@ export default function MyWorld({
   if (location.level === 2 && shownArea?.id !== location.area.id) setShownArea(location.area)
 
   const { places, recentPlaceId } = snapshot
-  const isQuiet = places.length === 0
+  const isQuiet = places.length === 0 && snapshot.checkpoints.length === 0
 
   const belonging = useMemo(
     () =>
@@ -285,11 +287,17 @@ export default function MyWorld({
 
   const touchedAreas = useMemo(() => {
     const seen = new Map<string, { country: Country; area: LocalArea }>()
-    for (const { country, area } of belonging) {
+    const keep = (country: Country | null, area: LocalArea | null) => {
       if (country && area) seen.set(`${country.id}/${area.id}`, { country, area })
     }
+    for (const { country, area } of belonging) keep(country, area)
+    // A journal place colours its country and island too, without a :))) mark.
+    for (const checkpoint of snapshot.checkpoints) {
+      const country = countryOf(checkpoint)
+      keep(country, country ? areaOf(country, checkpoint) : null)
+    }
     return [...seen.values()]
-  }, [belonging])
+  }, [belonging, snapshot.checkpoints])
 
   // Areas shown at country scale: every one that has been lived in, and every
   // one with a drawn map, touched or not — those can be discovered.
@@ -306,10 +314,8 @@ export default function MyWorld({
     view === null || countryOpacity === 0
       ? []
       : painted.flatMap(({ checkpoint, depth }) => {
-          const place = places.find((entry) => entry.id === checkpoint.placeId)
-          if (!place) return []
-          const country = countryOf(place)
-          const area = country ? areaOf(country, place) : null
+          const country = countryOf(checkpoint)
+          const area = country ? areaOf(country, checkpoint) : null
           if (!country || !area) return []
           const at = project(view, checkpoint.lng, checkpoint.lat)
           if (!at.visible) return []
@@ -367,14 +373,14 @@ export default function MyWorld({
   const pockets = useMemo<Pocket[]>(() => {
     if (!shownArea) return []
     return painted.flatMap(({ checkpoint }) => {
-      const place = places.find((entry) => entry.id === checkpoint.placeId)
-      if (!place) return []
-      const country = countryOf(place)
-      const area = country ? areaOf(country, place) : null
+      // The Memories layer keeps journal colour and hides Touch colour; LINKA does the reverse.
+      if (checkpoint.source === 'memory' ? !showMemories : !showVerified) return []
+      const country = countryOf(checkpoint)
+      const area = country ? areaOf(country, checkpoint) : null
       if (area?.id !== shownArea.id) return []
       return [{ id: checkpoint.id, lng: checkpoint.lng, lat: checkpoint.lat, variant: variantOf(checkpoint.id) }]
     })
-  }, [painted, shownArea, places])
+  }, [painted, shownArea, showMemories, showVerified])
 
   // ─── the card ───────────────────────────────────────────────────────────────
 
@@ -403,7 +409,23 @@ export default function MyWorld({
 
   // ─── the ways in ────────────────────────────────────────────────────────────
 
-  const countryLabels = location.level === 0 && view ? countriesOnScreen(marks, view, width, height) : []
+  const countryLabels =
+    location.level === 0 && view
+      ? countriesOnScreen(
+          [
+            ...marks,
+            ...painted.flatMap(({ checkpoint }) => {
+              if (checkpoint.source !== 'memory') return []
+              const at = project(view, checkpoint.lng, checkpoint.lat)
+              if (!at.visible || !onScreen(at, width, height)) return []
+              return [{ country: countryOf(checkpoint), at }]
+            }),
+          ],
+          view,
+          width,
+          height,
+        )
+      : []
   const areCountryLabelsShown =
     isSettled &&
     selectedMark === null &&
@@ -550,7 +572,7 @@ export default function MyWorld({
           )}
         </div>
 
-        {/* Close in, the Memories layer shows the journal alone: no :))) marks, no colour. */}
+        {/* Close in, the Memories layer hides the :))) marks. Journal colour stays with the pockets. */}
         {(showVerified || location.level !== 2 ? marks : []).map(({ place, at }) => {
           const isArriving = place.id === arrivingId
           const isShown = !isArriving || phase !== 'rest'

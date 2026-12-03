@@ -91,3 +91,28 @@ export function checkpointsFromFixes(
 
   return [...grouped.values()]
 }
+
+/**
+ * One light neighbourhood per LINKA place named in a journal entry.
+ * A place that already has a touch keeps that touch's shade — the journal
+ * does not add a second wash on top of it, and it is not a touch.
+ */
+export function memoryCheckpoints(
+  places: readonly { id: string; lat: number; lng: number }[],
+  coveredPlaceIds: ReadonlySet<string>,
+): TouchCheckpoint[] {
+  const seen = new Set<string>()
+  const spots: TouchCheckpoint[] = []
+  for (const place of places) {
+    if (coveredPlaceIds.has(place.id) || seen.has(place.id)) continue
+    seen.add(place.id)
+    spots.push({
+      id: `memory:${place.id}`,
+      placeId: place.id,
+      lat: place.lat,
+      lng: place.lng,
+      touches: 1,
+    })
+  }
+  return spots
+}
