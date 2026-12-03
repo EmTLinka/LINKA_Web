@@ -97,6 +97,14 @@ export type CommunityMessages = {
     noNearbyPlace: string
     /** Possible Touch Point orders, from the photos' times and positions. */
     checkpointOrders: string
+    /** Shown when those orders never become a place: mark the island and suggest it. */
+    proposeMap: string
+    proposeMapHint: string
+    proposeWithPin: string
+    /** Leaves the place list and opens the map. */
+    proposeOpen: string
+    /** Returns from the map to the place list. */
+    proposeBack: string
     placeLabel: string
     placeSearch: string
     ownWords: string
@@ -269,6 +277,11 @@ const en: CommunityMessages = {
     filledDate: 'Filled in the date from this photo.',
     noNearbyPlace: 'This photo has a location, but no LINKA place is close enough. Choose or type one below.',
     checkpointOrders: 'Possible checkpoint order',
+    proposeMap: 'Mark the map to suggest it',
+    proposeMapHint: 'A photo taken on Sado places the mark. Otherwise tap the map to put it down. Name it under “Somewhere else”, and send the idea below anonymously. Only LINKA sees the mark.',
+    proposeWithPin: 'Suggest this marked place, anonymously',
+    proposeOpen: 'It isn’t here — mark it on the map',
+    proposeBack: 'Back to the list',
     placeLabel: 'Where',
     placeSearch: 'LINKA places',
     ownWords: 'Somewhere else',
@@ -418,6 +431,11 @@ const ja: CommunityMessages = {
     filledDate: '写真の撮影日から、日付を入れました。',
     noNearbyPlace: '写真に位置情報はありましたが、近い場所が見つかりませんでした。下で選ぶか、入力してください。',
     checkpointOrders: 'チェックポイントの順の候補',
+    proposeMap: '地図に印をつけて提案',
+    proposeMapHint: '佐渡で撮った写真があれば、印はその位置に付きます。なければ、地図をタップして置いてください。「ほかの場所」に名前を書き、下のアイデアを匿名で送ると提案になります。印はLINKAだけが見ます。',
+    proposeWithPin: 'この印の場所を、匿名で提案する',
+    proposeOpen: 'ここにない場所を、地図で提案',
+    proposeBack: '一覧に戻る',
     placeLabel: '場所',
     placeSearch: 'LINKAの場所',
     ownWords: 'ほかの場所',
@@ -567,6 +585,11 @@ const zhHans: CommunityMessages = {
     filledDate: '已根据照片的拍摄日期填入日期。',
     noNearbyPlace: '照片里有位置信息，但附近没有足够近的 LINKA 地点。请在下面选择或输入。',
     checkpointOrders: '可能的打卡顺序',
+    proposeMap: '在地图上标出并推荐',
+    proposeMapHint: '如果照片是在佐渡拍摄的，标记会落在那个位置。否则请点按地图放置。在「其他地方」写下名字，再把下面的想法匿名送出。标记只有 LINKA 能看到。',
+    proposeWithPin: '匿名推荐这个标出的地点',
+    proposeOpen: '这里没有的地点，在地图上推荐',
+    proposeBack: '返回列表',
     placeLabel: '地点',
     placeSearch: 'LINKA 地点',
     ownWords: '其他地方',

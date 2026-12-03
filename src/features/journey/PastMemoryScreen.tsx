@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
-import { memorySaved, useMyMemories } from '@/data/journey'
+import { memorySaved, suggestionsChanged, useMyMemories } from '@/data/journey'
 import { usePlaces, type PlaceIndex } from '@/data/places'
 import { useResource } from '@/data/store'
 import { useAuth } from '@/features/auth/useAuth'
 import type { TrayPhoto } from '@/features/journal/components/PhotoTray'
 import { readPhotoMetadata } from '@/features/journal/photoMetadata'
 import { checkpointSequences, type Checkpoint, type SequenceCandidate } from '@/features/journey/checkpointOrder'
+import { proposalAnchor } from '@/features/journey/proposalPin'
 import { submitSuggestion } from '@/features/community/api'
+import SadoSketch from '@/features/community/components/SadoSketch'
+import { pointAt } from '@/features/community/components/sketchProjection'
 import SignInGate from '@/features/journey/SignInGate'
 import { addMemoryPhoto, savePastMemory, type MemoryRecord } from '@/features/memories/api'
 import { fetchCheckpoints } from '@/features/places/api'
@@ -46,7 +49,11 @@ type Precision = 'day' | 'month' | 'year'
  *   LINKA place replaces the place field, even when one was already chosen.
  *   The capture date fills in only when that field is still empty. Several
  *   photos, each with a time and a position, also suggest an order of nearby
- *   checkpoints. Afterwards the person can change the place. Only what they
+ *   checkpoints. The place list is the usual way to choose. If it is not
+ *   there, a map of Sado can suggest a new place. A photo taken on the island
+ *   drops the mark; otherwise the map stays empty until they tap it. The
+ *   list hides, and only their own name for it stays with the mark.
+ *   Afterwards the person can change the place. Only what they
  *   leave in the form is saved. The photos themselves are re-encoded before
  *   upload, so their EXIF (and GPS) never leaves the device.
  *
@@ -164,6 +171,10 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   const [mood, setMood] = useState<Mood | null>(existing?.mood ?? initialDraft?.mood ?? null)
   const [note, setNote] = useState(existing?.note ?? initialDraft?.note ?? '')
   const [placeOpen, setPlaceOpen] = useState(false)
+  /** The place list is the default. The map replaces it only while proposing. */
+  const [proposing, setProposing] = useState(!existing && Boolean(initialDraft?.label?.trim()) && !initialDraft?.placeId)
+  /** `undefined` follows a photo on the island; `null` is a mark they cleared. */
+  const [pin, setPin] = useState<{ lng: number; lat: number } | null | undefined>(undefined)
   const [idea, setIdea] = useState(existing?.idea ?? initialDraft?.idea ?? '')
   const [ideaOpen, setIdeaOpen] = useState(true)
   const [examplesOpen, setExamplesOpen] = useState(true)
@@ -244,6 +255,10 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
       return true
     })
   }, [photoFixes, photos, checkpoints])
+  const anchor = useMemo(() => {
+    const visible = new Set(photos.map((photo) => photo.key))
+    return proposalAnchor(photoFixes.flatMap((fix) => (visible.has(fix.key) ? [{ coords: fix.coords }] : [])))
+  }, [photoFixes, photos])
 
   const chosen = placeId ? (index?.byId.get(placeId) ?? null) : null
   const matches = useMemo(() => {
@@ -333,6 +348,18 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     const distinct = new Set(stops.map((stop) => stop.placeId))
     if (distinct.size <= 1 && stops[0]) return [{ key: sequence.ids.join('/'), label: sequence.names.join(' → '), placeId: stops[0].placeId }]
     return stops
+  }
+
+  const offered = sequences.flatMap((sequence) => {
+    const choices = choicesFor(sequence)
+    return choices.length > 0 ? [{ sequence, choices }] : []
+  })
+  const showProposeMap = !existing && proposing && !placeId
+  const pinPoint = showProposeMap ? (pin === undefined ? anchor : pin) : null
+
+  function markProposal(event: MouseEvent<HTMLDivElement>) {
+    const box = event.currentTarget.getBoundingClientRect()
+    setPin(pointAt((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height))
   }
 
   function chooseCheckpointPlace(nextPlaceId: string) {
@@ -433,10 +460,11 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
               area: chosen?.locality?.trim() || placeName,
               reason: ideaText,
               referenceUrl: null,
-              point: chosen ? { lng: chosen.lng, lat: chosen.lat } : null,
+              point: chosen ? { lng: chosen.lng, lat: chosen.lat } : pinPoint ? { lng: pinPoint.lng, lat: pinPoint.lat } : null,
               attribution: 'anonymous',
               locale,
             })
+            if (user) suggestionsChanged(user.id)
           } catch {
             suggestionSkipped = true
           }
@@ -554,14 +582,14 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
           {fromPhoto?.date && <p role="status" className="mt-1 text-[0.72rem] leading-relaxed text-graphite-soft">{t.filledDate}</p>}
           {fromPhoto?.unmatched && <p role="status" className="mt-3 text-[0.72rem] leading-relaxed text-graphite-soft">{t.noNearbyPlace}</p>}
           {readNothing && !hint && !fromPhoto && <p className="mt-3 text-[0.68rem] text-graphite-faint">{t.noMetadata}</p>}
-          {sequences.length > 0 && (
+          {offered.length > 0 && (
             <div className="mt-4 rounded-xl bg-white px-4 py-3.5 ring-1 ring-graphite/10">
               <p className="text-[0.64rem] tracking-[0.06em] text-graphite-soft">{t.checkpointOrders}</p>
               <ol lang="ja" className="mt-2 list-decimal space-y-2 pl-5 text-[0.84rem] leading-relaxed text-graphite">
-                {sequences.map((sequence) => (
+                {offered.map(({ sequence, choices }) => (
                   <li key={sequence.ids.join('/')}>
                     <span className="inline-flex flex-wrap items-center gap-1.5">
-                      {choicesFor(sequence).map((choice) => {
+                      {choices.map((choice) => {
                         const selected = placeId === choice.placeId
                         return (
                           <button
@@ -613,6 +641,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                   type="button"
                   onClick={() => {
                     setPlaceId(null)
+                    setProposing(false)
                     setShared(false)
                     forgetPhotoPlace()
                   }}
@@ -621,33 +650,40 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                   {f.change}
                 </button>
               </div>
-            ) : (
+            ) : showProposeMap ? (
               <>
-                <label className="block text-[0.72rem] text-graphite-soft">
-                  {f.searchPlaces}
-                  <input value={query} onChange={(e) => setQuery(e.target.value)} type="search" className={cn(field, 'mt-2')} />
-                </label>
-                <ul className="mt-3 flex flex-wrap gap-2">
-                  {matches.map((p) => (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPlaceId(p.id)
-                          setLabel('')
-                          setWhereError(false)
-                          setPlaceOpen(false)
-                          forgetPhotoPlace()
-                        }}
-                        lang="ja"
-                        className="min-h-10 rounded-full bg-white px-3.5 text-[0.78rem] text-graphite ring-1 ring-graphite/12"
-                      >
-                        {p.name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {query.trim() && matches.length === 0 && <p className="mt-2 text-[0.66rem] text-graphite-faint">{f.noMatch}</p>}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProposing(false)
+                    setLabel('')
+                  }}
+                  className="min-h-10 text-[0.78rem] text-graphite underline underline-offset-4"
+                >
+                  {t.proposeBack}
+                </button>
+                <div className="mt-3">
+                  <p className="text-[0.72rem] text-graphite-soft">{t.proposeMap}</p>
+                  <p className="mt-1 text-[0.66rem] leading-relaxed text-graphite-faint">{t.proposeMapHint}</p>
+                  <div
+                    role="button"
+                    tabIndex={-1}
+                    aria-label={t.proposeMap}
+                    className="mt-2 cursor-crosshair rounded-xl bg-white/70 p-2 ring-1 ring-graphite/10"
+                    onClick={markProposal}
+                  >
+                    <SadoSketch
+                      className="mx-auto w-full"
+                      label={t.proposeMap}
+                      pins={pinPoint ? [{ id: 'new', kind: 'suggested', lng: pinPoint.lng, lat: pinPoint.lat }] : []}
+                    />
+                  </div>
+                  {pinPoint && (
+                    <button type="button" onClick={() => setPin(null)} className="mt-1 min-h-9 text-[0.68rem] text-graphite-soft underline underline-offset-4">
+                      {cc.suggest.pinClear}
+                    </button>
+                  )}
+                </div>
                 <label className="mt-4 block text-[0.72rem] text-graphite-soft">
                   {t.ownWords}
                   <input
@@ -663,6 +699,65 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                     className={cn(field, 'mt-2', whereError && 'ring-[#a0442c]/60')}
                   />
                 </label>
+              </>
+            ) : (
+              <>
+                <label className="block text-[0.72rem] text-graphite-soft">
+                  {f.searchPlaces}
+                  <input value={query} onChange={(e) => setQuery(e.target.value)} type="search" className={cn(field, 'mt-2')} />
+                </label>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {matches.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlaceId(p.id)
+                          setProposing(false)
+                          setLabel('')
+                          setWhereError(false)
+                          setPlaceOpen(false)
+                          forgetPhotoPlace()
+                        }}
+                        lang="ja"
+                        className="min-h-10 rounded-full bg-white px-3.5 text-[0.78rem] text-graphite ring-1 ring-graphite/12"
+                      >
+                        {p.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {query.trim() && matches.length === 0 && <p className="mt-2 text-[0.66rem] text-graphite-faint">{f.noMatch}</p>}
+                {existing ? (
+                  <label className="mt-4 block text-[0.72rem] text-graphite-soft">
+                    {t.ownWords}
+                    <input
+                      value={label}
+                      onChange={(e) => {
+                        setLabel(e.target.value)
+                        setWhereError(false)
+                        forgetPhotoPlace()
+                      }}
+                      maxLength={120}
+                      placeholder={t.ownWordsPlaceholder}
+                      aria-invalid={whereError}
+                      className={cn(field, 'mt-2', whereError && 'ring-[#a0442c]/60')}
+                    />
+                  </label>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProposing(true)
+                      setPlaceId(null)
+                      setWhereError(false)
+                    }}
+                    className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-4 text-[0.86rem] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/15"
+                  >
+                    <PinIcon className="size-4 text-graphite-soft" />
+                    {t.proposeOpen}
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -839,7 +934,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
             onChange={(event) => setSendAnon(event.target.checked)}
             className="size-4 shrink-0 rounded-sm accent-graphite disabled:opacity-40"
           />
-          <span>{t.sendAnonymously}</span>
+          <span>{showProposeMap && pinPoint ? t.proposeWithPin : t.sendAnonymously}</span>
         </label>
       )}
 
