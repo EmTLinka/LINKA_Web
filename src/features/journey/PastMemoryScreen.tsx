@@ -3,12 +3,21 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { memorySaved, useMyMemories } from '@/data/journey'
 import { usePlaces, type PlaceIndex } from '@/data/places'
+import { useResource } from '@/data/store'
 import { useAuth } from '@/features/auth/useAuth'
 import type { TrayPhoto } from '@/features/journal/components/PhotoTray'
 import { readPhotoMetadata } from '@/features/journal/photoMetadata'
+import {
+  checkpointSequences,
+  distancesToCheckpoints,
+  type Checkpoint,
+  type CheckpointDistance,
+  type SequenceCandidate,
+} from '@/features/journey/checkpointOrder'
 import { submitSuggestion } from '@/features/community/api'
 import SignInGate from '@/features/journey/SignInGate'
 import { addMemoryPhoto, savePastMemory, type MemoryRecord } from '@/features/memories/api'
+import { fetchCheckpoints } from '@/features/places/api'
 import { discardMemoryDraft, loadDraftPhotos, writeMemoryDraftPhotos, writeMemoryDraftText, type MemoryDraftText } from '@/features/memories/draft'
 import { useMemoryDraft, usePersistMemoryDraft } from '@/features/memories/useMemoryDraft'
 import { formatDistance, straightLineMeters } from '@/features/places/nearby'
@@ -30,6 +39,8 @@ const TODAY = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-$
 type Picked = TrayPhoto & { file: File }
 /** What a photo said: its date, and its position — matched to a LINKA place when shown, not when read. */
 type Hint = { takenOn: string | null; coords: { lat: number; lng: number } | null }
+/** One uploaded photo's clock and position, kept so a set of them can suggest a checkpoint order. */
+type PhotoFix = { key: string; takenAt: string | null; coords: { lat: number; lng: number } | null }
 type Precision = 'day' | 'month' | 'year'
 
 /**
@@ -39,10 +50,11 @@ type Precision = 'day' | 'month' | 'year'
  *
  *   photos (optional) → what they carry is read ON THIS DEVICE. A nearby
  *   LINKA place replaces the place field, even when one was already chosen.
- *   The capture date fills in only when that field is still empty. Afterwards
- *   the person can change the place. Only what they leave in the form is
- *   saved. The photos themselves are re-encoded before upload, so their EXIF
- *   (and GPS) never leaves the device.
+ *   The capture date fills in only when that field is still empty. Several
+ *   photos, each with a time and a position, also suggest an order of nearby
+ *   checkpoints. Afterwards the person can change the place. Only what they
+ *   leave in the form is saved. The photos themselves are re-encoded before
+ *   upload, so their EXIF (and GPS) never leaves the device.
  *
  * Saved as `kind = 'past'` with no visit — it cannot colour the map, count
  * as a verified place or change progress.
@@ -139,6 +151,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
 
   const [photos, setPhotos] = useState<Picked[]>([])
   const [photosReady, setPhotosReady] = useState(!initialDraft?.photoCount)
+  const [photoFixes, setPhotoFixes] = useState<PhotoFix[]>([])
   const [hint, setHint] = useState<Hint | null>(null)
   const [appliedHint, setAppliedHint] = useState<string | null>(null)
   const [fromPhoto, setFromPhoto] = useState<{ place: string | null; date: boolean; unmatched: boolean } | null>(null)
@@ -170,6 +183,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   const libraryRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const dateRef = useRef<HTMLInputElement>(null)
+  const loggedFixes = useRef(new Set<string>())
   const previews = useRef<Picked[]>([])
   useEffect(() => {
     previews.current = photos
@@ -179,10 +193,18 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     const count = initialDraft?.photoCount ?? 0
     if (!count || !user?.id) return
     let active = true
-    void loadDraftPhotos(user.id).then((files) => {
+    void loadDraftPhotos(user.id).then(async (files) => {
       if (!active) return
-      setPhotos(files.map((file) => ({ key: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`, src: URL.createObjectURL(file), file })))
+      const picked = files.map((file) => ({ key: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`, src: URL.createObjectURL(file), file }))
+      setPhotos(picked)
       setPhotosReady(true)
+      const fixes: PhotoFix[] = []
+      for (const photo of picked) {
+        const meta = await readPhotoMetadata(photo.file)
+        if (!active) return
+        fixes.push({ key: photo.key, takenAt: meta.takenAt, coords: meta.coords })
+      }
+      if (active) setPhotoFixes(fixes)
     })
     return () => {
       active = false
@@ -200,6 +222,50 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
 
   // Destinations only (not regions), as the place picker offers them.
   const places = useMemo(() => (index?.all ?? []).filter((p) => p.kind === 'destination'), [index])
+  const checkpointRows = useResource('public:checkpoints', fetchCheckpoints)
+  // A Touch Point is shown under its place's name. "Main / General" is the
+  // default point every destination has, so that name is not repeated.
+  const checkpoints = useMemo<Checkpoint[]>(() => {
+    return (checkpointRows.data ?? []).map((row) => {
+      const place = row.placeId ? index?.byId.get(row.placeId) : undefined
+      const ownName = row.name && row.name !== 'Main / General' && row.name !== place?.name
+      const name = place ? (ownName ? `${place.name} · ${row.name}` : place.name) : row.name
+      return { id: row.id, name, lat: row.lat, lng: row.lng }
+    })
+  }, [checkpointRows.data, index])
+  const placeByCheckpoint = useMemo(() => {
+    const byCheckpoint = new Map<string, string>()
+    for (const row of checkpointRows.data ?? []) if (row.placeId) byCheckpoint.set(row.id, row.placeId)
+    return byCheckpoint
+  }, [checkpointRows.data])
+  const sequences = useMemo(() => {
+    const fixes = photoFixes.flatMap((fix) => (fix.coords ? [{ takenAt: fix.takenAt, coords: fix.coords }] : []))
+    const raw: SequenceCandidate[] = checkpointSequences(fixes, checkpoints)
+    const seen = new Set<string>()
+    return raw.filter((sequence: SequenceCandidate) => {
+      const key = sequence.names.join('\0')
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }, [photoFixes, checkpoints])
+
+  // The photo's position and how far each checkpoint is — for checking the match, on this device only.
+  useEffect(() => {
+    if (checkpointRows.data === undefined) return
+    for (const fix of photoFixes) {
+      if (!fix.coords) continue
+      const mark = `${fix.key}:${checkpoints.length}:${index ? 'named' : 'raw'}`
+      if (loggedFixes.current.has(mark)) continue
+      loggedFixes.current.add(mark)
+      const distances: CheckpointDistance[] = distancesToCheckpoints(fix.coords, checkpoints)
+      console.log('photo coords', { lat: fix.coords.lat, lng: fix.coords.lng, takenAt: fix.takenAt })
+      console.log(
+        'checkpoint distances',
+        distances.map((row: CheckpointDistance) => ({ checkpoint: row.checkpoint.name, metres: Math.round(row.metres) })),
+      )
+    }
+  }, [photoFixes, checkpoints, checkpointRows.data, index])
   const chosen = placeId ? (index?.byId.get(placeId) ?? null) : null
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -210,16 +276,19 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   async function addPhotos(files: File[]) {
     const picked = files.map((file) => ({ key: `${file.name}-${file.size}-${Math.random()}`, src: URL.createObjectURL(file), file }))
     setPhotos((list) => [...list, ...picked])
-    // The first photo that says anything is the one that fills the empty fields — read here, on the device.
-    for (const { file } of picked) {
+    // Every photo is read here, on the device. The first one that says anything fills the empty fields.
+    const fixes: PhotoFix[] = []
+    let first: Hint | null = null
+    for (const { key, file } of picked) {
       const meta = await readPhotoMetadata(file)
-      if (meta.takenOn || meta.coords) {
-        setHint({ takenOn: meta.takenOn, coords: meta.coords })
-        setReadNothing(false)
-        return
-      }
+      fixes.push({ key, takenAt: meta.takenAt, coords: meta.coords })
+      if (!first && (meta.takenOn || meta.coords)) first = { takenOn: meta.takenOn, coords: meta.coords }
     }
-    if (!hint) setReadNothing(true)
+    setPhotoFixes((list) => [...list, ...fixes])
+    if (first) {
+      setHint(first)
+      setReadNothing(false)
+    } else if (!hint) setReadNothing(true)
   }
 
   // The nearest LINKA place to where the photo was taken, if one is close —
@@ -266,6 +335,26 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   }
   function forgetPhotoDate() {
     setFromPhoto((current) => (current?.date ? { ...current, date: false } : current))
+  }
+
+  /** One button per place in the order. A single place keeps the whole order as its label. */
+  function choicesFor(sequence: SequenceCandidate): { key: string; label: string; placeId: string }[] {
+    const stops = sequence.ids.flatMap((id, index) => {
+      const nextPlace = placeByCheckpoint.get(id)
+      const name = sequence.names[index]
+      return nextPlace && name ? [{ key: id, label: name, placeId: nextPlace }] : []
+    })
+    const distinct = new Set(stops.map((stop) => stop.placeId))
+    if (distinct.size <= 1 && stops[0]) return [{ key: sequence.ids.join('/'), label: sequence.names.join(' → '), placeId: stops[0].placeId }]
+    return stops
+  }
+
+  function chooseCheckpointPlace(nextPlaceId: string) {
+    setPlaceId(nextPlaceId)
+    setLabel('')
+    setWhereError(false)
+    setPlaceOpen(false)
+    forgetPhotoPlace()
   }
 
   function acceptHint() {
@@ -391,6 +480,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     const photo = photos.find((item) => item.key === key)
     if (photo) URL.revokeObjectURL(photo.src)
     setPhotos((list) => list.filter((item) => item.key !== key))
+    setPhotoFixes((list) => list.filter((item) => item.key !== key))
   }
 
   function openDate() {
@@ -474,6 +564,37 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
           {fromPhoto?.date && <p role="status" className="mt-1 text-[0.72rem] leading-relaxed text-graphite-soft">{t.filledDate}</p>}
           {fromPhoto?.unmatched && <p role="status" className="mt-3 text-[0.72rem] leading-relaxed text-graphite-soft">{t.noNearbyPlace}</p>}
           {readNothing && !hint && !fromPhoto && <p className="mt-3 text-[0.68rem] text-graphite-faint">{t.noMetadata}</p>}
+          {sequences.length > 0 && (
+            <div className="mt-4 rounded-xl bg-white px-4 py-3.5 ring-1 ring-graphite/10">
+              <p className="text-[0.64rem] tracking-[0.06em] text-graphite-soft">{t.checkpointOrders}</p>
+              <ol lang="ja" className="mt-2 list-decimal space-y-2 pl-5 text-[0.84rem] leading-relaxed text-graphite">
+                {sequences.map((sequence) => (
+                  <li key={sequence.ids.join('/')}>
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {choicesFor(sequence).map((choice) => {
+                        const selected = placeId === choice.placeId
+                        return (
+                          <button
+                            key={choice.key}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => chooseCheckpointPlace(choice.placeId)}
+                            className={cn(
+                              'min-h-10 rounded-full px-3.5 text-left',
+                              selected ? 'bg-graphite text-paper-lit' : 'bg-white text-graphite ring-1 ring-graphite/15',
+                            )}
+                          >
+                            {choice.label}
+                          </button>
+                        )
+                      })}
+                      <span className="text-graphite-soft">（{formatDistance(sequence.metres, locale)}）</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </section>
       )}
 

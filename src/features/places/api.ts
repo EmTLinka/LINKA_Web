@@ -46,6 +46,32 @@ const PLACE_COLUMNS = '*, place_translations(*), place_sources(url, publisher, c
  * never needs another request. Cached for the session by `usePlaces`
  * (src/data/places.ts); call that, not this, from screens.
  */
+export type CheckpointRecord = {
+  id: string
+  name: string
+  placeId: string | null
+  lat: number
+  lng: number
+}
+
+/**
+ * Active Touch Points that have a position. A past photo is compared with
+ * these, not with the place pin alone: a place can hold more than one.
+ */
+export async function fetchCheckpoints(): Promise<CheckpointRecord[]> {
+  const { data, error } = await (await getSupabase())
+    .from('touchpoints')
+    .select('id, name, place_id, latitude, longitude, is_test')
+    .eq('is_active', true)
+
+  if (error) throw error
+  return data.flatMap((row) =>
+    row.is_test || row.latitude == null || row.longitude == null
+      ? []
+      : [{ id: row.id, name: row.name, placeId: row.place_id, lat: row.latitude, lng: row.longitude }],
+  )
+}
+
 export async function fetchPlaces(): Promise<PlaceRecord[]> {
   const { data, error } = await (await getSupabase()).from('places').select(PLACE_COLUMNS).order('slug')
   if (error) throw error

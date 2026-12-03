@@ -95,6 +95,8 @@ export type CommunityMessages = {
     filledPlace: (place: string) => string
     filledDate: string
     noNearbyPlace: string
+    /** Possible Touch Point orders, from the photos' times and positions. */
+    checkpointOrders: string
     placeLabel: string
     placeSearch: string
     ownWords: string
@@ -266,6 +268,7 @@ const en: CommunityMessages = {
     filledPlace: (place) => `Filled in “${place}” from this photo’s location. Change it below if that isn’t right.`,
     filledDate: 'Filled in the date from this photo.',
     noNearbyPlace: 'This photo has a location, but no LINKA place is close enough. Choose or type one below.',
+    checkpointOrders: 'Possible checkpoint order',
     placeLabel: 'Where',
     placeSearch: 'LINKA places',
     ownWords: 'Somewhere else',
@@ -414,6 +417,7 @@ const ja: CommunityMessages = {
     filledPlace: (place) => `写真の位置情報から「${place}」を入れました。違っていたら、下で変えられます。`,
     filledDate: '写真の撮影日から、日付を入れました。',
     noNearbyPlace: '写真に位置情報はありましたが、近い場所が見つかりませんでした。下で選ぶか、入力してください。',
+    checkpointOrders: 'チェックポイントの順の候補',
     placeLabel: '場所',
     placeSearch: 'LINKAの場所',
     ownWords: 'ほかの場所',
@@ -562,6 +566,7 @@ const zhHans: CommunityMessages = {
     filledPlace: (place) => `已根据照片的位置信息填入「${place}」。如果不对，可以在下面修改。`,
     filledDate: '已根据照片的拍摄日期填入日期。',
     noNearbyPlace: '照片里有位置信息，但附近没有足够近的 LINKA 地点。请在下面选择或输入。',
+    checkpointOrders: '可能的打卡顺序',
     placeLabel: '地点',
     placeSearch: 'LINKA 地点',
     ownWords: '其他地方',

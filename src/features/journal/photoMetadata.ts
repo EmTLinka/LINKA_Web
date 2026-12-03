@@ -16,10 +16,12 @@
 export type PhotoMetadata = {
   /** `YYYY-MM-DD` as the camera recorded it (its own local date). */
   takenOn: string | null
+  /** Camera-local `YYYY-MM-DDTHH:mm:ss`, when the EXIF clock time is present. */
+  takenAt: string | null
   coords: { lat: number; lng: number } | null
 }
 
-const NOTHING: PhotoMetadata = { takenOn: null, coords: null }
+const NOTHING: PhotoMetadata = { takenOn: null, takenAt: null, coords: null }
 /** Enough to see the container and a normal EXIF segment. */
 const HEAD_BYTES = 64 * 1024
 /** A thumbnail can push the GPS tags past the first read; never pull more than this. */
@@ -133,12 +135,16 @@ function parseTiff(view: DataView, tiff: number): PhotoMetadata {
 
   const root = ifd(u32(tiff + 4))
   let takenOn: string | null = null
+  let takenAt: string | null = null
   const exifPointer = root.get(0x8769)
   if (exifPointer !== undefined) {
     const exif = ifd(u32(exifPointer + 8))
     const original = exif.get(0x9003) ?? root.get(0x0132)
-    const match = original !== undefined ? /^(\d{4}):(\d{2}):(\d{2})/.exec(ascii(original)) : null
-    if (match && match[1] !== '0000') takenOn = `${match[1]}-${match[2]}-${match[3]}`
+    const match = original !== undefined ? /^(\d{4}):(\d{2}):(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?/.exec(ascii(original)) : null
+    if (match && match[1] !== '0000') {
+      takenOn = `${match[1]}-${match[2]}-${match[3]}`
+      if (match[4] !== undefined) takenAt = `${takenOn}T${match[4]}:${match[5]}:${match[6]}`
+    }
   }
 
   let coords: PhotoMetadata['coords'] = null
@@ -155,7 +161,7 @@ function parseTiff(view: DataView, tiff: number): PhotoMetadata {
       }
     }
   }
-  return { takenOn, coords }
+  return { takenOn, takenAt, coords }
 }
 
 /**
