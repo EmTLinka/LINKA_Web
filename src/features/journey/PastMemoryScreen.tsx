@@ -409,7 +409,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
         note,
         mood,
         idea,
-        visibility: placeId && shared ? 'public' : 'private',
+        visibility: shared && (placeId || showProposeMap) ? 'public' : 'private',
       })
       // The entry is a memory now. Keep the draft from being rewritten while the
       // photographs upload; it is dropped only once that attempt is finished.
@@ -446,12 +446,13 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
         }
       }
       // A photo that could not be added can be added again on the page itself, which says so.
-      const asked = placeId && shared ? 'public' : 'private'
+      const asked = shared && (placeId || showProposeMap) ? 'public' : 'private'
       const shareSkipped = memory.visibility !== asked
-      // Consent sends the idea alone. The diary note stays on the memory.
+      // A new place is only a memory. It is not a place suggestion. An idea for a
+      // place already chosen is sent only when they ask, and only anonymously.
       let suggestionSkipped = false
       const ideaText = idea.trim()
-      if (!existing && sendAnon && ideaText) {
+      if (!existing && !showProposeMap && sendAnon && ideaText) {
         const placeName = (chosen?.name ?? label).trim()
         if (placeName) {
           try {
@@ -911,21 +912,36 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
         )}
       </section>
 
-      <label className="relative mt-4 inline-flex">
-        <LockIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <select
-          value={placeId && shared ? 'place' : 'private'}
-          onChange={(event) => setShared(event.target.value === 'place')}
-          aria-label={t.onlyMe}
-          className="appearance-none rounded-full bg-white py-2.5 pl-9 pr-8 text-[0.86rem] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/10 outline-none"
-        >
-          <option value="private">{t.onlyMe}</option>
-          {placeId && <option value="place">{t.onPlace}</option>}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-      </label>
+      <div className="mt-4">
+        <label className={cn('relative inline-flex', showProposeMap && 'flex w-full')}>
+          <LockIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <select
+            value={showProposeMap ? (shared ? 'public' : 'private') : placeId && shared ? 'place' : 'private'}
+            onChange={(event) => setShared(event.target.value !== 'private')}
+            aria-label={showProposeMap ? t.proposeReviewNote : t.onlyMe}
+            className={cn(
+              'appearance-none rounded-full bg-white py-2.5 pl-9 pr-8 text-[0.86rem] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/10 outline-none',
+              showProposeMap && 'w-full',
+            )}
+          >
+            {showProposeMap ? (
+              <>
+                <option value="private">{t.proposeOnlyMe}</option>
+                <option value="public">{t.proposePublic}</option>
+              </>
+            ) : (
+              <>
+                <option value="private">{t.onlyMe}</option>
+                {placeId && <option value="place">{t.onPlace}</option>}
+              </>
+            )}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+        </label>
+        {showProposeMap && <p className="mt-2 text-[0.68rem] leading-relaxed text-graphite-soft">{t.proposeReviewNote}</p>}
+      </div>
 
-      {!existing && (
+      {!existing && !showProposeMap && (
         <label className="mt-4 flex items-center gap-2.5 text-[0.84rem] text-graphite">
           <input
             type="checkbox"
@@ -934,7 +950,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
             onChange={(event) => setSendAnon(event.target.checked)}
             className="size-4 shrink-0 rounded-sm accent-graphite disabled:opacity-40"
           />
-          <span>{showProposeMap && pinPoint ? t.proposeWithPin : t.sendAnonymously}</span>
+          <span>{t.sendAnonymously}</span>
         </label>
       )}
 

@@ -105,6 +105,10 @@ export type CommunityMessages = {
     proposeOpen: string
     /** Returns from the map to the place list. */
     proposeBack: string
+    /** Publish the memory, or keep it private. A new place is the one that is reviewed. */
+    proposeOnlyMe: string
+    proposePublic: string
+    proposeReviewNote: string
     placeLabel: string
     placeSearch: string
     ownWords: string
@@ -278,10 +282,13 @@ const en: CommunityMessages = {
     noNearbyPlace: 'This photo has a location, but no LINKA place is close enough. Choose or type one below.',
     checkpointOrders: 'Possible checkpoint order',
     proposeMap: 'Mark the map to suggest it',
-    proposeMapHint: 'A photo taken on Sado places the mark. Otherwise tap the map to put it down. Name it under “Somewhere else”, and send the idea below anonymously. Only LINKA sees the mark.',
+    proposeMapHint: 'A photo taken on Sado places the mark. Otherwise tap the map to put it down. Name it under “Somewhere else”.',
     proposeWithPin: 'Suggest this marked place, anonymously',
     proposeOpen: 'It isn’t here — mark it on the map',
     proposeBack: 'Back to the list',
+    proposeOnlyMe: 'Only me (send for review)',
+    proposePublic: 'Public (send for review)',
+    proposeReviewNote: 'Only me or public, it goes for review. It becomes a checkpoint after an admin adds it. Public shows your nickname only after that review.',
     placeLabel: 'Where',
     placeSearch: 'LINKA places',
     ownWords: 'Somewhere else',
@@ -432,10 +439,13 @@ const ja: CommunityMessages = {
     noNearbyPlace: '写真に位置情報はありましたが、近い場所が見つかりませんでした。下で選ぶか、入力してください。',
     checkpointOrders: 'チェックポイントの順の候補',
     proposeMap: '地図に印をつけて提案',
-    proposeMapHint: '佐渡で撮った写真があれば、印はその位置に付きます。なければ、地図をタップして置いてください。「ほかの場所」に名前を書き、下のアイデアを匿名で送ると提案になります。印はLINKAだけが見ます。',
+    proposeMapHint: '佐渡で撮った写真があれば、印はその位置に付きます。なければ、地図をタップして置いてください。名前は「ほかの場所」に書きます。',
     proposeWithPin: 'この印の場所を、匿名で提案する',
     proposeOpen: 'ここにない場所を、地図で提案',
     proposeBack: '一覧に戻る',
+    proposeOnlyMe: '自分だけ（審査に出す）',
+    proposePublic: '公開（審査に出す）',
+    proposeReviewNote: '自分だけでも公開でも、審査に出ます。チェックポイントになるのは、管理者が確認して追加したあとです。公開を選ぶと、そのあとニックネームが表示されます。',
     placeLabel: '場所',
     placeSearch: 'LINKAの場所',
     ownWords: 'ほかの場所',
@@ -464,7 +474,7 @@ const ja: CommunityMessages = {
     ],
     ideaPrivate: '同意しない提案は、あなただけが読めます。日記を公開しても提案は公開されません。',
     onlyMe: '自分だけ',
-    onPlace: 'この場所に載せる',
+    onPlace: '公開する',
     sendAnonymously: '提案を匿名で地域に届ける',
     saveNow: '保存する',
   },
@@ -586,10 +596,13 @@ const zhHans: CommunityMessages = {
     noNearbyPlace: '照片里有位置信息，但附近没有足够近的 LINKA 地点。请在下面选择或输入。',
     checkpointOrders: '可能的打卡顺序',
     proposeMap: '在地图上标出并推荐',
-    proposeMapHint: '如果照片是在佐渡拍摄的，标记会落在那个位置。否则请点按地图放置。在「其他地方」写下名字，再把下面的想法匿名送出。标记只有 LINKA 能看到。',
+    proposeMapHint: '如果照片是在佐渡拍摄的，标记会落在那个位置。否则请点按地图放置。请在「其他地方」写下名字。',
     proposeWithPin: '匿名推荐这个标出的地点',
     proposeOpen: '这里没有的地点，在地图上推荐',
     proposeBack: '返回列表',
+    proposeOnlyMe: '仅自己 （送去审核）',
+    proposePublic: '公开 （送去审核）',
+    proposeReviewNote: '无论仅自己还是公开，都会送去审核。打卡点要等管理员确认并添加之后才会出现。选择公开的话，审核之后会显示昵称。',
     placeLabel: '地点',
     placeSearch: 'LINKA 地点',
     ownWords: '其他地方',
