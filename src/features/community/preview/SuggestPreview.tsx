@@ -2,7 +2,7 @@ import { useState, type MouseEvent } from 'react'
 
 import { NoteHeading } from '@/components/notebook/Notebook'
 import SadoSketch from '@/features/community/components/SadoSketch'
-import { pointAt } from '@/features/community/components/sketchProjection'
+import { pointOnSketch } from '@/features/community/components/sketchProjection'
 import { MOCK_ME } from '@/features/community/preview/mock'
 import PreviewFrame from '@/features/community/preview/PreviewFrame'
 import PhotoTray, { type TrayPhoto } from '@/features/journal/components/PhotoTray'
@@ -32,8 +32,8 @@ export default function SuggestPreview() {
   const field = 'mt-2 block w-full rounded-xl bg-white/80 px-3.5 py-3 text-[16px] font-light text-graphite outline-none ring-1 ring-graphite/12 placeholder:text-graphite-faint focus:ring-graphite/35'
 
   function place(event: MouseEvent<HTMLDivElement>) {
-    const box = event.currentTarget.getBoundingClientRect()
-    setPoint(pointAt((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height))
+    const point = pointOnSketch(event)
+    if (point) setPoint(point)
   }
 
   return (

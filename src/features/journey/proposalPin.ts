@@ -1,8 +1,4 @@
-/** The Sado sketch's frame. The same edges as `sketchProjection.ts`. */
-const WEST = 138.15
-const EAST = 138.62
-const NORTH = 38.36
-const SOUTH = 37.78
+import { onSketch } from '../community/components/sketchProjection.ts'
 
 export type PinPoint = { lng: number; lat: number }
 
@@ -18,8 +14,4 @@ export function proposalAnchor(fixes: readonly ProposalFix[]): PinPoint | null {
     if (fix.coords && onSketch(fix.coords.lng, fix.coords.lat)) return { lng: fix.coords.lng, lat: fix.coords.lat }
   }
   return null
-}
-
-function onSketch(lng: number, lat: number): boolean {
-  return lng >= WEST && lng <= EAST && lat <= NORTH && lat >= SOUTH
 }

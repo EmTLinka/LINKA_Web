@@ -12,7 +12,7 @@ import { PROPOSAL_KINDS, proposalKindOf, type ProposalKind } from '@/features/jo
 import { proposalAnchor } from '@/features/journey/proposalPin'
 import { submitSuggestion } from '@/features/community/api'
 import SadoSketch from '@/features/community/components/SadoSketch'
-import { pointAt } from '@/features/community/components/sketchProjection'
+import { pointOnSketch } from '@/features/community/components/sketchProjection'
 import SignInGate from '@/features/journey/SignInGate'
 import { addMemoryPhoto, savePastMemory, type MemoryRecord } from '@/features/memories/api'
 import { fetchCheckpoints } from '@/features/places/api'
@@ -363,13 +363,14 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   const pinPoint = showProposeMap ? (pin === undefined ? anchor : pin) : null
 
   function markProposal(event: MouseEvent<HTMLDivElement>) {
-    const box = event.currentTarget.getBoundingClientRect()
-    setPin(pointAt((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height))
+    const point = pointOnSketch(event)
+    if (point) setPin(point)
   }
 
   function chooseCheckpointPlace(nextPlaceId: string) {
     setPlaceId(nextPlaceId)
     setLabel('')
+    setPin(undefined)
     setWhereError(false)
     setPlaceOpen(false)
     forgetPhotoPlace()
@@ -677,6 +678,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                     setPlaceId(null)
                     setProposing(false)
                     setShared(false)
+                    setPin(undefined)
                     forgetPhotoPlace()
                   }}
                   className="min-h-10 shrink-0 rounded-full px-3.5 text-[0.72rem] text-graphite ring-1 ring-graphite/20"
@@ -691,6 +693,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                   onClick={() => {
                     setProposing(false)
                     setLabel('')
+                    setPin(undefined)
                   }}
                   className="min-h-10 text-[0.78rem] text-graphite underline underline-offset-4"
                 >
@@ -750,6 +753,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                           setPlaceId(p.id)
                           setProposing(false)
                           setLabel('')
+                          setPin(undefined)
                           setWhereError(false)
                           setPlaceOpen(false)
                           forgetPhotoPlace()

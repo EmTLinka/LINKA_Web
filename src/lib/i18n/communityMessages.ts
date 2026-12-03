@@ -348,7 +348,7 @@ const en: CommunityMessages = {
     onlyMe: 'Only me',
     onPlace: 'On this place',
     sendAnonymously: 'Send the suggestion to the area, anonymously',
-    saveNow: 'Save',
+    saveNow: 'Post',
   },
   contributions: {
     title: 'Contributions',
@@ -519,7 +519,7 @@ const ja: CommunityMessages = {
     onlyMe: '自分だけ',
     onPlace: '公開する',
     sendAnonymously: '提案を匿名で地域に届ける',
-    saveNow: '保存する',
+    saveNow: '投稿する',
   },
   contributions: {
     title: 'あなたの貢献',
@@ -690,7 +690,7 @@ const zhHans: CommunityMessages = {
     onlyMe: '仅自己',
     onPlace: '显示在这个地点',
     sendAnonymously: '匿名把建议送给当地',
-    saveNow: '保存',
+    saveNow: '投稿',
   },
   contributions: {
     title: '你的贡献',
