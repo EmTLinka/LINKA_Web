@@ -48,8 +48,10 @@ test('a stored draft keeps the words and drops an unknown mood or an old date', 
   assert.equal(parsed?.mood, null)
   assert.equal(parsed?.placeId, 'place-1')
   assert.equal(parsed?.proposalKind, null)
-  const withKind = parseMemoryDraft(JSON.stringify({ ...fresh, proposalKind: 'mountain' }), now)
-  assert.equal(withKind?.proposalKind, 'mountain')
+  const withKind = parseMemoryDraft(JSON.stringify({ ...fresh, proposalKind: 'onsen' }), now)
+  assert.equal(withKind?.proposalKind, 'onsen')
+  // A draft from before lake / mountain / sea folded into nature reads as nature.
+  assert.equal(parseMemoryDraft(JSON.stringify({ ...fresh, proposalKind: 'mountain' }), now)?.proposalKind, 'nature')
   assert.equal(parseMemoryDraft(JSON.stringify({ ...fresh, proposalKind: 'castle' }), now)?.proposalKind, null)
   assert.equal(parsed?.photoCount, 2)
   assert.equal(parseMemoryDraft(JSON.stringify({ ...fresh, updatedAt: now - MEMORY_DRAFT_TTL_MS }), now), null)

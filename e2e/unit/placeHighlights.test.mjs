@@ -44,16 +44,17 @@ test('every photograph is credited, with its licence and source page', () => {
     assert.match(photo.credit, /^(Photo: |写真：)/, item.id)
     assert.match(photo.sourceUrl, /^https:\/\//, item.id)
     assert.ok(photo.license && photo.alt.ja && photo.alt.en, item.id)
-    assert.ok(['licensed', 'pending'].includes(photo.permission), item.id)
+    assert.ok(['licensed', 'permitted'].includes(photo.permission), item.id)
     if (photo.permission === 'licensed') assert.match(photo.sourceUrl, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/, item.id)
     assert.ok(visibleDetails(item).photo, item.id)
   }
   assert.equal(visibleDetails({ ...kamo.items[0], photo: { ...kamo.items[2].photo, credit: '' } }).photo, null, 'an uncredited photo is not shown')
 })
 
-test('photographs still needing permission are known', () => {
-  const pending = kamo.items.filter((i) => i.photo?.permission === 'pending').map((i) => i.id)
-  assert.deepEqual(pending, ['kamo-oysters', 'kamo-sake', 'kamo-food'])
+test("the owners' photographs are used with their permission, credited to them", () => {
+  const permitted = kamo.items.filter((i) => i.photo?.permission === 'permitted')
+  assert.deepEqual(permitted.map((i) => i.id), ['kamo-oysters', 'kamo-sake', 'kamo-food'])
+  for (const item of permitted) assert.match(item.photo.credit, /^写真：/, item.id)
 })
 
 test('business markers stay off the map', () => {

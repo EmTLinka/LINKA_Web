@@ -1,5 +1,5 @@
-import { MOODS, type Mood } from '@/lib/i18n/journeyMessages'
-import { proposalKindOf, type ProposalKind } from '../journey/proposalKind'
+import { MOODS, type Mood } from '../../lib/i18n/journeyMessages.ts'
+import { proposalKindOf, type ProposalKind } from '../journey/proposalKind.ts'
 
 /**
  * An unfinished journal entry, kept on this device only.
