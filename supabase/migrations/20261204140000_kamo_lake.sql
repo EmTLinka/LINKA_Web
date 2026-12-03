@@ -1,7 +1,7 @@
 -- ============================================================================
--- 加茂湖 Kamo Lake — a new published destination in 佐渡. PENDING REVIEW.
--- Not in supabase/migrations/, so `db push` cannot apply it. On approval: move
--- it into supabase/migrations/ (after every migration already applied there).
+-- 加茂湖 Kamo Lake — a new published destination in 佐渡.
+-- Written 2026-12-03 (as migrations_pending/20261203100000_kamo_lake.sql);
+-- applied to production on 2026-12-04, after 20261204130000.
 --
 -- Adds, and changes nothing else:
 --   1. places              kamo-ko, under the 佐渡 region, discoverable
