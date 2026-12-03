@@ -8,12 +8,15 @@
 //   /storage/v1/* → in-memory buckets: memory-photos and suggestion-photos
 //                   are private and enforce "the first folder is your user
 //                   id", like their policies; community-media is public-read
-//                   and has no client writes (staff tooling = the test itself)
+//                   and has no client writes (staff tooling = the test itself);
+//                   memory-photos also follow memory_photo_folder_owned and
+//                   "Public memory photos are readable" (as the policies)
 import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
 
 import { JWT_SECRET, PASSWORD, PHOTO, PORTS, USERS } from './config.mjs'
+import { sql } from './db.mjs'
 
 const b64 = (value) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url')
 
@@ -158,14 +161,29 @@ export function startGateway() {
         const bytes = files.get(path) ?? (path.endsWith('/legacy.jpg') ? photo : null)
         return bytes ? send(res, 200, bytes, 'image/jpeg') : send(res, 404, { message: 'not found' })
       }
-      const claims = claimsOf(req)
-      if (!claims?.sub) return send(res, 401, { message: 'unauthorized' })
-      const own = (p) => p.split('/')[0] === claims.sub
+      const claims = claimsOf(req) ?? {}
+      // A guest may only ask for signed links (to photos anyone may see).
+      if (!claims.sub && !(signed && req.method === 'POST')) return send(res, 401, { message: 'unauthorized' })
+      // As memory_photo_folder_owned(): m/<memory id>/… belongs to that memory's author.
+      const memoryOwned = (p) => {
+        const [root, memoryId] = p.split('/')
+        return Boolean(claims.sub) && bucket === 'memory-photos' && root === 'm' && /^[0-9a-f-]{36}$/.test(memoryId ?? '') &&
+          sql(`select exists (select 1 from memories where id = '${memoryId}' and user_id = '${claims.sub}')`) === 't'
+      }
+      // As "Public memory photos are readable": a photo of a public memory.
+      const shared = (p) => bucket === 'memory-photos' && sql(`select memory_photo_is_shared('${p.replace(/'/g, "''")}')`) === 't'
+      const own = (p) => (Boolean(claims.sub) && p.split('/')[0] === claims.sub) || memoryOwned(p)
+      const readable = (p) => own(p) || shared(p)
+      if (!signed && req.method === 'GET' && path) {
+        if (!readable(path)) return send(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' })
+        const bytes = files.get(path)
+        return bytes ? send(res, 200, bytes, 'image/jpeg') : send(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' })
+      }
       if (signed && req.method === 'POST') {
         const { paths } = JSON.parse(raw.toString())
         // As Supabase Storage: an object that does not exist is not signed.
         const exists = (p) => files.has(p) || p.endsWith('/legacy.jpg')
-        return send(res, 200, paths.map((p) => (own(p) && exists(p)
+        return send(res, 200, paths.map((p) => (readable(p) && exists(p)
           ? { path: p, signedURL: `/object/sign/${bucket}/${p}?token=e2e`, error: null }
           : { path: p, signedURL: null, error: 'Either the object does not exist or you do not have access to it' })))
       }

@@ -11,14 +11,15 @@ import { readPhotoMetadata } from '@/features/journal/photoMetadata'
 import { checkpointSequences, type Checkpoint, type SequenceCandidate } from '@/features/journey/checkpointOrder'
 import { PROPOSAL_KINDS, proposalKindOf, type ProposalKind } from '@/features/journey/proposalKind'
 import { proposalAnchor } from '@/features/journey/proposalPin'
-import { submitSuggestion, fetchSuggestionPoint } from '@/features/community/api'
+import { addSuggestionPhoto, submitSuggestion, fetchSuggestionPoint } from '@/features/community/api'
 import SadoSketch from '@/features/community/components/SadoSketch'
-import { pointOnSketch } from '@/features/community/components/sketchProjection'
+import { onSketch, pointOnSketch } from '@/features/community/components/sketchProjection'
 import SignInGate from '@/features/journey/SignInGate'
 import { addMemoryPhoto, savePastMemory, type MemoryRecord } from '@/features/memories/api'
 import { fetchCheckpoints } from '@/features/places/api'
 import { discardMemoryDraft, loadDraftPhotos, writeMemoryDraftPhotos, writeMemoryDraftText, type MemoryDraftText } from '@/features/memories/draft'
 import { useMemoryDraft, usePersistMemoryDraft } from '@/features/memories/useMemoryDraft'
+import { addressOf } from '@/features/places/addressOf'
 import { formatDistance, straightLineMeters } from '@/features/places/nearby'
 import AppShell from '@/layouts/AppShell'
 import { cn } from '@/lib/cn'
@@ -41,6 +42,9 @@ type Hint = { takenOn: string | null; coords: { lat: number; lng: number } | nul
 /** One uploaded photo's clock and position, kept so a set of them can suggest a checkpoint order. */
 type PhotoFix = { key: string; takenAt: string | null; coords: { lat: number; lng: number } | null }
 type Precision = 'day' | 'month' | 'year'
+
+/** As many photos as the Suggest form takes. */
+const SUGGESTION_PHOTOS = 6
 
 /**
  * /moments/new and /moments/:id/edit — a journal entry: a place and a time
@@ -180,9 +184,10 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   const [ideaOpen, setIdeaOpen] = useState(true)
   const [examplesOpen, setExamplesOpen] = useState(true)
   const [sendAnon, setSendAnon] = useState(initialDraft?.sendAnon ?? false)
-  // A new memory is public by default; "only me" is one tap away.
-  // An existing memory keeps what it was saved with, and a draft what was chosen.
+  // A new memory is public unless the person says otherwise; an edit keeps what was saved.
   const [shared, setShared] = useState(existing ? existing.visibility === 'public' : (initialDraft?.shared ?? true))
+  /** The place name came from the photo's address: say so, until they edit it. */
+  const [labelFromPhoto, setLabelFromPhoto] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'uploading' | 'failed'>('idle')
   const [uploaded, setUploaded] = useState(0)
   const [whereError, setWhereError] = useState(false)
@@ -328,6 +333,12 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     // A failed place list is empty too, but that is not "nothing nearby".
     const unmatched = hint.coords !== null && !hintPlace && !placesError
     if (unmatched) setPlaceOpen(true)
+    // Taken on Sado but at no LINKA place: propose it as a new one, marked where the photo was taken.
+    if (unmatched && hint.coords && onSketch(hint.coords.lng, hint.coords.lat)) {
+      setPlaceId(null)
+      setProposing(true)
+      setPin(undefined)
+    }
     const filledDate = Boolean(dateEmpty && hint.takenOn)
     if (filledDate && hint.takenOn) {
       setPrecision('day')
@@ -367,8 +378,45 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     const choices = choicesFor(sequence)
     return choices.length > 0 ? [{ sequence, choices }] : []
   })
+  // Each place once, in the order the photos suggest it, with how far it is
+  // from the nearest photo. The same place in several orders is one choice.
+  const offeredPlaces = (() => {
+    const visible = new Set(photos.map((photo) => photo.key))
+    const fixes = photoFixes.flatMap((fix) => (fix.coords && visible.has(fix.key) ? [fix.coords] : []))
+    const seen = new Set<string>()
+    return offered.flatMap(({ choices }) =>
+      choices.flatMap((choice) => {
+        if (seen.has(choice.placeId)) return []
+        seen.add(choice.placeId)
+        const place = index?.byId.get(choice.placeId)
+        const metres = place && fixes.length > 0 ? Math.min(...fixes.map((fix) => straightLineMeters(fix, place))) : null
+        return [{ placeId: choice.placeId, name: place?.name ?? choice.label, metres }]
+      }),
+    )
+  })()
+
   const showProposeMap = proposing && !placeId
   const pinPoint = showProposeMap ? (pin === undefined ? anchor : pin) : null
+
+  // A photo's mark on a new place: offer the address there as its name, once,
+  // and only while the name is still empty. The person can change it.
+  const photoMark = !existing && showProposeMap && pin === undefined ? anchor : null
+  const photoMarkKey = photoMark ? `${photoMark.lat},${photoMark.lng}` : null
+  const labelNow = useRef(label)
+  useEffect(() => {
+    labelNow.current = label
+  }, [label])
+  useEffect(() => {
+    if (!photoMarkKey) return
+    const [lat, lng] = photoMarkKey.split(',').map(Number)
+    const controller = new AbortController()
+    void addressOf({ lat, lng }, controller.signal).then((address) => {
+      if (!address || controller.signal.aborted || labelNow.current.trim()) return
+      setLabel(address)
+      setLabelFromPhoto(true)
+    })
+    return () => controller.abort()
+  }, [photoMarkKey])
 
   function markProposal(event: MouseEvent<HTMLDivElement>) {
     const point = pointOnSketch(event)
@@ -485,7 +533,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
       const ideaText = idea.trim()
       if (!existing && showProposeMap && label.trim()) {
         try {
-          await submitSuggestion({
+          const suggestionId = await submitSuggestion({
             name: label.trim(),
             area: label.trim(),
             reason: ideaText || t.proposeReasonFallback,
@@ -494,6 +542,17 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
             attribution: shared ? 'nickname' : 'anonymous',
             locale,
           })
+          // A public memory's photos go with it for LINKA to review (private
+          // until approved; re-encoded, so no location). An only-me memory's never do.
+          if (shared && user) {
+            for (const [position, photo] of photos.slice(0, SUGGESTION_PHOTOS).entries()) {
+              try {
+                await addSuggestionPhoto(suggestionId, user.id, photo.file, position)
+              } catch {
+                // The suggestion stands without this photo; the memory keeps it either way.
+              }
+            }
+          }
           if (user) suggestionsChanged(user.id)
         } catch {
           suggestionSkipped = true
@@ -646,35 +705,27 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
           {fromPhoto?.date && <p role="status" className="mt-1 text-[0.72rem] leading-relaxed text-graphite-soft">{t.filledDate}</p>}
           {fromPhoto?.unmatched && <p role="status" className="mt-3 text-[0.72rem] leading-relaxed text-graphite-soft">{t.noNearbyPlace}</p>}
           {readNothing && !hint && !fromPhoto && <p className="mt-3 text-[0.68rem] text-graphite-faint">{t.noMetadata}</p>}
-          {offered.length > 0 && (
+          {offeredPlaces.length > 0 && (
             <div className="mt-4 rounded-xl bg-white px-4 py-3.5 ring-1 ring-graphite/10">
               <p className="text-[0.64rem] tracking-[0.06em] text-graphite-soft">{t.checkpointOrders}</p>
-              <ol lang="ja" className="mt-2 list-decimal space-y-2 pl-5 text-[0.84rem] leading-relaxed text-graphite">
-                {offered.map(({ sequence, choices }) => (
-                  <li key={sequence.ids.join('/')}>
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                      {choices.map((choice) => {
-                        const selected = placeId === choice.placeId
-                        return (
-                          <button
-                            key={choice.key}
-                            type="button"
-                            aria-pressed={selected}
-                            onClick={() => chooseCheckpointPlace(choice.placeId)}
-                            className={cn(
-                              'min-h-10 rounded-full px-3.5 text-left',
-                              selected ? 'bg-graphite text-paper-lit' : 'bg-white text-graphite ring-1 ring-graphite/15',
-                            )}
-                          >
-                            {choice.label}
-                          </button>
-                        )
-                      })}
-                      <span className="text-graphite-soft">（{formatDistance(sequence.metres, locale)}）</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
+              <ul lang="ja" className="mt-2 flex flex-wrap gap-2 text-[0.84rem] leading-relaxed text-graphite">
+                {offeredPlaces.map((choice) => {
+                  const selected = placeId === choice.placeId
+                  return (
+                    <li key={choice.placeId}>
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => chooseCheckpointPlace(choice.placeId)}
+                        className={cn('min-h-10 rounded-full px-3.5 text-left', selected ? 'bg-graphite text-paper-lit' : 'bg-white text-graphite ring-1 ring-graphite/15')}
+                      >
+                        {choice.name}
+                        {choice.metres !== null && <span className={cn('ml-1.5 text-[0.7rem]', selected ? 'text-paper-lit/70' : 'text-graphite-soft')}>{formatDistance(choice.metres, locale)}</span>}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
             </div>
           )}
         </section>
@@ -744,7 +795,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                     <SadoSketch
                       className="mx-auto w-full"
                       label={t.proposeMap}
-                      pins={pinPoint ? [{ id: 'new', kind: 'suggested', lng: pinPoint.lng, lat: pinPoint.lat }] : []}
+                      pins={pinPoint ? [{ id: 'new', kind: 'suggested', lng: pinPoint.lng, lat: pinPoint.lat, label: label.trim() || undefined }] : []}
                     />
                   </div>
                   {pinPoint && (
@@ -759,6 +810,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                     value={label}
                     onChange={(e) => {
                       setLabel(e.target.value)
+                      setLabelFromPhoto(false)
                       setWhereError(false)
                       forgetPhotoPlace()
                     }}
@@ -768,6 +820,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                     className={cn(field, 'mt-2', whereError && 'ring-[#a0442c]/60')}
                   />
                 </label>
+                {labelFromPhoto && label && <p role="status" className="mt-1.5 text-[0.66rem] leading-relaxed text-graphite-soft">{t.addressFromPhoto}</p>}
                 {kindField}
               </>
             ) : (

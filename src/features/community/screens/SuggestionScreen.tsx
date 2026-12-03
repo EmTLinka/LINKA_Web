@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { Stamp, Tape } from '@/components/notebook/Notebook'
@@ -7,7 +7,7 @@ import { communityChanged, useCommunitySuggestion, useMySuggestion, useMySupport
 import { suggestionsChanged } from '@/data/journey'
 import { usePlaces } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
-import { communityMediaUrl, withdrawSuggestion, type MySuggestionRow, type PublicSuggestionDetail, type TimelineRow } from '@/features/community/api'
+import { addSuggestionPhoto, communityMediaUrl, withdrawSuggestion, type MySuggestionRow, type PublicSuggestionDetail, type TimelineRow } from '@/features/community/api'
 import { CommunityPicture, ShareButton, StageProgress, SupportAction } from '@/features/community/components/CommunityCard'
 import CommunityFrame from '@/features/community/components/CommunityFrame'
 import PhotoViewer from '@/features/memories/PhotoViewer'
@@ -122,6 +122,8 @@ function PublicSuggestion({ suggestion: s, own }: { suggestion: PublicSuggestion
       )}
 
       {own && own.reason !== s.public_reason && <OwnWords original={own.reason} />}
+
+      {own && s.status !== 'published' && <AddPhotos suggestionId={s.id} startAt={s.photos.length} />}
 
       {more.length > 0 && (
         <section className="mt-10">
@@ -313,6 +315,8 @@ function PrivateSuggestion({ suggestion: s }: { suggestion: MySuggestionRow }) {
         </section>
       )}
 
+      {!closed && s.status !== 'published' && <AddPhotos suggestionId={s.id} startAt={0} />}
+
       {(s.status === 'submitted' || s.status === 'open') && (
         <div className="mt-10">
           {state === 'confirm' || state === 'busy' ? (
@@ -336,5 +340,65 @@ function PrivateSuggestion({ suggestion: s }: { suggestion: MySuggestionRow }) {
         </div>
       )}
     </article>
+  )
+}
+
+/**
+ * The proposer adds photos after sending. Re-encoded on this device (no
+ * EXIF, no location), and public only once LINKA approves them.
+ */
+function AddPhotos({ suggestionId, startAt }: { suggestionId: string; startAt: number }) {
+  const cc = useCommunityMessages()
+  const { user } = useAuth()
+  const input = useRef<HTMLInputElement>(null)
+  const [progress, setProgress] = useState<{ done: number; of: number } | null>(null)
+  const [result, setResult] = useState<{ added: number; failed: number } | null>(null)
+
+  async function add(files: File[]) {
+    if (!user || files.length === 0) return
+    setResult(null)
+    let added = 0
+    let failed = 0
+    for (const [i, file] of files.slice(0, 6).entries()) {
+      setProgress({ done: i, of: Math.min(files.length, 6) })
+      try {
+        await addSuggestionPhoto(suggestionId, user.id, file, startAt + i)
+        added += 1
+      } catch {
+        failed += 1
+      }
+    }
+    setProgress(null)
+    setResult({ added, failed })
+    // The community lists and this page (public:community:…) read again.
+    if (added > 0) communityChanged(user.id)
+  }
+
+  return (
+    <section className="mx-5 mt-8">
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        multiple
+        className="sr-only"
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])]
+          event.target.value = ''
+          void add(files)
+        }}
+      />
+      <button
+        type="button"
+        disabled={progress !== null}
+        onClick={() => input.current?.click()}
+        className="flex min-h-11 w-full items-center justify-center rounded-full text-[0.82rem] text-graphite ring-1 ring-graphite/20 disabled:opacity-50"
+      >
+        {progress ? cc.detail.addingPhotos(progress.done, progress.of) : cc.detail.addPhotos}
+      </button>
+      <p className="mt-1.5 text-center text-[0.66rem] text-graphite-soft">{cc.detail.addPhotosReview}</p>
+      {result && result.added > 0 && <p role="status" className="mt-1 text-center text-[0.7rem] text-graphite">{cc.detail.photosAdded(result.added)}</p>}
+      {result && result.failed > 0 && <p role="alert" className="mt-1 text-center text-[0.7rem] text-[#a0442c]">{cc.detail.photosAddFailed}</p>}
+    </section>
   )
 }

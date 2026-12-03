@@ -9,3 +9,8 @@ test('a proposal kind is one of the choices', () => {
   assert.equal(proposalKindOf(''), null)
   assert.equal(proposalKindOf(null), null)
 })
+
+test('a lake, a mountain or the sea, saved before, reads as nature', () => {
+  for (const kind of ['lake', 'mountain', 'sea']) assert.equal(proposalKindOf(kind), 'nature')
+  assert.ok(!PROPOSAL_KINDS.includes('lake'))
+})

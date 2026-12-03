@@ -61,10 +61,16 @@ export type MemoryRecord = Pick<
  */
 const MEMORY_COLUMNS = '*, memory_photos!memory_photos_memory_id_fkey(id, storage_path, width, height, position)'
 
-export async function fetchMyMemories(): Promise<MemoryRecord[]> {
+/**
+ * This person's own memories. RLS already returns only the owner's rows (a
+ * public memory shares its photos through shared_memory_photos, never its
+ * row); the filter keeps it that way should a policy ever widen.
+ */
+export async function fetchMyMemories(userId: string): Promise<MemoryRecord[]> {
   const { data, error } = await (await getSupabase())
     .from('memories')
     .select(MEMORY_COLUMNS)
+    .eq('user_id', userId)
     .order('created_at', { ascending: false })
   if (error) throw error
   return data as unknown as MemoryRecord[]
@@ -78,6 +84,19 @@ export async function fetchMemoryForVisit(visitId: string): Promise<MemoryRecord
     .maybeSingle()
   if (error) throw error
   return data as unknown as MemoryRecord | null
+}
+
+export type SharedPhoto = { id: string; memory_id: string; storage_path: string; width: number; height: number; position: number }
+
+/**
+ * The photographs public memories offered to one place — what the map's
+ * place card shows. Photos only: the note, the mood, the date and the
+ * author stay on the owner's row (20261202120000_memory_visibility_choice).
+ */
+export async function fetchSharedPhotos(placeId: string): Promise<SharedPhoto[]> {
+  const { data, error } = await (await getSupabase()).rpc('shared_memory_photos', { p_place_id: placeId })
+  if (error) throw error
+  return (data ?? []) as SharedPhoto[]
 }
 
 /** The insert lost to a memory that already exists for this visit (`memories_visit_id_key`). */

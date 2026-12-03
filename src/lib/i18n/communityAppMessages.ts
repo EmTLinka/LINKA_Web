@@ -66,6 +66,11 @@ export type CommunityAppMessages = {
     publicVersion: string
     publicVersionHint: string
     withdraw: string
+    addPhotos: string
+    addPhotosReview: string
+    addingPhotos: (done: number, of: number) => string
+    photosAdded: (count: number) => string
+    photosAddFailed: string
     withdrawConfirm: string
     withdrawn: string
     closedStates: Record<'declined' | 'duplicate' | 'withdrawn', string>
@@ -83,6 +88,12 @@ export type CommunityAppMessages = {
     pinLabel: string
     pinHint: string
     pinClear: string
+    photosFirstHelp: string
+    fromPhotoPin: string
+    fromPhotoArea: (area: string) => string
+    fromPhotoNear: (place: string) => string
+    fromPhotoOffIsland: string
+    fromPhotoNothing: string
     reasonLabel: string
     reasonHelp: string
     reasonPlaceholder: string
@@ -268,6 +279,11 @@ const en: CommunityAppMessages = {
     publicVersion: 'Shown publicly',
     publicVersionHint: 'LINKA may shorten the public text for privacy. Your own words are kept as you wrote them.',
     withdraw: 'Withdraw this suggestion',
+    addPhotos: '＋ Add photos',
+    addPhotosReview: 'LINKA checks each photo before anyone else sees it.',
+    addingPhotos: (done, of) => `Adding photos… ${done} / ${of}`,
+    photosAdded: (count) => (count === 1 ? 'Added 1 photo.' : `Added ${count} photos.`),
+    photosAddFailed: 'Some photos could not be added. Please try again.',
     withdrawConfirm: 'Withdraw it? It will no longer be reviewed or shown.',
     withdrawn: 'You withdrew this suggestion.',
     closedStates: {
@@ -293,6 +309,12 @@ const en: CommunityAppMessages = {
     pinLabel: 'Mark it on Sado',
     pinHint: 'Optional, and only if it is on Sado. Only LINKA sees your mark.',
     pinClear: 'Clear mark',
+    photosFirstHelp: 'Start with a photo, if you like. Where it was taken is read on your phone and marked on the map. The location itself is never uploaded. LINKA reviews every photo before anyone else sees it.',
+    fromPhotoPin: 'Marked where your photo was taken.',
+    fromPhotoArea: (area) => `Area filled in from the photo: ${area}`,
+    fromPhotoNear: (place) => `${place} is already a LINKA place close by. Is this the same place?`,
+    fromPhotoOffIsland: 'This photo seems to be from outside Sado, so no mark was made. You can tap the map yourself.',
+    fromPhotoNothing: 'No location could be read from this photo. You can tap the map yourself.',
     reasonLabel: 'Why should people go?',
     reasonHelp: 'A few honest lines are enough.',
     reasonPlaceholder: 'What makes it special, what to see, the best time to go…',
@@ -478,6 +500,11 @@ const ja: CommunityAppMessages = {
     publicVersion: '公開される文章',
     publicVersionHint: 'プライバシーのため、公開用の文章をLINKAが短くすることがあります。あなたの文章はそのまま保存されます。',
     withdraw: 'この提案を取り下げる',
+    addPhotos: '＋ 写真を追加',
+    addPhotosReview: '写真はLINKAが確認してから公開されます。',
+    addingPhotos: (done, of) => `写真を追加しています… ${done} / ${of}`,
+    photosAdded: (count) => `写真を${count}枚追加しました。`,
+    photosAddFailed: '追加できなかった写真があります。もう一度お試しください。',
     withdrawConfirm: '取り下げますか？確認も公開もされなくなります。',
     withdrawn: 'この提案は取り下げました。',
     closedStates: {
@@ -503,6 +530,12 @@ const ja: CommunityAppMessages = {
     pinLabel: '佐渡の地図に印をつける',
     pinHint: '佐渡の場所なら、任意で。印はLINKAだけが見ます。',
     pinClear: '印を消す',
+    photosFirstHelp: '写真から始めることもできます。撮影した場所を端末の中で読み取り、地図に印をつけます。位置情報そのものは送信されません。写真はすべてLINKAが確認してから公開されます。',
+    fromPhotoPin: '写真を撮った場所に印をつけました。',
+    fromPhotoArea: (area) => `写真からエリアを入れました：${area}`,
+    fromPhotoNear: (place) => `すぐ近くに「${place}」というLINKAの場所があります。同じ場所ではありませんか？`,
+    fromPhotoOffIsland: '佐渡の外で撮った写真のようなので、印はつけていません。地図をタップして自分でつけられます。',
+    fromPhotoNothing: 'この写真からは場所を読み取れませんでした。地図をタップして自分で印をつけられます。',
     reasonLabel: 'なぜ行ってほしいですか',
     reasonHelp: '正直な言葉で、数行あれば十分です。',
     reasonPlaceholder: '特別なところ、見てほしいもの、おすすめの季節…',
@@ -688,6 +721,11 @@ const zhHans: CommunityAppMessages = {
     publicVersion: '公开显示的文字',
     publicVersionHint: '出于隐私考虑，LINKA 可能会精简公开文字。你的原文会原样保留。',
     withdraw: '撤回这条推荐',
+    addPhotos: '＋ 添加照片',
+    addPhotosReview: '照片会先由 LINKA 确认再公开。',
+    addingPhotos: (done, of) => `正在添加照片… ${done} / ${of}`,
+    photosAdded: (count) => `已添加 ${count} 张照片。`,
+    photosAddFailed: '有照片没能添加，请再试一次。',
     withdrawConfirm: '要撤回吗？它将不再被审核或显示。',
     withdrawn: '你已撤回这条推荐。',
     closedStates: {
@@ -709,6 +747,12 @@ const zhHans: CommunityAppMessages = {
     pinLabel: '在佐渡地图上标出',
     pinHint: '如果在佐渡，可以选择标出。标记只有 LINKA 能看到。',
     pinClear: '清除标记',
+    photosFirstHelp: '也可以从照片开始。拍摄地点会在你的手机上读取并标在地图上，位置信息本身不会上传。所有照片都会先由 LINKA 审核再公开。',
+    fromPhotoPin: '已在照片的拍摄地点做了标记。',
+    fromPhotoArea: (area) => `已根据照片填入区域：${area}`,
+    fromPhotoNear: (place) => `附近已经有一个 LINKA 地点「${place}」。是同一个地方吗？`,
+    fromPhotoOffIsland: '这张照片似乎是在佐渡以外拍的，所以没有做标记。你可以自己点地图标记。',
+    fromPhotoNothing: '无法从这张照片读取位置。你可以自己点地图标记。',
     reasonLabel: '为什么值得一去',
     reasonHelp: '写几句真心话就好。',
     reasonPlaceholder: '特别之处、值得看的东西、最好的季节……',

@@ -1,3 +1,5 @@
+import type { KeyboardEvent } from 'react'
+
 import { at, HEIGHT, WIDTH } from '@/features/community/components/sketchProjection'
 import { SADO_MAP } from '@/features/world/geo/sado'
 import { cn } from '@/lib/cn'
@@ -6,7 +8,7 @@ export type SketchPin =
   | { id: string; kind: 'verified'; lng: number; lat: number }
   | { id: string; kind: 'past'; lng: number; lat: number; photo?: string }
   | { id: string; kind: 'suggested'; lng: number; lat: number; label?: string }
-  | { id: string; kind: 'published'; lng: number; lat: number }
+  | { id: string; kind: 'published'; lng: number; lat: number; label?: string }
 
 /** The coast as one path, built on first use. */
 let coastPath: string | null = null
@@ -31,7 +33,18 @@ function coast(): string {
  *   suggested  a hand-drawn ring           (a Community suggestion)
  *   published  a small stamp               (a suggestion that became LINKA)
  */
-export default function SadoSketch({ pins, className, label }: { pins: readonly SketchPin[]; className?: string; label: string }) {
+export default function SadoSketch({
+  pins,
+  className,
+  label,
+  onPin,
+}: {
+  pins: readonly SketchPin[]
+  className?: string
+  label: string
+  /** Suggested and published pins become links (Community's map). */
+  onPin?: (pin: SketchPin) => void
+}) {
   const [width, height] = [WIDTH, HEIGHT]
 
   return (
@@ -79,18 +92,43 @@ export default function SadoSketch({ pins, className, label }: { pins: readonly 
             </g>
           )
         }
+        // A name sits on the side with more room, so it stays on the paper.
+        const name = pin.label && (
+          <text x={x > WIDTH * 0.6 ? -9 : 9} y="2.5" textAnchor={x > WIDTH * 0.6 ? 'end' : 'start'} fontSize="7" fill="#4f4a43" stroke="#fbf8f1" strokeWidth="2.2" paintOrder="stroke" fontFamily="ui-sans-serif, system-ui">
+            {pin.label}
+          </text>
+        )
+        const link = onPin
+          ? {
+              role: 'link',
+              tabIndex: 0,
+              'aria-label': pin.label,
+              className: 'cursor-pointer outline-none',
+              onClick: () => onPin(pin),
+              onKeyDown: (event: KeyboardEvent<SVGGElement>) => {
+                if (event.key === 'Enter') onPin(pin)
+              },
+            }
+          : {}
+        // A finger-sized target around a small mark.
+        const target = onPin && <circle r="11" fill="transparent" />
         if (pin.kind === 'suggested') {
           return (
-            <g key={pin.id} transform={`translate(${x} ${y})`}>
+            <g key={pin.id} transform={`translate(${x} ${y})`} {...link}>
+              {target}
               <path d="M-5.6 0.4a5.6 5.4 0 1 0 1.8 -4.2" fill="none" stroke="#a4543a" strokeWidth="1.1" strokeLinecap="round" opacity="0.85" />
-              {pin.label && <text x="8" y="3" fontSize="7" fill="#6f6860" fontFamily="ui-sans-serif, system-ui">{pin.label}</text>}
+              {name}
             </g>
           )
         }
         return (
-          <g key={pin.id} transform={`translate(${x} ${y}) rotate(-10)`} color="#5f7a55">
-            <circle r="6.5" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="9 1.5 12 1" />
-            <text y="2.4" textAnchor="middle" fontSize="5.6" fill="currentColor" fontFamily="ui-monospace, monospace">:)))</text>
+          <g key={pin.id} transform={`translate(${x} ${y})`} {...link}>
+            {target}
+            <g transform="rotate(-10)" color="#5f7a55">
+              <circle r="6.5" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="9 1.5 12 1" />
+              <text y="2.4" textAnchor="middle" fontSize="5.6" fill="currentColor" fontFamily="ui-monospace, monospace">:)))</text>
+            </g>
+            {name}
           </g>
         )
       })}

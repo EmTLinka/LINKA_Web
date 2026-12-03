@@ -13,6 +13,9 @@ const ITEMS: readonly { id: NavId; to: string }[] = [
 
 /**
  * Map, Moments, Me — an icon and a word, resting on the world.
+ *
+ * The fade above the bar lets touches through, so a scroll that starts on
+ * it still scrolls the page; only the three items themselves take a tap.
  */
 export default function BottomNav({ activeId = 'map' }: { activeId?: NavId | null }) {
   const copy = useMessages()
@@ -20,9 +23,9 @@ export default function BottomNav({ activeId = 'map' }: { activeId?: NavId | nul
   return (
     <nav
       aria-label="Primary"
-      className="absolute inset-x-0 bottom-0 bg-[linear-gradient(to_bottom,rgba(252,251,248,0)_0%,rgba(252,251,248,0.86)_55%)] pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-8"
+      className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(to_bottom,rgba(252,251,248,0)_0%,rgba(252,251,248,0.9)_45%)] pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-4"
     >
-      <ul className="mx-auto flex w-full max-w-xs items-start justify-around">
+      <ul className="pointer-events-auto mx-auto flex w-full max-w-xs items-start justify-around">
         {ITEMS.map((item) => {
           const isActive = item.id === activeId
 
@@ -31,7 +34,7 @@ export default function BottomNav({ activeId = 'map' }: { activeId?: NavId | nul
               <Link
                 to={item.to}
                 aria-current={isActive ? 'page' : undefined}
-                className="flex min-h-11 flex-col items-center gap-1.5 px-4 py-2 outline-none focus-visible:ring-1 focus-visible:ring-graphite/30"
+                className="flex min-h-11 flex-col items-center gap-1 px-5 py-1 outline-none focus-visible:ring-1 focus-visible:ring-graphite/30"
               >
                 <NavIcon id={item.id} active={isActive} />
                 <span

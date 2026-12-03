@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { Stamp, Tape } from '@/components/notebook/Notebook'
 import LoadFailed from '@/components/ui/LoadFailed'
@@ -34,6 +34,7 @@ export default function CommunityScreen() {
   const supports = useMySupports()
   const mine = useMySuggestionIds()
   const all = useMemo(() => list.data ?? [], [list.data])
+  const navigate = useNavigate()
 
   const open = all.filter((s) => s.status !== 'published')
   const found = open.slice(0, 3)
@@ -43,8 +44,8 @@ export default function CommunityScreen() {
   const perStage = STAGES.filter((stage) => stage !== 'suggested').map((stage) => ({ stage, count: all.filter((s) => stageOf(s.status) === stage).length }))
   const pins: SketchPin[] = all.filter(onSado).map((s) =>
     s.status === 'published'
-      ? { id: s.id, kind: 'published', lng: s.public_longitude!, lat: s.public_latitude! }
-      : { id: s.id, kind: 'suggested', lng: s.public_longitude!, lat: s.public_latitude! },
+      ? { id: s.id, kind: 'published', lng: s.public_longitude!, lat: s.public_latitude!, label: s.name }
+      : { id: s.id, kind: 'suggested', lng: s.public_longitude!, lat: s.public_latitude!, label: s.name },
   )
   // Three different places for the postcards on the cover: photographs first.
   const dealt = [...all.filter((s) => s.cover_path), ...all.filter((s) => !s.cover_path)].slice(0, 3)
@@ -95,6 +96,21 @@ export default function CommunityScreen() {
 
       {list.data !== undefined && all.length === 0 && (
         <p className="mx-5 mt-12 rounded-sm bg-white/60 px-5 py-6 text-center text-[0.8rem] font-light leading-relaxed text-graphite-soft">{cc.hub.empty}</p>
+      )}
+
+      {/* Where people's suggestions are: tap a mark to open it. */}
+      {list.data !== undefined && (
+        <section className="mx-5 mt-12 sm:mx-8">
+          <SectionHead title={cc.hub.mapTitle} />
+          <div className="relative mt-5 rounded-sm bg-white/55 p-3 shadow-[0_1px_2px_rgba(51,48,43,0.08)]">
+            <Tape tone="sun" className="-top-2 left-8" style={{ transform: 'rotate(-4deg)' }} />
+            <SadoSketch className="mx-auto max-w-[360px]" label={cc.hub.mapTitle} pins={pins} onPin={(pin) => navigate(`/community/suggestions/${pin.id}`)} />
+            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[0.58rem] tracking-[0.06em] text-graphite-soft">
+              <span><span className="text-[#a4543a]">◯</span> {cc.stageShort.suggested}</span>
+              <span><span className="text-[#5f7a55]">:)))</span> {cc.stageShort.published}</span>
+            </p>
+          </div>
+        </section>
       )}
 
       {found.length > 0 && (
@@ -157,19 +173,6 @@ export default function CommunityScreen() {
         </section>
       )}
 
-      {pins.length > 0 && (
-        <section className="mx-5 mt-14 sm:mx-8">
-          <SectionHead title={cc.hub.mapTitle} />
-          <div className="relative mt-5 rounded-sm bg-white/55 p-3 shadow-[0_1px_2px_rgba(51,48,43,0.08)]">
-            <Tape tone="sun" className="-top-2 left-8" style={{ transform: 'rotate(-4deg)' }} />
-            <SadoSketch className="mx-auto max-w-[240px]" label={cc.hub.mapTitle} pins={pins} />
-            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[0.58rem] tracking-[0.06em] text-graphite-soft">
-              <span><span className="text-[#a4543a]">◯</span> {cc.stageShort.suggested}</span>
-              <span><span className="text-[#5f7a55]">:)))</span> {cc.stageShort.published}</span>
-            </p>
-          </div>
-        </section>
-      )}
 
       {became.length > 0 && (
         <section className="mt-16 px-5 sm:px-8">

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Stamp, Tape } from '@/components/notebook/Notebook'
 import { communityChanged } from '@/data/community'
 import { suggestionsChanged } from '@/data/journey'
+import { usePlaces } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
 import { addSuggestionPhoto, problemOf, submitSuggestion } from '@/features/community/api'
 import { problemText } from '@/features/community/problems'
@@ -11,14 +12,25 @@ import CommunityFrame from '@/features/community/components/CommunityFrame'
 import SadoSketch from '@/features/community/components/SadoSketch'
 import { pointOnSketch } from '@/features/community/components/sketchProjection'
 import PhotoTray, { type TrayPhoto } from '@/features/journal/components/PhotoTray'
+import { readPhotoMetadata } from '@/features/journal/photoMetadata'
+import { proposalAnchor } from '@/features/journey/proposalPin'
 import SignInGate from '@/features/journey/SignInGate'
 import { useProfileContext } from '@/features/onboarding/useProfileContext'
+import { addressOf } from '@/features/places/addressOf'
+import { straightLineMeters } from '@/features/places/nearby'
 import { cn } from '@/lib/cn'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
 
 type Errors = Partial<Record<'name' | 'area' | 'reason' | 'link', string>>
 type Picked = TrayPhoto & { file: File }
+/** What the photos told us, said once under the map. */
+type PhotoNote = { kind: 'pin' | 'offIsland' | 'nothing'; area: string | null; near: string | null }
+
+/** A LINKA place this close to the photo is probably the same place. */
+const SAME_PLACE_METRES = 300
+/** Within this, a LINKA place's locality is a fair guess at the area. */
+const AREA_METRES = 3000
 
 /**
  * /community/suggest — tell LINKA about a place, on one light page.
@@ -29,6 +41,11 @@ type Picked = TrayPhoto & { file: File }
  * area and approximate point. Photos are re-encoded on this device (no EXIF,
  * no location) and uploaded privately for review after the suggestion is
  * saved, so a failed photo never loses the words.
+ *
+ * Photos come first and are read ON THIS DEVICE, as on the memory form: a
+ * photo taken on Sado drops the mark (unless the person placed their own),
+ * fills an empty area from the nearest LINKA place's locality, and says when
+ * a LINKA place already stands right there. Only the form's values are sent.
  *
  * The server limits how often one account can suggest; that refusal is
  * said kindly, never as the database's message.
@@ -52,7 +69,14 @@ export default function SuggestPlaceScreen() {
   const [sentId, setSentId] = useState<string | null>(null)
   const [uploaded, setUploaded] = useState(0)
   const [failedPhotos, setFailedPhotos] = useState<Picked[]>([])
+  const [photoNote, setPhotoNote] = useState<PhotoNote | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  const { index } = usePlaces()
+  // Read after a photo's metadata arrives, so a mark or area typed meanwhile is kept.
+  const latest = useRef({ area, point, markedByHand: false })
+  useEffect(() => {
+    latest.current = { ...latest.current, area, point }
+  }, [area, point])
 
   // Object URLs for the previews are released when the page closes.
   const previews = useRef(photos)
@@ -117,7 +141,37 @@ export default function SuggestPlaceScreen() {
 
   function mark(event: MouseEvent<HTMLDivElement>) {
     const point = pointOnSketch(event)
-    if (point) setPoint(point)
+    if (!point) return
+    latest.current.markedByHand = true
+    setPoint(point)
+    setPhotoNote((note) => (note?.kind === 'pin' ? null : note))
+  }
+
+  async function addPhotos(files: File[]) {
+    const picked = files.map((file) => ({ key: `${file.name}-${file.size}-${Math.random()}`, src: URL.createObjectURL(file), file }))
+    setPhotos((list) => [...list, ...picked])
+    const fixes = []
+    for (const { file } of picked) fixes.push({ coords: (await readPhotoMetadata(file)).coords })
+    const anchor = proposalAnchor(fixes)
+    if (!anchor) {
+      // Say nothing new when an earlier photo already placed the mark.
+      if (!photoNote || photoNote.kind !== 'pin') setPhotoNote({ kind: fixes.some((fix) => fix.coords) ? 'offIsland' : 'nothing', area: null, near: null })
+      return
+    }
+    const now = latest.current
+    if (now.markedByHand && now.point) return
+    setPoint(anchor)
+    const nearest = (index?.all ?? [])
+      .filter((place) => place.kind === 'destination')
+      .map((place) => ({ place, metres: straightLineMeters(anchor, place) }))
+      .sort((a, b) => a.metres - b.metres)
+    const locality = nearest.find((c) => c.metres <= AREA_METRES && c.place.locality)?.place.locality ?? null
+    // The town the photo was taken in, else the nearest LINKA place's locality.
+    const found = !now.area.trim() ? ((await addressOf(anchor)) ?? locality) : null
+    const filledArea = found && !latest.current.area.trim() ? found : null
+    if (filledArea) setArea(filledArea)
+    const same = nearest[0] && nearest[0].metres <= SAME_PLACE_METRES ? nearest[0].place.name : null
+    setPhotoNote({ kind: 'pin', area: filledArea, near: same })
   }
 
   if (!session) {
@@ -175,6 +229,8 @@ export default function SuggestPlaceScreen() {
                 setLink('')
                 setPoint(null)
                 setPhotos([])
+                setPhotoNote(null)
+                latest.current.markedByHand = false
                 setSentId(null)
                 setFailedPhotos([])
                 setState('idle')
@@ -206,6 +262,23 @@ export default function SuggestPlaceScreen() {
         </ul>
         <p className="mt-5 rounded-xl bg-[#fbf3de] px-4 py-3 text-[0.72rem] leading-relaxed text-graphite ring-1 ring-[#e8d49a]">{t.privacy}</p>
 
+        <div className="mt-6">
+          <p className="text-[0.66rem] uppercase tracking-[0.16em] text-graphite-soft">
+            {t.photosLabel} <span className="normal-case tracking-normal text-graphite-faint">· {cc.suggestFlow.optional}</span>
+          </p>
+          <p className="mb-3 mt-1 text-[0.66rem] leading-snug text-graphite-faint">{t.photosFirstHelp}</p>
+          <PhotoTray
+            photos={photos}
+            max={6}
+            onChange={(next) => {
+              const keep = new Set(next.map((p) => p.key))
+              photos.filter((p) => !keep.has(p.key)).forEach((p) => URL.revokeObjectURL(p.src))
+              setPhotos(next.map((p) => photos.find((q) => q.key === p.key)!))
+            }}
+            onAdd={(files) => void addPhotos(files)}
+          />
+        </div>
+
         <Field label={t.nameLabel} error={errors.name}>
           {(props) => <input {...props} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} placeholder={t.namePlaceholder} autoComplete="off" />}
         </Field>
@@ -221,8 +294,22 @@ export default function SuggestPlaceScreen() {
           <div role="button" tabIndex={-1} aria-label={t.pinLabel} className="mt-2 cursor-crosshair rounded-xl bg-white/60 p-2 ring-1 ring-graphite/10" onClick={mark}>
             <SadoSketch className="mx-auto max-w-[220px]" label={t.pinLabel} pins={point ? [{ id: 'new', kind: 'suggested', ...point }] : []} />
           </div>
+          {photoNote && (
+            <div role="status" className="mt-2 space-y-1 text-[0.7rem] leading-relaxed text-graphite-soft">
+              <p>{photoNote.kind === 'pin' ? t.fromPhotoPin : photoNote.kind === 'offIsland' ? t.fromPhotoOffIsland : t.fromPhotoNothing}</p>
+              {photoNote.area && <p>{t.fromPhotoArea(photoNote.area)}</p>}
+              {photoNote.near && <p className="text-graphite">{t.fromPhotoNear(photoNote.near)}</p>}
+            </div>
+          )}
           {point && (
-            <button type="button" onClick={() => setPoint(null)} className="mt-1 min-h-9 text-[0.68rem] text-graphite-soft underline underline-offset-4">
+            <button
+              type="button"
+              onClick={() => {
+                setPoint(null)
+                setPhotoNote((note) => (note?.kind === 'pin' ? null : note))
+              }}
+              className="mt-1 min-h-9 text-[0.68rem] text-graphite-soft underline underline-offset-4"
+            >
               {t.pinClear}
             </button>
           )}
@@ -251,22 +338,6 @@ export default function SuggestPlaceScreen() {
           {(props) => <input {...props} value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" autoCapitalize="none" placeholder="https://" />}
         </Field>
 
-        <div className="mt-7">
-          <p className="text-[0.66rem] uppercase tracking-[0.16em] text-graphite-soft">
-            {t.photosLabel} <span className="normal-case tracking-normal text-graphite-faint">· {cc.suggestFlow.optional}</span>
-          </p>
-          <p className="mb-3 mt-1 text-[0.66rem] leading-snug text-graphite-faint">{t.photosHelp}</p>
-          <PhotoTray
-            photos={photos}
-            max={6}
-            onChange={(next) => {
-              const keep = new Set(next.map((p) => p.key))
-              photos.filter((p) => !keep.has(p.key)).forEach((p) => URL.revokeObjectURL(p.src))
-              setPhotos(next.map((p) => photos.find((q) => q.key === p.key)!))
-            }}
-            onAdd={(files) => setPhotos((list) => [...list, ...files.map((file) => ({ key: `${file.name}-${file.size}-${Math.random()}`, src: URL.createObjectURL(file), file }))])}
-          />
-        </div>
 
         <fieldset className="mt-8">
           <legend className="text-[0.66rem] uppercase tracking-[0.16em] text-graphite-soft">{t.attributionLabel}</legend>

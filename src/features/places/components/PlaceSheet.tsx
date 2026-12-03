@@ -61,6 +61,8 @@ type PlaceSheetProps = {
   activities?: readonly { title: string; detail: string }[]
   /** Set on a real place page. The name sits on the photograph. */
   placeId?: string | null
+  /** Shown last, after the things to do (the map's place card: everyone's diaries). */
+  footer?: ReactNode
 }
 
 /**
@@ -91,6 +93,7 @@ export default function PlaceSheet({
   children,
   activities = [],
   placeId = null,
+  footer = null,
 }: PlaceSheetProps) {
   const copy = useMessages()
   const { locale } = useLocale()
@@ -246,6 +249,8 @@ export default function PlaceSheet({
             </ul>
           </Section>
         )}
+
+        {footer}
 
         {place.sampleNote && <p className="mt-4 text-[0.56rem] tracking-[0.06em] text-graphite-faint">{place.sampleNote}</p>}
       </div>

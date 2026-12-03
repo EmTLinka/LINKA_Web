@@ -53,7 +53,7 @@ export function useMyTouchFixes() {
 
 export function useMyMemories(enabled = true) {
   const { user } = useAuth()
-  return useResource(user && enabled ? keys.memories(user.id) : null, fetchMyMemories)
+  return useResource(user && enabled ? keys.memories(user.id) : null, () => fetchMyMemories(user!.id))
 }
 
 export function useMySuggestions() {

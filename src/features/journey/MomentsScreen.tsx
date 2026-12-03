@@ -11,6 +11,8 @@ import { proposalKindOf } from '@/features/journey/proposalKind'
 import { useJourney } from '@/features/journey/useJourney'
 import { deletePastMemory, removeMemoryPhoto, saveMemory } from '@/features/memories/api'
 import MemoryDraftNotice from '@/features/memories/MemoryDraftNotice'
+import { thumbPathOf } from '@/features/memories/photos'
+import { usePhotoUrls } from '@/features/memories/usePhotoUrls'
 import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import AppShell from '@/layouts/AppShell'
 import { MOOD_EMOJI, type Mood } from '@/lib/i18n/journeyMessages'
@@ -44,6 +46,19 @@ export default function MomentsScreen() {
     if (chosenPlace !== 'all' && placeKey(entry) !== chosenPlace) return false
     return matchesQuery(entry, query, kindLabel(entry, cc))
   })
+
+  // One cover per entry with photos (its chosen cover, else the first), loaded together.
+  const covers = shown.flatMap((entry) => {
+    const memory = entry.memory
+    const cover = memory?.memory_photos.find((photo) => photo.id === memory.cover_photo_id) ?? memory?.memory_photos[0]
+    return cover ? [cover] : []
+  })
+  const urls = usePhotoUrls(covers)
+  const coverOf = (entry: JourneyEntry): string | null => {
+    const memory = entry.memory
+    const cover = memory?.memory_photos.find((photo) => photo.id === memory.cover_photo_id) ?? memory?.memory_photos[0]
+    return cover ? (urls[thumbPathOf(cover.storage_path)] ?? urls[cover.storage_path] ?? null) : null
+  }
 
   const groups: { year: string; entries: JourneyEntry[] }[] = []
   for (const entry of shown) {
@@ -147,7 +162,7 @@ export default function MomentsScreen() {
               <ol>
                 {entries.map((entry) => (
                   <li key={entry.id}>
-                    <MomentRow entry={entry} locale={locale} />
+                    <MomentRow entry={entry} locale={locale} photo={coverOf(entry)} />
                   </li>
                 ))}
               </ol>
@@ -273,7 +288,7 @@ function PlaceFilter({
   )
 }
 
-function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
+function MomentRow({ entry, locale, photo }: { entry: JourneyEntry; locale: Locale; photo: string | null }) {
   const copy = useMessages()
   const cc = useCommunityMessages()
   const { user } = useAuth()
@@ -330,8 +345,9 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
         onPointerEnter={MomentScreen.warm}
         onTouchStart={MomentScreen.warm}
         onFocus={MomentScreen.warm}
-        className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-graphite/30"
+        className="flex gap-4 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-graphite/30"
       >
+      <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         {date && <h2 className="text-[1.45rem] font-light leading-none tracking-[0.02em] text-graphite">{date}</h2>}
         <p lang="ja" className="flex min-w-0 items-center gap-1 text-[1.02rem] text-graphite">
@@ -369,6 +385,8 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
         )}
         {memory?.mood && <Mood mood={memory.mood} label={copy.memory.moods[memory.mood]} />}
       </div>
+      </div>
+      {hasPhotos && <RowPrint src={photo} count={memory?.memory_photos.length ?? 0} />}
       </Link>
 
       {deleting === 'confirm' || deleting === 'busy' ? (
@@ -405,6 +423,33 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
         <img src="/logo/linka-logo.svg" alt="" className="h-3.5 w-auto opacity-35" />
       </div>
     </article>
+  )
+}
+
+/** The entry's photo on the right, as a small taped print; several lie as a stack. */
+function RowPrint({ src, count }: { src: string | null; count: number }) {
+  const behind = Math.min(Math.max(count - 1, 0), 2)
+  return (
+    <span aria-hidden className="relative mt-1 block size-[4.5rem] shrink-0 rotate-[2deg]">
+      {Array.from({ length: behind }, (_, i) => (
+        <span
+          key={i}
+          className="absolute inset-0 rounded-[2px] bg-[#f1ebdf] shadow-[0_1px_2px_rgba(62,52,40,0.14)]"
+          style={{ translate: `${4 + i * 3}px ${1 + i * 2}px`, rotate: `${6 + i * 5}deg` }}
+        />
+      ))}
+      <span className="absolute inset-0 rounded-[2px] bg-[#fbf8f1] p-[3px] shadow-[0_0_0_0.5px_rgba(51,48,43,0.1),0_1px_2px_rgba(62,52,40,0.12),0_6px_12px_-6px_rgba(62,52,40,0.34)]">
+        {src ? (
+          <img src={src} alt="" loading="lazy" decoding="async" draggable={false} className="block size-full object-cover" />
+        ) : (
+          <span className="block size-full bg-[#ebe3d6]" />
+        )}
+      </span>
+      <span
+        className="absolute -top-1.5 left-1/2 block h-3 w-8 -translate-x-1/2 -rotate-3"
+        style={{ background: 'repeating-linear-gradient(90deg, rgba(240,214,140,0.72) 0 5px, rgba(240,214,140,0.58) 5px 7px)' }}
+      />
+    </span>
   )
 }
 

@@ -178,8 +178,12 @@ test('suggest a place: private until opened, photos private and stripped, rate l
   await walker.page.getByLabel(/^Why should people go/).fill('Rice terraces running down to the sea.')
   const photo = withExif('suggest-gps.jpg', '2025:05:10 09:00:00', [37, 57, 0], [138, 31, 0])
   await walker.page.locator('input[type=file][multiple]').first().setInputFiles(photo)
+  // The photo, read on the device, marks where it was taken; the area typed by hand stays.
+  await walker.page.getByText('Marked where your photo was taken.').waitFor({ timeout: 15000 })
+  assert.equal(await walker.page.getByLabel('Where').inputValue(), '佐渡・岩首')
   await walker.page.getByRole('button', { name: 'Send to LINKA' }).click()
   await walker.page.getByText('Thank you — LINKA has it.').waitFor({ timeout: 30000 })
+  assert.equal(sql(`select round(latitude::numeric, 3) || ',' || round(longitude::numeric, 3) from place_suggestions where name = '岩首昇竜棚田'`), '37.950,138.517', 'the mark is the photo\'s position')
 
   const [id, status, owner] = sql(`select id || '|' || status || '|' || user_id from place_suggestions where name = '岩首昇竜棚田'`).split('|')
   assert.equal(status, 'submitted')

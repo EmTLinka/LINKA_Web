@@ -43,7 +43,7 @@ test('text-only past memory: own words, a year, a mood — saved as a journal en
   await walker.go('/moments')
   await walker.page.getByRole('link', { name: 'Add a memory' }).click()
   await walker.page.waitForURL(/\/moments\/new$/)
-  await walker.page.getByLabel('Somewhere else').fill('京都・哲学の道')
+  await walker.page.getByLabel('Name of the place').fill('京都・哲学の道')
   await walker.page.getByRole('button', { name: 'Year' }).click()
   await walker.page.getByLabel('When').fill('2018')
   await walker.page.getByRole('radio', { name: /Joyful/ }).click()

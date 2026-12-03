@@ -1,3 +1,4 @@
+import PlaceDiaries from '@/features/places/components/PlaceDiaries'
 import PlaceSheet from '@/features/places/components/PlaceSheet'
 import { nearbyPlaces } from '@/features/places/nearby'
 import { usePlaceExtras } from '@/data/places'
@@ -84,6 +85,7 @@ export default function DiscoveryCard({ place, shown, onClose, visitedOn = null,
           }))}
           onOpenOther={onOpenOther}
           activities={place.activities}
+          footer={<PlaceDiaries placeId={place.id} />}
         />
       </div>
     </section>
