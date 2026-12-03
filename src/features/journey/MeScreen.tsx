@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { GRAIN, Postcard, SketchCover, Stamp } from '@/components/notebook/Notebook'
@@ -11,6 +11,7 @@ import { useJourney } from '@/features/journey/useJourney'
 import { PrivatePhoto } from '@/features/memories/PrivatePhoto'
 import { usePhotoUrls } from '@/features/memories/usePhotoUrls'
 import { COUNTRIES, flagOf } from '@/features/onboarding/data/nationalities'
+import { DISPLAY_NAME_MAX, normalizeDisplayName, saveDisplayName } from '@/features/onboarding/api'
 import { useProfileContext } from '@/features/onboarding/useProfileContext'
 import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import AppShell from '@/layouts/AppShell'
@@ -112,10 +113,7 @@ export default function MeScreen() {
                   </button>
                 </div>
               )}
-              <p className="mt-3 text-[1.55rem] font-extralight tracking-[0.06em] text-graphite">
-                {profile?.display_name}
-                {nationality && <span className="ml-2 text-[1.1rem]">{flagOf(nationality.code)}</span>}
-              </p>
+              <NameLine nationality={nationality ? flagOf(nationality.code) : null} />
 
               {/* The passport page: verified set apart with its :))) mark. */}
               <dl className="mt-6 grid grid-cols-4 gap-2">
@@ -291,6 +289,81 @@ export default function MeScreen() {
         </div>
       </div>
     </AppShell>
+  )
+}
+
+/** The person's name, and a way to change it where they look for it. */
+function NameLine({ nationality }: { nationality: string | null }) {
+  const copy = useMessages()
+  const { user } = useAuth()
+  const { profile, apply } = useProfileContext()
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle')
+
+  async function save() {
+    if (!user || !normalizeDisplayName(draft)) return
+    setState('saving')
+    try {
+      apply(await saveDisplayName(user.id, draft))
+      setEditing(false)
+      setState('idle')
+    } catch {
+      setState('failed')
+    }
+  }
+
+  if (!editing) {
+    return (
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <p className="text-[1.55rem] font-extralight tracking-[0.06em] text-graphite">
+          {profile?.display_name}
+          {nationality && <span className="ml-2 text-[1.1rem]">{nationality}</span>}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(profile?.display_name ?? '')
+            setState('idle')
+            setEditing(true)
+          }}
+          className="min-h-9 text-[0.72rem] text-graphite-soft underline decoration-graphite/25 underline-offset-4"
+        >
+          {copy.me.editName}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <form
+      className="mt-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void save()
+      }}
+    >
+      <label className="block text-[0.66rem] text-graphite-soft">
+        {copy.me.nameLabel}
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          maxLength={DISPLAY_NAME_MAX}
+          autoFocus
+          autoComplete="nickname"
+          className="mt-1.5 block w-full rounded-xl bg-white px-3.5 py-3 text-[16px] font-light text-graphite outline-none ring-1 ring-graphite/15 focus:ring-graphite/35"
+        />
+      </label>
+      <div className="mt-2.5 flex gap-2">
+        <button type="submit" disabled={state === 'saving' || !normalizeDisplayName(draft)} className="min-h-10 rounded-full bg-graphite px-5 text-[0.78rem] text-paper-lit disabled:opacity-50">
+          {copy.me.saveName}
+        </button>
+        <button type="button" onClick={() => setEditing(false)} className="min-h-10 rounded-full px-5 text-[0.78rem] text-graphite ring-1 ring-graphite/20">
+          {copy.me.cancelName}
+        </button>
+      </div>
+      {state === 'failed' && <p role="alert" className="mt-2 text-[0.72rem] text-[#a0442c]">{copy.me.nameFailed}</p>}
+    </form>
   )
 }
 

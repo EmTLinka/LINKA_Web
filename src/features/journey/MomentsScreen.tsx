@@ -47,17 +47,16 @@ export default function MomentsScreen() {
     return matchesQuery(entry, query, kindLabel(entry, cc))
   })
 
-  // One cover per entry with photos (its chosen cover, else the first), loaded together.
-  const covers = shown.flatMap((entry) => {
+  // Every photo of the entries shown, loaded together (thumbnails where they exist).
+  const urls = usePhotoUrls(shown.flatMap((entry) => entry.memory?.memory_photos ?? []))
+  /** The entry's photos as links: its chosen cover first, then the rest in order. */
+  const photosOf = (entry: JourneyEntry): (string | null)[] => {
     const memory = entry.memory
-    const cover = memory?.memory_photos.find((photo) => photo.id === memory.cover_photo_id) ?? memory?.memory_photos[0]
-    return cover ? [cover] : []
-  })
-  const urls = usePhotoUrls(covers)
-  const coverOf = (entry: JourneyEntry): string | null => {
-    const memory = entry.memory
-    const cover = memory?.memory_photos.find((photo) => photo.id === memory.cover_photo_id) ?? memory?.memory_photos[0]
-    return cover ? (urls[thumbPathOf(cover.storage_path)] ?? urls[cover.storage_path] ?? null) : null
+    if (!memory) return []
+    const ordered = [...memory.memory_photos].sort((a, b) => a.position - b.position)
+    const cover = ordered.find((photo) => photo.id === memory.cover_photo_id)
+    const list = cover ? [cover, ...ordered.filter((photo) => photo !== cover)] : ordered
+    return list.map((photo) => urls[thumbPathOf(photo.storage_path)] ?? urls[photo.storage_path] ?? null)
   }
 
   const groups: { year: string; entries: JourneyEntry[] }[] = []
@@ -162,7 +161,7 @@ export default function MomentsScreen() {
               <ol>
                 {entries.map((entry) => (
                   <li key={entry.id}>
-                    <MomentRow entry={entry} locale={locale} photo={coverOf(entry)} />
+                    <MomentRow entry={entry} locale={locale} photos={photosOf(entry)} />
                   </li>
                 ))}
               </ol>
@@ -288,7 +287,7 @@ function PlaceFilter({
   )
 }
 
-function MomentRow({ entry, locale, photo }: { entry: JourneyEntry; locale: Locale; photo: string | null }) {
+function MomentRow({ entry, locale, photos }: { entry: JourneyEntry; locale: Locale; photos: (string | null)[] }) {
   const copy = useMessages()
   const cc = useCommunityMessages()
   const { user } = useAuth()
@@ -386,8 +385,19 @@ function MomentRow({ entry, locale, photo }: { entry: JourneyEntry; locale: Loca
         {memory?.mood && <Mood mood={memory.mood} label={copy.memory.moods[memory.mood]} />}
       </div>
       </div>
-      {hasPhotos && <RowPrint src={photo} count={memory?.memory_photos.length ?? 0} />}
+      {hasPhotos && <RowPrint src={photos[0] ?? null} count={photos.length} />}
       </Link>
+
+      {/* The other photos, all of them, in a row under the entry. */}
+      {photos.length > 1 && (
+        <ul aria-label={cc.journal.photos(photos.length)} className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
+          {photos.slice(1).map((src, i) => (
+            <li key={i} className="size-16 shrink-0 overflow-hidden rounded-[3px] bg-[#ebe3d6] p-[2px] shadow-[0_0_0_0.5px_rgba(51,48,43,0.1),0_1px_2px_rgba(62,52,40,0.12)]">
+              {src && <img src={src} alt="" loading="lazy" decoding="async" className="size-full rounded-[2px] object-cover" />}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {deleting === 'confirm' || deleting === 'busy' ? (
         <div className="mt-3 rounded-xl bg-white/80 p-3.5 ring-1 ring-graphite/10">

@@ -162,6 +162,11 @@ export type JourneyMessages = {
     language: string
     profile: string
     signOut: string
+    editName: string
+    nameLabel: string
+    saveName: string
+    cancelName: string
+    nameFailed: string
   }
   suggest: {
     title: string
@@ -332,6 +337,11 @@ const en: JourneyMessages = {
     language: 'Language',
     profile: 'Profile',
     signOut: 'Sign out',
+    editName: 'Change name',
+    nameLabel: 'Your name (shown on what you share)',
+    saveName: 'Save',
+    cancelName: 'Cancel',
+    nameFailed: 'Could not save. Please try again.',
   },
   suggest: {
     title: 'Suggest a place',
@@ -511,6 +521,11 @@ const ja: JourneyMessages = {
     language: '言語',
     profile: 'プロフィール',
     signOut: 'サインアウト',
+    editName: '名前を変更',
+    nameLabel: '名前（公開したものに表示されます）',
+    saveName: '保存',
+    cancelName: 'キャンセル',
+    nameFailed: '保存できませんでした。もう一度お試しください。',
   },
   suggest: {
     title: '場所を提案する',
@@ -690,6 +705,11 @@ const zhHans: JourneyMessages = {
     language: '语言',
     profile: '个人资料',
     signOut: '退出登录',
+    editName: '修改名字',
+    nameLabel: '名字（会显示在你公开的内容上）',
+    saveName: '保存',
+    cancelName: '取消',
+    nameFailed: '没能保存，请再试一次。',
   },
   suggest: {
     title: '推荐一个地方',
