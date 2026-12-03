@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 
 import type { LocalMapData } from '@/features/world/geo/atlas'
 import { polygonPath, smoothClosedPath, smoothOpenPath } from '@/features/world/geo/clip'
@@ -20,6 +20,11 @@ type LocalMapProps = {
   ink: number
   /** The camera has arrived; the island may resolve and its pockets open. */
   resolved: boolean
+  /**
+   * A pocket just coloured (a memory saved a moment ago): it spreads from its
+   * place while the others are simply there.
+   */
+  fresh?: string | null
 }
 
 /** Graphite, and the Door's leaf green. */
@@ -56,6 +61,7 @@ export default function LocalMap({
   paper,
   ink,
   resolved,
+  fresh = null,
 }: LocalMapProps) {
   const uid = useId().replace(/:/g, '')
   const id = (name: string) => `${uid}-${name}`
@@ -77,143 +83,213 @@ export default function LocalMap({
   if (resolved && detailFrame !== frame) setDetailFrame(frame)
   const detail = useMemo(() => (detailFrame ? drawDetail(detailFrame, map) : null), [detailFrame, map])
 
+  const settled = placed.filter((pocket) => pocket.id !== fresh)
+  const spreading = resolved ? (placed.find((pocket) => pocket.id === fresh) ?? null) : null
+  const svg = (children: ReactNode) => (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="absolute inset-0" focusable="false">
+      <g style={{ opacity: ink }}>{children}</g>
+    </svg>
+  )
+
+  // Each layer is its own SVG, drawn once at rest. What moves on arrival —
+  // and when a new place colours — is only a layer's opacity or transform,
+  // which the compositor does without re-running a single filter. (Scaling
+  // filtered SVG groups re-rasterised them every frame: the wash stuttered.)
   return (
     <div aria-hidden className="absolute inset-0" style={{ opacity: paper }}>
       {/* Paper: warm, contemporary, with the lightest tooth. */}
       <div className="absolute inset-0 bg-[#f8f4ec]" />
       <div className="absolute inset-0 opacity-[0.55] mix-blend-multiply" style={{ backgroundImage: GRAIN }} />
 
-      <svg
-        width={width}
-        height={height}
-        viewBox={`0 0 ${width} ${height}`}
-        className="absolute inset-0"
-        focusable="false"
-      >
-        <defs>
-          <filter id={id('pen')} x="-4%" y="-4%" width="108%" height="108%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves="2" seed="11" />
-            <feDisplacementMap in="SourceGraphic" scale="2.4" xChannelSelector="R" yChannelSelector="G" />
-          </filter>
-          <filter id={id('pen-fine')} x="-10%" y="-10%" width="120%" height="120%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="29" />
-            <feDisplacementMap in="SourceGraphic" scale="1.3" xChannelSelector="R" yChannelSelector="G" />
-          </filter>
-          <filter id={id('bleed')} x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="5" />
-          </filter>
-          {EDGE_SEEDS.map((seed, i) => (
-            <filter key={seed} id={id(`edge-${i}`)} x="-35%" y="-35%" width="170%" height="170%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.017" numOctaves="3" seed={seed} />
-              {/* Ink spreading on damp paper: an uneven edge that bleeds a little. */}
-              <feDisplacementMap in="SourceGraphic" scale="42" xChannelSelector="R" yChannelSelector="G" />
-              <feGaussianBlur stdDeviation="3.2" />
+      {svg(
+        <>
+          <defs>
+            <filter id={id('pen')} x="-4%" y="-4%" width="108%" height="108%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves="2" seed="11" />
+              <feDisplacementMap in="SourceGraphic" scale="2.4" xChannelSelector="R" yChannelSelector="G" />
             </filter>
-          ))}
-
-          <radialGradient id={id('pool')}>
-            <stop offset="0" stopColor="#fff" />
-            <stop offset="0.62" stopColor="#fff" stopOpacity="0.92" />
-            <stop offset="1" stopColor="#fff" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={id('hole')}>
-            <stop offset="0" stopColor="#000" />
-            <stop offset="0.62" stopColor="#000" stopOpacity="0.92" />
-            <stop offset="1" stopColor="#000" stopOpacity="0" />
-          </radialGradient>
-          {/* Leaf green at the centre, thinning to a cool blue edge — like ink in water. */}
-          <radialGradient id={id('wash')}>
-            <stop offset="0" stopColor={LEAF_WASH} stopOpacity="0.9" />
-            <stop offset="0.45" stopColor={LEAF_WASH} stopOpacity="0.68" />
-            <stop offset="0.78" stopColor={MIST} stopOpacity="0.5" />
-            <stop offset="1" stopColor={MIST} stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={id('glow')}>
-            <stop offset="0" stopColor={SUN} stopOpacity="0.85" />
-            <stop offset="0.55" stopColor={SUN} stopOpacity="0.42" />
-            <stop offset="1" stopColor={SUN} stopOpacity="0" />
-          </radialGradient>
-
-          <clipPath id={id('land')}>
-            <path d={coast} />
-          </clipPath>
-
-          {/* Where colour has come in… */}
-          <mask id={id('pocket')} maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
-            <rect width={width} height={height} fill="#000" />
-            {placed.map((pocket) => (
-              <g key={pocket.id} style={opening(pocket, resolved)}>
-                <circle cx={pocket.x} cy={pocket.y} r={reach} fill={url('pool')} filter={fx(`edge-${pocket.variant}`)} />
-              </g>
+            <filter id={id('pen-fine')} x="-10%" y="-10%" width="120%" height="120%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="29" />
+              <feDisplacementMap in="SourceGraphic" scale="1.3" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+            <filter id={id('bleed')} x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="5" />
+            </filter>
+            {EDGE_SEEDS.map((seed, i) => (
+              <filter key={seed} id={id(`edge-${i}`)} x="-35%" y="-35%" width="170%" height="170%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.017" numOctaves="3" seed={seed} />
+                {/* Ink spreading on damp paper: an uneven edge that bleeds a little. */}
+                <feDisplacementMap in="SourceGraphic" scale="42" xChannelSelector="R" yChannelSelector="G" />
+                <feGaussianBlur stdDeviation="3.2" />
+              </filter>
             ))}
-          </mask>
-          {/* …and, exactly opposite, where the island is still in pencil. */}
-          <mask id={id('pencil')} maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
-            <rect width={width} height={height} fill="#fff" />
-            {placed.map((pocket) => (
-              <g key={pocket.id} style={opening(pocket, resolved)}>
-                <circle cx={pocket.x} cy={pocket.y} r={reach} fill={url('hole')} filter={fx(`edge-${pocket.variant}`)} />
-              </g>
-            ))}
-          </mask>
-        </defs>
 
-        <g style={{ opacity: ink }}>
+            <radialGradient id={id('pool')}>
+              <stop offset="0" stopColor="#fff" />
+              <stop offset="0.62" stopColor="#fff" stopOpacity="0.92" />
+              <stop offset="1" stopColor="#fff" stopOpacity="0" />
+            </radialGradient>
+            {/* Leaf green at the centre, thinning to a cool blue edge — like ink in water. */}
+            <radialGradient id={id('wash')}>
+              <stop offset="0" stopColor={LEAF_WASH} stopOpacity="0.9" />
+              <stop offset="0.45" stopColor={LEAF_WASH} stopOpacity="0.68" />
+              <stop offset="0.78" stopColor={MIST} stopOpacity="0.5" />
+              <stop offset="1" stopColor={MIST} stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id={id('glow')}>
+              <stop offset="0" stopColor={SUN} stopOpacity="0.85" />
+              <stop offset="0.55" stopColor={SUN} stopOpacity="0.42" />
+              <stop offset="1" stopColor={SUN} stopOpacity="0" />
+            </radialGradient>
+
+            <clipPath id={id('land')}>
+              <path d={coast} />
+            </clipPath>
+
+            {/* Where colour has come in: the settled pockets, and the new one on its own. */}
+            <PocketMask id={id('pocket')} pockets={settled} width={width} height={height} reach={reach} url={url} fx={fx} />
+            {spreading && <PocketMask id={id('fresh')} pockets={[spreading]} width={width} height={height} reach={reach} url={url} fx={fx} />}
+          </defs>
+
           {/* The sea's edge: warm grey where untouched. */}
           <path d={coast} fill="none" stroke={SHORE} strokeWidth="9" opacity="0.5" filter={fx('bleed')} />
           <path d={coast} fill="#fbf8f2" />
+        </>,
+      )}
 
-          {/* The whole island, in pencil. */}
-          {detail && (
-            <g mask={url('pencil')}>
-              <Stage resolved={resolved} delay={0} duration={900}>
-                <Features detail={detail} url={url} colour={false} />
-              </Stage>
-            </g>
-          )}
+      {/* The whole island, in pencil. Colour, above, covers it where it has been lived. */}
+      {detail && (
+        <Layer resolved={resolved} delay={0} duration={900}>
+          {svg(<Features detail={detail} url={url} colour={false} />)}
+        </Layer>
+      )}
 
-          {/* Watercolour where a touch has been, spreading from the place itself. */}
-          <g clipPath={url('land')}>
-            {placed.map((pocket) => (
-              <g key={pocket.id} style={opening(pocket, resolved)}>
-                <circle
-                  cx={pocket.x}
-                  cy={pocket.y}
-                  r={reach * 0.98}
-                  fill={url('wash')}
-                  filter={fx(`edge-${pocket.variant}`)}
-                />
-                {/* The warm light where the place itself is. */}
-                <circle cx={pocket.x} cy={pocket.y} r={reach * 0.42} fill={url('glow')} filter={fx('bleed')} />
-              </g>
-            ))}
-          </g>
+      {/* The places already coloured: simply there when the island resolves. */}
+      {settled.length > 0 && (
+        <Layer resolved={resolved} delay={250} duration={1100}>
+          {svg(<Colour pockets={settled} mask={url('pocket')} detail={detail} coast={coast} reach={reach} url={url} fx={fx} />)}
+        </Layer>
+      )}
 
-          {/* The same island in colour, only where it has been lived. */}
-          {detail && placed.length > 0 && (
-            <g mask={url('pocket')}>
-              <Stage resolved={resolved} delay={250}>
-                <path d={coast} fill="none" stroke={LEAF_WASH} strokeWidth="14" opacity="0.7" filter={fx('bleed')} />
-              </Stage>
-              <Stage resolved={resolved} delay={450}>
-                <Features detail={detail} url={url} colour />
-              </Stage>
-            </g>
-          )}
+      {/* The place just coloured: the wash spreads from it, then its land comes up in colour. */}
+      {spreading && (
+        <>
+          <div
+            className="absolute inset-0 will-change-transform"
+            style={{
+              transformOrigin: `${spreading.x}px ${spreading.y}px`,
+              animation: 'linka-ink-spread 4200ms cubic-bezier(0.3, 0.55, 0.35, 1) 450ms both',
+            }}
+          >
+            {svg(
+              <>
+                {/* Fresh paper over the pencil, growing with the ink. */}
+                <g mask={url('fresh')}>
+                  <path d={coast} fill="#fbf8f2" />
+                </g>
+                <g clipPath={url('land')}>
+                  <Wash pocket={spreading} reach={reach} url={url} fx={fx} />
+                </g>
+              </>,
+            )}
+          </div>
+          <div className="absolute inset-0 will-change-[opacity]" style={{ animation: 'linka-ink-settle 2000ms var(--ease-calm) 2800ms both' }}>
+            {svg(<Colour pockets={[]} underlay={false} mask={url('fresh')} detail={detail} coast={coast} reach={reach} url={url} fx={fx} />)}
+          </div>
+        </>
+      )}
 
-          {/* The coast, last and on top: the one line that is always there. */}
-          <path
-            d={coast}
-            fill="none"
-            stroke={INK}
-            strokeOpacity="0.5"
-            strokeWidth="1.05"
-            strokeLinejoin="round"
-            filter={fx('pen')}
-          />
-        </g>
-      </svg>
+      {/* The coast, last and on top: the one line that is always there. */}
+      {svg(<path d={coast} fill="none" stroke={INK} strokeOpacity="0.5" strokeWidth="1.05" strokeLinejoin="round" filter={fx('pen')} />)}
     </div>
+  )
+}
+
+type Url = (name: string) => string
+type Placed = Pocket & { x: number; y: number }
+
+/** White where a pocket's colour shows, with the uneven edge of ink on damp paper. */
+function PocketMask({
+  id,
+  pockets,
+  width,
+  height,
+  reach,
+  url,
+  fx,
+}: {
+  id: string
+  pockets: readonly Placed[]
+  width: number
+  height: number
+  reach: number
+  url: Url
+  fx: (name: string) => string | undefined
+}) {
+  return (
+    <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
+      <rect width={width} height={height} fill="#000" />
+      {pockets.map((pocket) => (
+        <circle key={pocket.id} cx={pocket.x} cy={pocket.y} r={reach} fill={url('pool')} filter={fx(`edge-${pocket.variant}`)} />
+      ))}
+    </mask>
+  )
+}
+
+/** A pocket's wash: leaf green thinning to mist, with the warm light where the place is. */
+function Wash({ pocket, reach, url, fx }: { pocket: Placed; reach: number; url: Url; fx: (name: string) => string | undefined }) {
+  return (
+    <>
+      <circle cx={pocket.x} cy={pocket.y} r={reach * 0.98} fill={url('wash')} filter={fx(`edge-${pocket.variant}`)} />
+      <circle cx={pocket.x} cy={pocket.y} r={reach * 0.42} fill={url('glow')} filter={fx('bleed')} />
+    </>
+  )
+}
+
+/**
+ * The island in colour, inside a pocket mask: fresh paper over the pencil,
+ * the washes, then the same lines in colour. `pockets` are the washes drawn
+ * here (the spreading one draws its wash on its own layer).
+ */
+function Colour({
+  pockets,
+  underlay = true,
+  mask,
+  detail,
+  coast,
+  reach,
+  url,
+  fx,
+}: {
+  pockets: readonly Placed[]
+  /** Fresh paper over the pencil first (the spreading pocket brings its own). */
+  underlay?: boolean
+  mask: string
+  detail: Detail | null
+  coast: string
+  reach: number
+  url: Url
+  fx: (name: string) => string | undefined
+}) {
+  return (
+    <>
+      {underlay && (
+        <g mask={mask}>
+          <path d={coast} fill="#fbf8f2" />
+        </g>
+      )}
+      <g clipPath={url('land')}>
+        {pockets.map((pocket) => (
+          <Wash key={pocket.id} pocket={pocket} reach={reach} url={url} fx={fx} />
+        ))}
+      </g>
+      {detail && (
+        <g mask={mask}>
+          <path d={coast} fill="none" stroke={LEAF_WASH} strokeWidth="14" opacity="0.7" filter={fx('bleed')} />
+          <Features detail={detail} url={url} colour />
+        </g>
+      )}
+    </>
   )
 }
 
@@ -370,17 +446,8 @@ function drawDetail(frame: WorldFrame, map: LocalMapData) {
   }
 }
 
-/** A pocket opens from its own centre; closed, it is a speck. */
-function opening(pocket: { x: number; y: number }, open: boolean): CSSProperties {
-  return {
-    transformOrigin: `${pocket.x}px ${pocket.y}px`,
-    transform: open ? 'scale(1)' : 'scale(0.18)',
-    opacity: open ? 1 : 0,
-    transition: `transform 2600ms var(--ease-calm) 350ms, opacity 1400ms var(--ease-calm) 350ms`,
-  }
-}
-
-function Stage({
+/** A layer of the map fading in once the island resolves: opacity only, on its own compositor layer. */
+function Layer({
   resolved,
   delay,
   duration = 1100,
@@ -392,14 +459,15 @@ function Stage({
   children: ReactNode
 }) {
   return (
-    <g
+    <div
+      className="absolute inset-0 will-change-[opacity]"
       style={{
         opacity: resolved ? 1 : 0,
         transition: resolved ? `opacity ${duration}ms var(--ease-calm) ${delay}ms` : 'opacity 300ms',
       }}
     >
       {children}
-    </g>
+    </div>
   )
 }
 

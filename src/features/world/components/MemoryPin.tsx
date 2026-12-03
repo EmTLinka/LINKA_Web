@@ -36,6 +36,7 @@ export default function MemoryPin({
   at,
   side,
   shown,
+  fresh = false,
   selected,
   label,
   onOpen,
@@ -46,6 +47,8 @@ export default function MemoryPin({
   /** Which side of the place the print rests on — away from its name and the screen edge. */
   side: 'left' | 'right'
   shown: boolean
+  /** Just saved: laid on the map as its place's colour spreads, with a small drop. */
+  fresh?: boolean
   selected: boolean
   label: string
   onOpen: () => void
@@ -67,11 +70,24 @@ export default function MemoryPin({
         event.stopPropagation()
         onOpen()
       }}
-      style={{ left, top, width: outer, height: outer, rotate: `${tilt}deg` }}
+      style={{
+        left,
+        top,
+        width: outer,
+        height: outer,
+        rotate: `${tilt}deg`,
+        // In step with the wash spreading from its place (LocalMap: from 450 ms).
+        animation: fresh && shown ? 'linka-print-drop 900ms var(--ease-calm) 1700ms both' : undefined,
+      }}
       className={cn(
         'absolute z-20 outline-none focus-visible:ring-2 focus-visible:ring-graphite/40',
-        'transition-[opacity,translate,scale] duration-700 ease-calm',
-        shown ? 'translate-y-0 opacity-100 delay-[1800ms]' : 'pointer-events-none translate-y-1 opacity-0',
+        fresh && shown
+          ? ''
+          : cn(
+              'transition-[opacity,translate,scale] duration-700 ease-calm',
+              shown ? 'translate-y-0 opacity-100 delay-[1800ms]' : 'pointer-events-none translate-y-1 opacity-0',
+            ),
+        !shown && 'pointer-events-none',
         selected ? 'scale-110' : 'scale-100',
       )}
     >

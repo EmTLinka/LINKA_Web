@@ -8,6 +8,7 @@ import FontPrimer from '@/features/world/components/FontPrimer'
 import LocalMap, { type Pocket } from '@/features/world/components/LocalMap'
 import MapLabel from '@/features/world/components/MapLabel'
 import MemoryPin, { type MemoryPinData } from '@/features/world/components/MemoryPin'
+import SuggestionPin, { type SuggestionPinData } from '@/features/world/components/SuggestionPin'
 import PlaceCard from '@/features/world/components/PlaceCard'
 import PhotoFragment from '@/features/world/components/PhotoFragment'
 import PlaceLabel from '@/features/world/components/PlaceLabel'
@@ -87,11 +88,17 @@ type MyWorldProps = {
   profileRequest?: number
   /** A quiet way elsewhere (Community), set in the corner while no card is open. */
   corner?: ReactNode
+  /** A memory saved a moment ago coloured this place: its wash spreads and its photo is laid down. */
+  freshPlaceId?: string | null
+  /** Everyone's public suggestions, on the same map (Community). */
+  suggestionPins?: readonly SuggestionPinData[]
+  onOpenSuggestion?: (id: string) => void
 }
 
 /** Which layer the map shows: verified colour and marks, the journal's memories, or both. */
 export type WorldLayer = 'all' | 'verified' | 'memories'
 const NO_PINS: readonly MemoryPinData[] = []
+const NO_SUGGESTIONS: readonly SuggestionPinData[] = []
 
 const NO_PATH: WorldPath = []
 const NO_POCKETS: Pocket[] = []
@@ -139,6 +146,9 @@ export default function MyWorld({
   profilePlaceId = null,
   profileRequest = 0,
   corner = null,
+  freshPlaceId = null,
+  suggestionPins = NO_SUGGESTIONS,
+  onOpenSuggestion = noop,
 }: MyWorldProps) {
   const [layer, setLayer] = useState<WorldLayer>('all')
   const showVerified = layer !== 'memories'
@@ -382,6 +392,27 @@ export default function MyWorld({
     })
   }, [painted, shownArea, showMemories, showVerified])
 
+  // The pocket a memory just coloured (its place may also have been touched).
+  const freshPocketId = useMemo(() => {
+    if (!freshPlaceId) return null
+    const ids = new Set(pockets.map((pocket) => pocket.id))
+    return painted.find(({ checkpoint }) => checkpoint.placeId === freshPlaceId && ids.has(checkpoint.id))?.checkpoint.id ?? null
+  }, [freshPlaceId, painted, pockets])
+  // Its name: a place coloured by a memory is a memory pin's, a touched one the snapshot's.
+  const freshName = freshPlaceId
+    ? (memoryPins.find((pin) => pin.placeId === freshPlaceId)?.name ?? places.find((place) => place.id === freshPlaceId)?.name ?? null)
+    : null
+
+  // Everyone's suggestions in this area, as the map is drawn together.
+  const placedSuggestions = useMemo(() => {
+    if (view === null || location.level !== 2 || !shownArea) return []
+    const country = COUNTRIES.find((c) => c.areas.some((a) => a.id === shownArea.id))
+    return suggestionPins
+      .filter((pin) => country && areaOf(country, pin)?.id === shownArea.id)
+      .map((pin) => ({ pin, at: project(view, pin.lng, pin.lat) }))
+      .filter(({ at }) => at.visible && onScreen(at, width, height))
+  }, [suggestionPins, view, location.level, shownArea, width, height])
+
   // ─── the card ───────────────────────────────────────────────────────────────
 
   // An arrival names its place, holds, then lets go; after that, the user chooses.
@@ -568,6 +599,7 @@ export default function MyWorld({
               paper={paper}
               ink={ink}
               resolved={isResolved}
+              fresh={freshPocketId}
             />
           )}
         </div>
@@ -719,6 +751,7 @@ export default function MyWorld({
               at={at}
               side={printSide(labelSides.get(pin.placeId), at.x, width)}
               shown={isResolved}
+              fresh={pin.placeId === freshPlaceId}
               selected={openMemoryPlaceId === pin.placeId}
               label={`${copy.a11y.memoryPin(pin.name, pin.count)}, ${pin.visibility === 'public' ? copy.memoryMap.published : copy.memoryMap.onlyMe}`}
               onOpen={() => {
@@ -728,7 +761,23 @@ export default function MyWorld({
               }}
             />
           ))}
+
+        {showMemories &&
+          placedSuggestions.map(({ pin, at }, order) => (
+            <SuggestionPin key={pin.id} pin={pin} at={at} order={order} shown={isResolved} label={copy.memoryMap.suggestionPin(pin.name)} onOpen={() => onOpenSuggestion(pin.id)} />
+          ))}
       </div>
+
+      {/* Said once, as a memory just saved colours its place. */}
+      {freshName && isResolved && (
+        <p
+          role="status"
+          className="pointer-events-none absolute left-5 right-16 top-[calc(max(2.25rem,env(safe-area-inset-top))+12.9rem)] z-20 w-fit max-w-[16rem] rounded-2xl bg-paper-lit/92 px-3.5 py-2.5 text-[0.74rem] leading-snug tracking-[0.02em] text-graphite shadow-[0_6px_18px_-10px_rgba(51,48,43,0.5)] ring-1 ring-graphite/10 backdrop-blur-sm"
+          style={{ animation: 'linka-note 6200ms var(--ease-calm) 1200ms both' }}
+        >
+          {copy.memoryMap.freshColour(freshName)}
+        </p>
+      )}
 
       {/* The map as it was, copied at the start of a flight and zoomed away on the GPU. */}
       <div ref={ghostRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
@@ -788,6 +837,23 @@ export default function MyWorld({
           )}
         >
           <span aria-hidden className="-mt-0.5 text-[1.85rem] font-light leading-none">+</span>
+        </Link>
+      )}
+      {location.level === 2 && placedSuggestions.length > 0 && (
+        <Link
+          to="/community"
+          className={cn(
+            'absolute left-5 z-20 flex min-h-10 items-center gap-2 rounded-full bg-paper-lit/90 px-3.5 text-[0.7rem] tracking-[0.04em] text-graphite shadow-[0_4px_14px_-8px_rgba(51,48,43,0.5)] ring-1 ring-graphite/10 backdrop-blur-sm outline-none transition-opacity duration-500 focus-visible:ring-2 focus-visible:ring-graphite/40',
+            // Under the area's name, in the sea beside the island's north.
+            'top-[calc(max(2.25rem,env(safe-area-inset-top))+9.6rem)]',
+            isResolved && !(selectedMark || openDiscovery || sheetId || openMemoryPlaceId) ? 'opacity-100' : 'pointer-events-none opacity-0',
+          )}
+        >
+          <svg aria-hidden viewBox="0 0 14 14" className="size-3.5">
+            <path d="M2 7.4a5 4.9 0 1 0 1.6 -3.7" fill="none" stroke="#a4543a" strokeWidth="1.2" strokeLinecap="round" strokeDasharray="3 1.4" />
+          </svg>
+          {copy.memoryMap.together(placedSuggestions.length)}
+          <span aria-hidden className="text-graphite-faint">›</span>
         </Link>
       )}
       <FontPrimer />

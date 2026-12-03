@@ -153,6 +153,54 @@
   }
 }
 
+/*
+ * A newly coloured place on the local map: the wash spreads from the place
+ * like ink on damp paper. Only transform and opacity move, on a layer drawn
+ * once, so the GPU does the work and no SVG filter is re-run per frame.
+ */
+@keyframes linka-ink-spread {
+  0% {
+    opacity: 0;
+    transform: scale(0.12);
+  }
+  18% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* The colour of the land coming up through the wash once it has spread. */
+@keyframes linka-ink-settle {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* A new photograph laid on the map: dropped from a little above, a small bounce, then still. */
+@keyframes linka-print-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.6) rotate(-8deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.08) rotate(2deg);
+  }
+  78% {
+    transform: translateY(-1px) scale(0.98) rotate(-0.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 html,
 body {
   height: 100%;
@@ -219,4 +267,21 @@ body {
 
 .animate-halo {
   will-change: transform, opacity;
+}
+
+/* A short note on the map: comes up, stays a moment, goes. */
+@keyframes linka-note {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  8%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
 }

@@ -1,21 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
+import { useCommunityList } from '@/data/community'
 import { useMyMemories, useMyVisits } from '@/data/journey'
 import { usePlaces } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
+import { communityMediaUrl } from '@/features/community/api'
 import GlobeHome from '@/features/home/GlobeHome'
 import type { MemoryRecord } from '@/features/memories/api'
 import { thumbPathOf } from '@/features/memories/photos'
 import { usePhotoUrls } from '@/features/memories/usePhotoUrls'
 import type { MemoryPinData } from '@/features/world/components/MemoryPin'
 import MyWorld from '@/features/world/components/MyWorld'
+import type { SuggestionPinData } from '@/features/world/components/SuggestionPin'
 import PlaceMemorySheet, { isPlacedMemory, memoryDate } from '@/features/world/components/PlaceMemorySheet'
 import { useMyWorld } from '@/features/world/data/useMyWorld'
 import { useWorldPath } from '@/features/world/useWorldPath'
 import AppShell from '@/layouts/AppShell'
 /** Set by the Touch screen when it hands a fresh check-in over to My World. */
-export type HomeArrivalState = { arrivalPlaceId?: string } | null
+export type HomeArrivalState = { arrivalPlaceId?: string; freshPlaceId?: string } | null
 
 /**
  * Home is My World.
@@ -38,12 +41,16 @@ export default function HomeScreen() {
   const { state } = useLocation() as { state: HomeArrivalState }
   // Read once: Back and Forward must not replay an arrival.
   const [arrivalPlaceId] = useState(() => state?.arrivalPlaceId ?? null)
+  // A memory saved a moment ago (the journal form hands it over): its place's colour spreads once.
+  const [freshPlaceId] = useState(() => state?.freshPlaceId ?? null)
+  const navigate = useNavigate()
   // A place whose card opens on arrival — by slug (a Place page's "explore on
   // the map") or by id (older links, another card's nearby place).
   const [params] = useSearchParams()
   const [openPlace] = useState(() => params.get('place'))
   const openPlaceId = openPlace ? (discovery.find((p) => p.slug === openPlace)?.id ?? openPlace) : null
   const memoryPins = useMemoryPins(ready && path.length === 2)
+  const suggestionPins = useSuggestionPins(ready && path.length === 2)
   const [memoryPlaceId, setMemoryPlaceId] = useState<string | null>(null)
   const [profilePlaceId, setProfilePlaceId] = useState<string | null>(null)
   const [profileRequest, setProfileRequest] = useState(0)
@@ -71,6 +78,9 @@ export default function HomeScreen() {
             onCloseMemory={() => setMemoryPlaceId(null)}
             profilePlaceId={profilePlaceId}
             profileRequest={profileRequest}
+            freshPlaceId={freshPlaceId}
+            suggestionPins={suggestionPins}
+            onOpenSuggestion={(id) => navigate(`/community/suggestions/${id}`)}
           />
         ) : (
           <div className="h-full bg-canvas" />
@@ -151,5 +161,23 @@ function useMemoryPins(onLocalMap: boolean): MemoryPinData[] {
         photo: cover ? (urls[thumbPathOf(cover.storage_path)] ?? urls[cover.storage_path] ?? null) : null,
       })),
     [grouped, urls],
+  )
+}
+
+/**
+ * Everyone's suggestions still on their way into LINKA, on the same local map
+ * — at LINKA's approximate public point, with the approved public photo.
+ * Read only on a local map (Community is not fetched before someone is there).
+ */
+function useSuggestionPins(onLocalMap: boolean): SuggestionPinData[] {
+  const list = useCommunityList(onLocalMap)
+  return useMemo(
+    () =>
+      (list.data ?? []).flatMap((s) =>
+        s.status !== 'published' && s.public_latitude !== null && s.public_longitude !== null
+          ? [{ id: s.id, name: s.name, lat: s.public_latitude, lng: s.public_longitude, photo: s.cover_path ? communityMediaUrl(s.cover_path) : null }]
+          : [],
+      ),
+    [list.data],
   )
 }

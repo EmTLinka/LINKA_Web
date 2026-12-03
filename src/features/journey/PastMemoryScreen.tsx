@@ -21,6 +21,8 @@ import { discardMemoryDraft, loadDraftPhotos, writeMemoryDraftPhotos, writeMemor
 import { useMemoryDraft, usePersistMemoryDraft } from '@/features/memories/useMemoryDraft'
 import { addressOf } from '@/features/places/addressOf'
 import { formatDistance, straightLineMeters } from '@/features/places/nearby'
+import { worldHref, worldPathOf } from '@/features/world/geo/regions'
+import type { HomeArrivalState } from '@/features/home/screens/HomeScreen'
 import AppShell from '@/layouts/AppShell'
 import { cn } from '@/lib/cn'
 import { MOOD_EMOJI, MOODS, type Mood } from '@/lib/i18n/journeyMessages'
@@ -576,9 +578,16 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
           }
         }
       }
+      const needsSaying = failed > 0 || shareSkipped || suggestionSkipped
+      // A new memory at a LINKA place goes to the map, where its colour spreads
+      // and its photo is laid down. Anything to say first keeps the memory's page.
+      if (!existing && chosen && !needsSaying) {
+        navigate(worldHref(worldPathOf(chosen)), { replace: true, state: { freshPlaceId: chosen.id } satisfies HomeArrivalState })
+        return
+      }
       navigate(`/moments/${memory.id}`, {
         replace: true,
-        state: failed > 0 || shareSkipped || suggestionSkipped ? { photosFailed: failed || undefined, shareSkipped, suggestionSkipped } : null,
+        state: needsSaying ? { photosFailed: failed || undefined, shareSkipped, suggestionSkipped } : null,
       })
     } catch {
       setState('failed')

@@ -42,6 +42,11 @@ type BaseMessages = {
     noAbout: string
     /** Opens the place's own profile from its introduction. */
     openProfile: string
+    /** Said once, as a memory just saved colours its place. */
+    freshColour: (place: string) => string
+    /** Everyone's suggestions on the same map. */
+    together: (n: number) => string
+    suggestionPin: (name: string) => string
   }
   /** The way from the map into Community. */
   communityEntry: { title: string; second: string }
@@ -140,6 +145,9 @@ const en: BaseMessages = {
     published: 'Public',
     onlyMe: 'Only me',
     noAbout: 'No introduction yet.',
+    freshColour: (place) => `Your memory coloured ${place}.`,
+    together: (n) => (n === 1 ? '1 place found together' : `${n} places found together`),
+    suggestionPin: (name) => `Suggested by a traveller: ${name}`,
     openProfile: 'Open profile',
   },
   communityEntry: { title: 'Community', second: 'Places travellers found' },
@@ -226,6 +234,9 @@ const ja: BaseMessages = {
     published: '公開中',
     onlyMe: '自分だけ',
     noAbout: '紹介はまだありません。',
+    freshColour: (place) => `あなたの思い出で、${place}に色がつきました。`,
+    together: (n) => `みんなで見つけた場所 ${n}`,
+    suggestionPin: (name) => `みんなの提案：${name}`,
     openProfile: 'プロフィールを開く',
   },
   communityEntry: { title: 'コミュニティ', second: 'みんなが見つけた場所' },
@@ -312,6 +323,9 @@ const zhHans: BaseMessages = {
     published: '公开中',
     onlyMe: '仅自己',
     noAbout: '还没有介绍。',
+    freshColour: (place) => `你的回忆为${place}染上了颜色。`,
+    together: (n) => `大家一起发现的地点 ${n}`,
+    suggestionPin: (name) => `大家的推荐：${name}`,
     openProfile: '打开地点资料',
   },
   communityEntry: { title: '社区', second: '大家发现的地方' },

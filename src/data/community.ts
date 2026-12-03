@@ -38,8 +38,8 @@ const keys = {
 }
 
 /** Every public suggestion (up to 100, newest first) — Community is small enough to read whole. */
-export function useCommunityList() {
-  return useResource(keys.list, () => fetchCommunitySuggestions(null, 100), PUBLIC_TTL)
+export function useCommunityList(enabled = true) {
+  return useResource(enabled ? keys.list : null, () => fetchCommunitySuggestions(null, 100), PUBLIC_TTL)
 }
 
 export function useCommunitySuggestion(id: string) {
