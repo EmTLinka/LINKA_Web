@@ -278,7 +278,8 @@ export default function MyWorld({
       .sort((a, b) => a.depth - b.depth)
   }, [snapshot.checkpoints])
 
-  const globeReach = Math.min(18, Math.max(12, worldFrame.r * 0.04))
+  // On the whole globe a place is a dot; its colour spreads only closer in.
+  const globeReach = 3.2
   const blooms: Bloom[] =
     view === null
       ? []

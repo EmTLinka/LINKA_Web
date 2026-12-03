@@ -194,15 +194,21 @@ export function landPaths(
 
     if (visibleCount === 0) continue
 
+    // For the fill, the stretch of coast behind the world runs round a circle
+    // outside the rim instead of cutting straight across: a straight line
+    // between two far-apart hidden points crossed the face of the globe and
+    // left a pale sliver there (seen once the globe turned).
+    const outline = visibleCount === points.length ? points : roundTheBack(points, cx, cy, r)
+
     let area = 0
-    for (let i = 0; i < points.length; i += 1) {
-      const a = points[i]
-      const b = points[(i + 1) % points.length]
+    for (let i = 0; i < outline.length; i += 1) {
+      const a = outline[i]
+      const b = outline[(i + 1) % outline.length]
       area += a.x * b.y - b.x * a.y
     }
 
     rings.push({
-      d: points.map((p, i) => `${i === 0 ? 'M' : 'L'}${fmt(p.x)} ${fmt(p.y)}`).join('') + 'Z',
+      d: outline.map((p, i) => `${i === 0 ? 'M' : 'L'}${fmt(p.x)} ${fmt(p.y)}`).join('') + 'Z',
       area,
       wholeVisible: visibleCount === points.length,
     })
@@ -235,6 +241,51 @@ export function landPaths(
       .map((ring) => frameRect + ring.d),
     coast: coast.join(''),
   }
+}
+
+/** Hidden points move onto this circle, well outside the rim (in radii). */
+const BEHIND = 1.6
+/** Steps round that circle no wider than this, so no chord dips inside the rim. */
+const STEP = Math.PI / 8
+
+/**
+ * A ring with its hidden points laid on a circle outside the rim, at their
+ * own bearing from the centre, and consecutive hidden points joined by an
+ * arc of that circle (the shorter way) rather than a straight line.
+ */
+function roundTheBack(points: readonly ScreenPoint[], cx: number, cy: number, r: number): ScreenPoint[] {
+  const out: ScreenPoint[] = []
+  const radius = r * BEHIND
+  const at = (angle: number): ScreenPoint => ({ x: cx + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius, visible: false })
+  let lastAngle: number | null = null
+  for (const p of points) {
+    if (p.visible) {
+      out.push(p)
+      lastAngle = null
+      continue
+    }
+    const angle = Math.atan2(p.y - cy, p.x - cx)
+    if (lastAngle !== null) {
+      let delta = angle - lastAngle
+      while (delta > Math.PI) delta -= 2 * Math.PI
+      while (delta < -Math.PI) delta += 2 * Math.PI
+      const steps = Math.floor(Math.abs(delta) / STEP)
+      for (let k = 1; k <= steps; k += 1) out.push(at(lastAngle + (delta * k) / (steps + 1)))
+    }
+    out.push(at(angle))
+    lastAngle = angle
+  }
+  // The ring closes behind the world too: round the back from its last point to its first.
+  const first = points[0]
+  if (lastAngle !== null && first && !first.visible) {
+    const firstAngle = Math.atan2(first.y - cy, first.x - cx)
+    let delta = firstAngle - lastAngle
+    while (delta > Math.PI) delta -= 2 * Math.PI
+    while (delta < -Math.PI) delta += 2 * Math.PI
+    const steps = Math.floor(Math.abs(delta) / STEP)
+    for (let k = 1; k <= steps; k += 1) out.push(at(lastAngle + (delta * k) / (steps + 1)))
+  }
+  return out
 }
 
 /**

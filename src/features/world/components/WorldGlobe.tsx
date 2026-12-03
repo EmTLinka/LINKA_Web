@@ -34,7 +34,6 @@ type WorldGlobeProps = {
   atmosphere?: number
 }
 
-const EDGE_SEEDS = [7, 23, 41] as const
 
 /** Colours are read from theme tokens so the world and the UI share one palette. */
 const tone = (token: string, opacity = 1): CSSProperties => ({
@@ -94,56 +93,22 @@ export default function WorldGlobe({
           <stop offset="1" style={tone('mist-deep', 0.9)} />
         </radialGradient>
 
-        {blooms.map((bloom) => (
-          <radialGradient key={bloom.id} id={id(`wash-${svgId(bloom.id)}`)}>
-            <stop offset="0" stopColor={neighbourhoodGreen(bloom.depth)} stopOpacity="0.92" />
-            <stop offset="0.7" stopColor={neighbourhoodGreen(bloom.depth)} stopOpacity="0.62" />
-            <stop offset="1" stopColor={neighbourhoodGreen(bloom.depth)} stopOpacity="0" />
-          </radialGradient>
-        ))}
-
-        <radialGradient id={id('pool')}>
-          <stop offset="0" stopColor="#fff" />
-          <stop offset="0.55" stopColor="#fff" stopOpacity="0.88" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </radialGradient>
-
-        {/* Watercolor edges: a wandering outline, never a perfect circle. */}
-        {EDGE_SEEDS.map((seed, i) => (
-          <filter key={seed} id={id(`edge-${i}`)} x="-35%" y="-35%" width="170%" height="170%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="3" seed={seed} />
-            <feDisplacementMap in="SourceGraphic" scale="12" xChannelSelector="R" yChannelSelector="G" />
-            <feGaussianBlur stdDeviation="1.6" />
-          </filter>
-        ))}
-
         <filter id={id('pen')} x="-2%" y="-2%" width="104%" height="104%">
           <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="11" />
           <feDisplacementMap in="SourceGraphic" scale="1.6" xChannelSelector="R" yChannelSelector="G" />
         </filter>
 
-        <filter id={id('soft')} x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation={Math.max(6, r * 0.03)} />
-        </filter>
+        {/* The highlight's softness is in its gradient, not a blur: it stays soft while the globe turns. */}
+        <radialGradient id={id('shine')}>
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
+          <stop offset="0.55" stopColor="#ffffff" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+        </radialGradient>
 
         <clipPath id={id('sphere')}>
           <circle cx={cx} cy={cy} r={r} />
         </clipPath>
 
-        <mask id={id('reveal')} maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
-          <rect width={width} height={height} fill="#000" />
-          {blooms.map((bloom) => (
-            <g key={bloom.id} style={bloomMotion(bloom, 350)}>
-              <circle
-                cx={bloom.x}
-                cy={bloom.y}
-                r={bloom.r}
-                fill={url('pool')}
-                filter={fx(`edge-${bloom.variant}`)}
-              />
-            </g>
-          ))}
-        </mask>
       </defs>
 
       {/* Atmosphere: breathing so slowly it reads as air, not animation. */}
@@ -158,19 +123,13 @@ export default function WorldGlobe({
         {/* Untouched land: frosted into the glass, no line drawn. */}
         <LandFill land={land} fill="#ffffff" opacity={0.44} />
 
-        {/* Green around each Touch Point. Lighter circles are painted first, so a busier one covers them. */}
+        {/* Each coloured place, from this far away: a small green dot with a faint halo. */}
         {blooms.map((bloom) => (
           <g key={bloom.id} style={bloomMotion(bloom, 0)}>
-            <g filter={fx(`edge-${bloom.variant}`)}>
-              <circle cx={bloom.x} cy={bloom.y} r={bloom.r} fill={url(`wash-${svgId(bloom.id)}`)} />
-            </g>
+            <circle cx={bloom.x} cy={bloom.y} r={bloom.r * 2.4} fill={neighbourhoodGreen(bloom.depth)} opacity="0.16" />
+            <circle cx={bloom.x} cy={bloom.y} r={bloom.r} fill={neighbourhoodGreen(bloom.depth)} opacity="0.9" />
           </g>
         ))}
-
-        {/* A little meadow inside each touch. The coast is drawn over the green, so a country keeps its shape. */}
-        <g mask={url('reveal')}>
-          <LandFill land={land} fill="var(--color-meadow)" opacity={0.55} />
-        </g>
         <path
           d={land.coast}
           fill="none"
@@ -190,8 +149,7 @@ export default function WorldGlobe({
           rx={r * 0.36}
           ry={r * 0.13}
           transform={`rotate(-22 ${cx - r * 0.34} ${cy - r * 0.62})`}
-          fill="#ffffff"
-          filter={fx('soft')}
+          fill={url('shine')}
         />
       </g>
 
@@ -224,14 +182,6 @@ function LandFill({ land, fill, opacity }: { land: LandPaths; fill: string; opac
   )
 }
 
-/**
- * A bloom spreads from its own centre; closed, it is a speck and invisible.
- * The geography's mask trails the pigment slightly, so the land resolves
- * inside a wash that is already there rather than arriving with it.
- */
-function svgId(value: string): string {
-  return value.replace(/[^A-Za-z0-9_-]/g, '')
-}
 
 function bloomMotion(bloom: Bloom, delayMs: number): CSSProperties {
   return {
