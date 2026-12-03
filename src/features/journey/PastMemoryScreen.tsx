@@ -1065,9 +1065,14 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
 
       <div className="mt-4">
         <label className={cn('relative inline-flex', showProposeMap && 'flex w-full')}>
-          <LockIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+          {shared ? (
+            <OpenIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+          ) : (
+            <LockIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+          )}
+          {/* Public is the default and comes first; "only me" is one tap away. */}
           <select
-            value={showProposeMap ? (shared ? 'public' : 'private') : placeId && shared ? 'place' : 'private'}
+            value={shared ? 'public' : 'private'}
             onChange={(event) => setShared(event.target.value !== 'private')}
             aria-label={showProposeMap ? t.proposeReviewNote : t.onlyMe}
             className={cn(
@@ -1077,20 +1082,20 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
           >
             {showProposeMap ? (
               <>
-                <option value="private">{t.proposeOnlyMe}</option>
                 <option value="public">{t.proposePublic}</option>
+                <option value="private">{t.proposeOnlyMe}</option>
               </>
             ) : (
               <>
+                <option value="public">{t.onPlace}</option>
                 <option value="private">{t.onlyMe}</option>
-                {placeId && <option value="place">{t.onPlace}</option>}
               </>
             )}
           </select>
           <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
         </label>
         {showProposeMap && <p className="mt-2 text-[0.68rem] leading-relaxed text-graphite-soft">{t.proposeReviewNote}</p>}
-        {!showProposeMap && placeId && shared && <p className="mt-2 text-[0.68rem] leading-relaxed text-graphite-soft">{t.publicShowsAll}</p>}
+        {!showProposeMap && shared && <p className="mt-2 text-[0.68rem] leading-relaxed text-graphite-soft">{t.publicShowsAll}</p>}
       </div>
 
       {!existing && !showProposeMap && (
@@ -1184,6 +1189,16 @@ function ChevronIcon({ className }: { className?: string }) {
   return (
     <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 shrink-0 text-graphite-faint', className)}>
       <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** Shared: an open circle, the opposite of the lock. */
+function OpenIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className={cn('size-4 text-[#5f7a55]', className)}>
+      <circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M2.6 8h10.8M8 2.4c1.7 1.6 2.5 3.5 2.5 5.6S9.7 12 8 13.6M8 2.4C6.3 4 5.5 5.9 5.5 8s.8 4 2.5 5.6" fill="none" stroke="currentColor" strokeWidth="0.9" />
     </svg>
   )
 }
