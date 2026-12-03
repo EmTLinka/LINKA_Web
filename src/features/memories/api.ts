@@ -1,5 +1,6 @@
 import { onPrivateReset } from '@/data/store'
 import { preparePhoto, randomName, thumbPathOf } from '@/features/memories/photos'
+import type { ProposalKind } from '@/features/journey/proposalKind'
 import type { Mood } from '@/lib/i18n/journeyMessages'
 import { getSupabase, type LinkaSupabaseClient } from '@/lib/supabase'
 import type { Tables, TablesUpdate } from '@/types/database.types'
@@ -38,6 +39,7 @@ export type MemoryRecord = Pick<
   | 'updated_at'
   | 'kind'
   | 'place_label'
+  | 'proposal_kind'
   | 'remembered_on'
   | 'date_precision'
   | 'visibility'
@@ -253,6 +255,8 @@ export type PastMemoryInput = {
   mood: Mood | null
   /** A short private idea for the place. Empty is stored as null. */
   idea: string
+  /** Kind of a newly proposed place. Null for a place already on LINKA. */
+  proposalKind: ProposalKind | null
   visibility: 'private' | 'public'
 }
 
@@ -275,10 +279,12 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       note: string | null
       mood: Mood | null
       idea: string | null
+      proposal_kind: ProposalKind | null
       visibility?: MemoryVisibility
     } = {
       place_id: input.placeId,
       place_label: input.placeId ? null : input.placeLabel?.trim() || null,
+      proposal_kind: input.placeId ? null : input.proposalKind,
       remembered_on: input.rememberedOn,
       date_precision: input.precision,
       note: input.note.trim() || null,

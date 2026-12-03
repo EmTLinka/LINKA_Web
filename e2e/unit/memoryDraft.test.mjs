@@ -20,6 +20,7 @@ test('a draft needs a place, a date, a mood, words, or a photo', () => {
   assert.equal(memoryDraftHasContent({ ...empty, label: '   ' }), false)
   assert.equal(memoryDraftHasContent({ ...empty, photoCount: 1 }), true)
   assert.equal(memoryDraftHasContent({ ...empty, sendAnon: true }), true)
+  assert.equal(memoryDraftHasContent({ ...empty, proposalKind: 'lake' }), true)
 })
 
 test('a draft lasts 30 days from the last change', () => {
@@ -46,6 +47,10 @@ test('a stored draft keeps the words and drops an unknown mood or an old date', 
   assert.equal(parsed?.note, 'the gate')
   assert.equal(parsed?.mood, null)
   assert.equal(parsed?.placeId, 'place-1')
+  assert.equal(parsed?.proposalKind, null)
+  const withKind = parseMemoryDraft(JSON.stringify({ ...fresh, proposalKind: 'mountain' }), now)
+  assert.equal(withKind?.proposalKind, 'mountain')
+  assert.equal(parseMemoryDraft(JSON.stringify({ ...fresh, proposalKind: 'castle' }), now)?.proposalKind, null)
   assert.equal(parsed?.photoCount, 2)
   assert.equal(parseMemoryDraft(JSON.stringify({ ...fresh, updatedAt: now - MEMORY_DRAFT_TTL_MS }), now), null)
   assert.equal(parseMemoryDraft('{', now), null)

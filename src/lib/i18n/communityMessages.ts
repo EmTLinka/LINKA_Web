@@ -109,6 +109,21 @@ export type CommunityMessages = {
     proposeOnlyMe: string
     proposePublic: string
     proposeReviewNote: string
+    /** What kind of new place this memory proposes. */
+    proposeKindLabel: string
+    proposeKindPlaceholder: string
+    proposeKindNeeded: string
+    proposeKinds: {
+      shop: string
+      food: string
+      nature: string
+      lake: string
+      mountain: string
+      sea: string
+      onsen: string
+      town: string
+      other: string
+    }
     placeLabel: string
     placeSearch: string
     ownWords: string
@@ -289,6 +304,20 @@ const en: CommunityMessages = {
     proposeOnlyMe: 'Only me (send for review)',
     proposePublic: 'Public (send for review)',
     proposeReviewNote: 'Only me or public, it goes for review. It becomes a checkpoint after an admin adds it. Public shows your nickname only after that review.',
+    proposeKindLabel: 'Kind of place',
+    proposeKindPlaceholder: 'Choose one',
+    proposeKindNeeded: 'Choose what kind of place this is.',
+    proposeKinds: {
+      shop: 'Shop',
+      food: 'Food',
+      nature: 'Nature',
+      lake: 'Lake',
+      mountain: 'Mountain',
+      sea: 'Sea',
+      onsen: 'Hot spring',
+      town: 'Town',
+      other: 'Something else',
+    },
     placeLabel: 'Where',
     placeSearch: 'LINKA places',
     ownWords: 'Somewhere else',
@@ -446,6 +475,20 @@ const ja: CommunityMessages = {
     proposeOnlyMe: '自分だけ（審査に出す）',
     proposePublic: '公開（審査に出す）',
     proposeReviewNote: '自分だけでも公開でも、審査に出ます。チェックポイントになるのは、管理者が確認して追加したあとです。公開を選ぶと、そのあとニックネームが表示されます。',
+    proposeKindLabel: '種類',
+    proposeKindPlaceholder: '選んでください',
+    proposeKindNeeded: '種類を選んでください。',
+    proposeKinds: {
+      shop: 'お店',
+      food: '食事',
+      nature: '自然',
+      lake: '湖',
+      mountain: '山',
+      sea: '海',
+      onsen: '温泉',
+      town: 'まち',
+      other: 'その他',
+    },
     placeLabel: '場所',
     placeSearch: 'LINKAの場所',
     ownWords: 'ほかの場所',
@@ -603,6 +646,20 @@ const zhHans: CommunityMessages = {
     proposeOnlyMe: '仅自己 （送去审核）',
     proposePublic: '公开 （送去审核）',
     proposeReviewNote: '无论仅自己还是公开，都会送去审核。打卡点要等管理员确认并添加之后才会出现。选择公开的话，审核之后会显示昵称。',
+    proposeKindLabel: '类型',
+    proposeKindPlaceholder: '请选择',
+    proposeKindNeeded: '请选择地点的类型。',
+    proposeKinds: {
+      shop: '店铺',
+      food: '餐饮',
+      nature: '自然',
+      lake: '湖',
+      mountain: '山',
+      sea: '海',
+      onsen: '温泉',
+      town: '城镇',
+      other: '其他',
+    },
     placeLabel: '地点',
     placeSearch: 'LINKA 地点',
     ownWords: '其他地方',

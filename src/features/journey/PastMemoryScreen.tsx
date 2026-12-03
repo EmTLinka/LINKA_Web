@@ -8,6 +8,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import type { TrayPhoto } from '@/features/journal/components/PhotoTray'
 import { readPhotoMetadata } from '@/features/journal/photoMetadata'
 import { checkpointSequences, type Checkpoint, type SequenceCandidate } from '@/features/journey/checkpointOrder'
+import { PROPOSAL_KINDS, proposalKindOf, type ProposalKind } from '@/features/journey/proposalKind'
 import { proposalAnchor } from '@/features/journey/proposalPin'
 import { submitSuggestion } from '@/features/community/api'
 import SadoSketch from '@/features/community/components/SadoSketch'
@@ -165,6 +166,9 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     if (place?.kind === 'destination') setPlaceId(place.id)
   }
   const [label, setLabel] = useState(existing?.place_label ?? initialDraft?.label ?? '')
+  const [proposalKind, setProposalKind] = useState<ProposalKind | null>(
+    proposalKindOf(existing?.proposal_kind) ?? initialDraft?.proposalKind ?? null,
+  )
   const [query, setQuery] = useState('')
   const [precision, setPrecision] = useState<Precision>((existing?.date_precision as Precision | undefined) ?? initialDraft?.precision ?? 'day')
   const [date, setDate] = useState(existing?.remembered_on ?? initialDraft?.date ?? '')
@@ -185,6 +189,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   const [state, setState] = useState<'idle' | 'saving' | 'uploading' | 'failed'>('idle')
   const [uploaded, setUploaded] = useState(0)
   const [whereError, setWhereError] = useState(false)
+  const [kindError, setKindError] = useState(false)
   const libraryRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const dateRef = useRef<HTMLInputElement>(null)
@@ -221,7 +226,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     restored: resumed,
     settled: photosReady && (resumed || !fromPage || index !== undefined),
     pause: savedAway,
-    fields: { placeId, label, precision, date, mood, note, idea, sendAnon, shared },
+    fields: { placeId, label, proposalKind, precision, date, mood, note, idea, sendAnon, shared },
     photos: photos.map((photo) => photo.file),
   })
 
@@ -398,7 +403,14 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
       document.getElementById('past-where')?.scrollIntoView({ block: 'center' })
       return
     }
+    if (!placeId && !proposalKind) {
+      setKindError(true)
+      setPlaceOpen(true)
+      document.getElementById('past-kind')?.scrollIntoView({ block: 'center' })
+      return
+    }
     setWhereError(false)
+    setKindError(false)
     setState('saving')
     try {
       let memory = await savePastMemory(existing, {
@@ -409,6 +421,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
         note,
         mood,
         idea,
+        proposalKind: placeId ? null : proposalKind,
         visibility: shared && (placeId || showProposeMap) ? 'public' : 'private',
       })
       // The entry is a memory now. Keep the draft from being rewritten while the
@@ -439,7 +452,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
           // on this device, so a later visit can still send them.
           try {
             await writeMemoryDraftPhotos(user.id, failedPhotos)
-            writeMemoryDraftText(user.id, { placeId, label, precision, date, mood, note, idea, sendAnon, shared }, failedPhotos.length)
+            writeMemoryDraftText(user.id, { placeId, label, proposalKind, precision, date, mood, note, idea, sendAnon, shared }, failedPhotos.length)
           } catch {
             // The memory itself is saved. The next page says the photographs did not all upload.
           }
@@ -481,6 +494,26 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   }
 
   const field = 'block w-full rounded-xl bg-white px-3.5 py-3 text-[16px] font-light text-graphite outline-none ring-1 ring-graphite/12 placeholder:text-graphite-faint focus:ring-graphite/30'
+  const kindField = (
+    <label id="past-kind" className="mt-4 block text-[0.72rem] text-graphite-soft">
+      {t.proposeKindLabel}
+      <select
+        value={proposalKind ?? ''}
+        onChange={(event) => {
+          setProposalKind(proposalKindOf(event.target.value))
+          setKindError(false)
+        }}
+        aria-invalid={kindError}
+        className={cn(field, 'mt-2', kindError && 'ring-[#a0442c]/60')}
+      >
+        <option value="">{t.proposeKindPlaceholder}</option>
+        {PROPOSAL_KINDS.map((kind) => (
+          <option key={kind} value={kind}>{t.proposeKinds[kind]}</option>
+        ))}
+      </select>
+      {kindError && <p role="alert" className="mt-2 text-[0.72rem] text-[#a0442c]">{t.proposeKindNeeded}</p>}
+    </label>
+  )
   const busy = state === 'saving' || state === 'uploading'
   const placeName = chosen?.name || label.trim()
   const shown = shownDate(date, precision, locale)
@@ -700,6 +733,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                     className={cn(field, 'mt-2', whereError && 'ring-[#a0442c]/60')}
                   />
                 </label>
+                {kindField}
               </>
             ) : (
               <>
@@ -730,21 +764,24 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                 </ul>
                 {query.trim() && matches.length === 0 && <p className="mt-2 text-[0.66rem] text-graphite-faint">{f.noMatch}</p>}
                 {existing ? (
-                  <label className="mt-4 block text-[0.72rem] text-graphite-soft">
-                    {t.ownWords}
-                    <input
-                      value={label}
-                      onChange={(e) => {
-                        setLabel(e.target.value)
-                        setWhereError(false)
-                        forgetPhotoPlace()
-                      }}
-                      maxLength={120}
-                      placeholder={t.ownWordsPlaceholder}
-                      aria-invalid={whereError}
-                      className={cn(field, 'mt-2', whereError && 'ring-[#a0442c]/60')}
-                    />
-                  </label>
+                  <>
+                    <label className="mt-4 block text-[0.72rem] text-graphite-soft">
+                      {t.ownWords}
+                      <input
+                        value={label}
+                        onChange={(e) => {
+                          setLabel(e.target.value)
+                          setWhereError(false)
+                          forgetPhotoPlace()
+                        }}
+                        maxLength={120}
+                        placeholder={t.ownWordsPlaceholder}
+                        aria-invalid={whereError}
+                        className={cn(field, 'mt-2', whereError && 'ring-[#a0442c]/60')}
+                      />
+                    </label>
+                    {(label.trim() || proposalKind) && kindField}
+                  </>
                 ) : (
                   <button
                     type="button"
