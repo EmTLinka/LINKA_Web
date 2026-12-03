@@ -118,7 +118,7 @@ export default function PlaceSheet({
           <div className="relative aspect-[16/10]">
             <PlaceHero hero={place.hero} priority={heroPriority} tabIndex={tabIndex} fill />
           </div>
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/60 to-transparent px-4 pb-4 pt-20">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/40 to-transparent px-4 pb-4 pt-14">
             <PlaceIdentity place={place} visitedOn={visitedOn} locale={locale} onPhoto fallbacks={fallbacks} />
           </div>
         </div>
@@ -141,6 +141,7 @@ export default function PlaceSheet({
         {!(place.hero && placeId) && (
           <PlaceIdentity place={place} visitedOn={visitedOn} locale={locale} fallbacks={fallbacks} />
         )}
+        {place.hero && placeId && <PlaceAbout place={place} fallbacks={fallbacks} />}
 
         {children}
 
@@ -328,17 +329,28 @@ function PlaceIdentity({
         </span>
         {place.locality && <span>· {place.locality}</span>}
       </p>
+      {/* On a photograph only the name and the visit: a long introduction ran up into the credit. */}
+      {!onPhoto && <PlaceAbout place={place} fallbacks={fallbacks} />}
+    </div>
+  )
+}
+
+/** The place's introduction (and which language it is in, when not the reader's). */
+function PlaceAbout({ place, fallbacks }: { place: SheetPlace; fallbacks: readonly Locale[] }) {
+  const copy = useMessages()
+  return (
+    <>
       {fallbacks.length > 0 && (
-        <p className={cn('mt-3 text-[0.62rem] leading-snug tracking-[0.03em]', onPhoto ? 'text-white/70' : 'text-graphite-faint')}>
+        <p className="mt-3 text-[0.62rem] leading-snug tracking-[0.03em] text-graphite-faint">
           {copy.place.fallback(fallbacks.map((l) => copy.language.names[l]).join(' / '))}
         </p>
       )}
       {place.summary && (
-        <p lang={HTML_LANG[place.summary.locale]} className={cn('mt-2 text-[0.86rem] font-light leading-relaxed tracking-[0.02em]', body)}>
+        <p lang={HTML_LANG[place.summary.locale]} className="mt-2 text-[0.86rem] font-light leading-relaxed tracking-[0.02em] text-graphite">
           {place.summary.text}
         </p>
       )}
-    </div>
+    </>
   )
 }
 
