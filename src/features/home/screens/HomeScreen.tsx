@@ -130,7 +130,8 @@ function useMemoryPins(onLocalMap: boolean): MemoryPinData[] {
       const cover =
         withPhoto.memory_photos.find((photo) => photo.id === withPhoto.cover_photo_id) ?? withPhoto.memory_photos[0] ?? null
       const visibility: MemoryPinData['visibility'] = list.every((memory) => memory.visibility === 'public') ? 'public' : 'private'
-      return [{ place, cover, count: list.length, visibility }]
+      const photoCount = list.reduce((sum, memory) => sum + memory.memory_photos.length, 0)
+      return [{ place, cover, count: list.length, photoCount, visibility }]
     })
   }, [memories.data, index, visitDates])
 
@@ -139,12 +140,13 @@ function useMemoryPins(onLocalMap: boolean): MemoryPinData[] {
 
   return useMemo(
     () =>
-      grouped.map(({ place, cover, count, visibility }) => ({
+      grouped.map(({ place, cover, count, photoCount, visibility }) => ({
         placeId: place.id,
         lat: place.lat,
         lng: place.lng,
         name: place.name,
         count,
+        photoCount,
         visibility,
         photo: cover ? (urls[thumbPathOf(cover.storage_path)] ?? urls[cover.storage_path] ?? null) : null,
       })),

@@ -717,6 +717,7 @@ export default function MyWorld({
               key={pin.placeId}
               pin={pin}
               at={at}
+              side={printSide(labelSides.get(pin.placeId), at.x, width)}
               shown={isResolved}
               selected={openMemoryPlaceId === pin.placeId}
               label={`${copy.a11y.memoryPin(pin.name, pin.count)}, ${pin.visibility === 'public' ? copy.memoryMap.published : copy.memoryMap.onlyMe}`}
@@ -920,4 +921,12 @@ function stageLabel(location: ReturnType<typeof locate>, isQuiet: boolean, copy:
   }
   if (location.level === 2) return copy.a11y.localMap(location.area.name, location.area.nameLatin)
   return isQuiet ? copy.a11y.quietWorld : copy.a11y.world
+}
+
+/** A memory's print rests away from the place's name, and never off the screen's edge. */
+function printSide(labelSide: string | undefined, x: number, width: number): 'left' | 'right' {
+  const room = 64
+  if (x + room > width) return 'left'
+  if (x - room < 0) return 'right'
+  return labelSide === 'right' ? 'left' : 'right'
 }

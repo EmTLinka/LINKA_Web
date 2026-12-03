@@ -28,6 +28,10 @@ const LEAF = '#5d6e59'
 const LEAF_WASH = '#c6d5c2'
 /** 朱鷺色 — the pale pink of a toki's wing. */
 const TOKI = '#efc2b1'
+/** 水浅葱 — the cool, watery outer edge of an ink wash. */
+const MIST = '#b9d3d6'
+/** 刈安 — the warm light at the heart of a wash, where the place itself is. */
+const SUN = '#f2dc96'
 /** A warm grey for the untouched sea's edge: the shape of the water, without its colour. */
 const SHORE = '#d8d3ca'
 
@@ -100,9 +104,10 @@ export default function LocalMap({
           </filter>
           {EDGE_SEEDS.map((seed, i) => (
             <filter key={seed} id={id(`edge-${i}`)} x="-35%" y="-35%" width="170%" height="170%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.024" numOctaves="3" seed={seed} />
-              <feDisplacementMap in="SourceGraphic" scale="26" xChannelSelector="R" yChannelSelector="G" />
-              <feGaussianBlur stdDeviation="1.4" />
+              <feTurbulence type="fractalNoise" baseFrequency="0.017" numOctaves="3" seed={seed} />
+              {/* Ink spreading on damp paper: an uneven edge that bleeds a little. */}
+              <feDisplacementMap in="SourceGraphic" scale="42" xChannelSelector="R" yChannelSelector="G" />
+              <feGaussianBlur stdDeviation="3.2" />
             </filter>
           ))}
 
@@ -116,10 +121,17 @@ export default function LocalMap({
             <stop offset="0.62" stopColor="#000" stopOpacity="0.92" />
             <stop offset="1" stopColor="#000" stopOpacity="0" />
           </radialGradient>
+          {/* Leaf green at the centre, thinning to a cool blue edge — like ink in water. */}
           <radialGradient id={id('wash')}>
-            <stop offset="0" stopColor={LEAF_WASH} stopOpacity="0.78" />
-            <stop offset="0.7" stopColor={LEAF_WASH} stopOpacity="0.46" />
-            <stop offset="1" stopColor={LEAF_WASH} stopOpacity="0" />
+            <stop offset="0" stopColor={LEAF_WASH} stopOpacity="0.9" />
+            <stop offset="0.45" stopColor={LEAF_WASH} stopOpacity="0.68" />
+            <stop offset="0.78" stopColor={MIST} stopOpacity="0.5" />
+            <stop offset="1" stopColor={MIST} stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={id('glow')}>
+            <stop offset="0" stopColor={SUN} stopOpacity="0.85" />
+            <stop offset="0.55" stopColor={SUN} stopOpacity="0.42" />
+            <stop offset="1" stopColor={SUN} stopOpacity="0" />
           </radialGradient>
 
           <clipPath id={id('land')}>
@@ -171,6 +183,8 @@ export default function LocalMap({
                   fill={url('wash')}
                   filter={fx(`edge-${pocket.variant}`)}
                 />
+                {/* The warm light where the place itself is. */}
+                <circle cx={pocket.x} cy={pocket.y} r={reach * 0.42} fill={url('glow')} filter={fx('bleed')} />
               </g>
             ))}
           </g>
