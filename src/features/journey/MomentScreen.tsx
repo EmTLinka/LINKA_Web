@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { GRAIN, SketchCover, Stamp, Tape } from '@/components/notebook/Notebook'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import LoadFailed from '@/components/ui/LoadFailed'
 import { memoryRemoved, memorySaved, type JourneyEntry } from '@/data/journey'
 import { useAuth } from '@/features/auth/useAuth'
@@ -212,22 +213,19 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
           <Link to={`/moments/${entry.id}/edit`} className="flex min-h-12 items-center justify-center rounded-full text-[0.84rem] text-graphite ring-1 ring-graphite/20">
             {cc.diary.edit}
           </Link>
-          {deleting === 'confirm' || deleting === 'busy' ? (
-            <div className="mt-2 rounded-xl bg-white/75 p-4 ring-1 ring-graphite/10">
-              <p className="text-[0.8rem] text-graphite">{cc.diary.deleteConfirm}</p>
-              <div className="mt-3 flex gap-2">
-                <button type="button" disabled={deleting === 'busy'} onClick={() => void remove()} className="min-h-11 rounded-full bg-[#a0442c] px-4 text-[0.78rem] text-white disabled:opacity-50">
-                  {deleting === 'busy' ? cc.diary.deleting : cc.diary.delete}
-                </button>
-                <button type="button" onClick={() => setDeleting('idle')} className="min-h-11 rounded-full px-4 text-[0.78rem] text-graphite ring-1 ring-graphite/20">
-                  {cc.pastForm.cancel}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setDeleting('confirm')} className="min-h-11 text-[0.74rem] text-[#a0442c]/85 underline decoration-[#a0442c]/25 underline-offset-4">
-              {cc.diary.delete}
-            </button>
+          <button type="button" onClick={() => setDeleting('confirm')} className="min-h-11 text-[0.74rem] text-[#a0442c]/85 underline decoration-[#a0442c]/25 underline-offset-4">
+            {cc.diary.delete}
+          </button>
+          {(deleting === 'confirm' || deleting === 'busy') && (
+            <ConfirmDialog
+              message={cc.diary.deleteConfirm}
+              confirmLabel={cc.diary.delete}
+              busyLabel={cc.diary.deleting}
+              cancelLabel={cc.pastForm.cancel}
+              busy={deleting === 'busy'}
+              onConfirm={() => void remove()}
+              onCancel={() => setDeleting('idle')}
+            />
           )}
           {deleting === 'failed' && <p role="alert" className="text-center text-[0.7rem] text-[#a0442c]">{cc.diary.deleteFailed}</p>}
         </div>

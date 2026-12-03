@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import LanguageSwitcher from '@/components/ui/LanguageSwitcher'
 import LoadFailed from '@/components/ui/LoadFailed'
 import { entryDate, memoryRemoved, memorySaved, type JourneyEntry } from '@/data/journey'
@@ -388,32 +389,29 @@ function MomentRow({ entry, locale, photos }: { entry: JourneyEntry; locale: Loc
       {hasPhotos && <RowPrint srcs={photos} />}
       </Link>
 
-      {deleting === 'confirm' || deleting === 'busy' ? (
-        <div className="mt-3 rounded-xl bg-white/80 p-3.5 ring-1 ring-graphite/10">
-          <p className="text-[0.8rem] text-graphite">{entry.kind === 'past' ? cc.diary.deleteConfirm : cc.diary.clearConfirm}</p>
-          <div className="mt-3 flex gap-2">
-            <button type="button" disabled={deleting === 'busy'} onClick={() => void remove()} className="min-h-10 rounded-full bg-[#a0442c] px-4 text-[0.78rem] text-white disabled:opacity-50">
-              {deleting === 'busy' ? cc.diary.deleting : cc.diary.remove}
-            </button>
-            <button type="button" onClick={() => setDeleting('idle')} className="min-h-10 rounded-full px-4 text-[0.78rem] text-graphite ring-1 ring-graphite/20">
-              {cc.pastForm.cancel}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[0.86rem]">
-          {written ? (
-            <TextLink to={writeHref}>{cc.diary.edit}</TextLink>
-          ) : (
-            <TextLink to={writeHref}>{cc.diary.writeMemory}</TextLink>
-          )}
-          {mapHref && <TextLink to={mapHref}>{cc.diary.seeMap}</TextLink>}
-          {(entry.kind === 'past' || written || hasPhotos) && (
-            <button type="button" onClick={() => setDeleting('confirm')} className="text-[#c4564a] underline decoration-[#c4564a]/40 underline-offset-4">
-              {cc.diary.remove}
-            </button>
-          )}
-        </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[0.86rem]">
+        {written ? (
+          <TextLink to={writeHref}>{cc.diary.edit}</TextLink>
+        ) : (
+          <TextLink to={writeHref}>{cc.diary.writeMemory}</TextLink>
+        )}
+        {mapHref && <TextLink to={mapHref}>{cc.diary.seeMap}</TextLink>}
+        {(entry.kind === 'past' || written || hasPhotos) && (
+          <button type="button" onClick={() => setDeleting('confirm')} className="text-[#c4564a] underline decoration-[#c4564a]/40 underline-offset-4">
+            {cc.diary.remove}
+          </button>
+        )}
+      </div>
+      {(deleting === 'confirm' || deleting === 'busy') && (
+        <ConfirmDialog
+          message={entry.kind === 'past' ? cc.diary.deleteConfirm : cc.diary.clearConfirm}
+          confirmLabel={cc.diary.remove}
+          busyLabel={cc.diary.deleting}
+          cancelLabel={cc.pastForm.cancel}
+          busy={deleting === 'busy'}
+          onConfirm={() => void remove()}
+          onCancel={() => setDeleting('idle')}
+        />
       )}
       {deleting === 'failed' && <p role="alert" className="mt-2 text-[0.72rem] text-[#a0442c]">{cc.diary.deleteFailed}</p>}
 

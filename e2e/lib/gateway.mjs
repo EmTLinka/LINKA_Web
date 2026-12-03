@@ -151,6 +151,23 @@ export function startGateway() {
       return send(res, 403, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' })
     }
 
+    // Listing a folder (deleting a memory removes everything under m/<memory id>/).
+    const listing = url.pathname.match(/^\/storage\/v1\/object\/list\/(memory-photos|suggestion-photos)$/)
+    if (listing && req.method === 'POST') {
+      const claims = claimsOf(req)
+      if (!claims?.sub) return send(res, 401, { message: 'unauthorized' })
+      const files = listing[1] === 'memory-photos' ? memoryFiles : suggestionFiles
+      const { prefix = '', limit = 100, offset = 0 } = JSON.parse(raw.toString() || '{}')
+      const folder = prefix.replace(/\/$/, '')
+      const [root, second] = folder.split('/')
+      const mine = root === claims.sub ||
+        (listing[1] === 'memory-photos' && root === 'm' && /^[0-9a-f-]{36}$/.test(second ?? '') &&
+          sql(`select exists (select 1 from memories where id = '${second}' and user_id = '${claims.sub}')`) === 't')
+      if (!mine) return send(res, 200, [])
+      const names = [...files.keys()].filter((key) => key.startsWith(`${folder}/`)).map((key) => key.slice(folder.length + 1)).filter((name) => !name.includes('/'))
+      return send(res, 200, names.slice(offset, offset + limit).map((name) => ({ name, id: `${folder}/${name}`, metadata: {} })))
+    }
+
     const storage = url.pathname.match(/^\/storage\/v1\/object\/(sign\/)?(memory-photos|suggestion-photos)\/?(.*)$/)
     if (storage) {
       const [, signed, bucket, rest] = storage
