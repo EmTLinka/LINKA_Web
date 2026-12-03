@@ -42,6 +42,7 @@ import { useCamera } from '@/features/world/useCamera'
 import { useFlightLayer } from '@/features/world/useFlightLayer'
 import { useWorldSelection } from '@/features/world/useWorldSelection'
 import { useElementSize } from '@/hooks/useElementSize'
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { cn } from '@/lib/cn'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 import { useMessages } from '@/lib/i18n/useMessages'
@@ -500,6 +501,44 @@ export default function MyWorld({
   useEffect(() => () => cancelAnimationFrame(glide.current), [])
 
   const canTurn = location.level === 0 && !moving && width > 0
+
+  // Left alone, the globe turns slowly on its own (west to east, as the earth
+  // does); a hand on it stops that, and it starts again a few seconds after.
+  // Not for people who ask for less motion.
+  const reducedMotion = usePrefersReducedMotion()
+  const restUntil = useRef(0)
+  const [spinning, setSpinning] = useState(false)
+  useEffect(() => {
+    if (!canTurn || reducedMotion) return
+    let frame = 0
+    let last = performance.now()
+    let shown = false
+    const step = (now: number) => {
+      const dt = Math.min(64, now - last)
+      last = now
+      const free = !drag.current && now >= restUntil.current
+      if (free !== shown) {
+        shown = free
+        setSpinning(free)
+      }
+      if (free) {
+        // About 6° a second: once round in a minute.
+        setTurn((current) => {
+          const base = current ?? { lng0: worldFrame.lng0, lat0: worldFrame.lat0 }
+          // The facing longitude falls, so the land moves left to right, as the earth turns.
+          return { lng0: base.lng0 - dt * 0.006, lat0: base.lat0 }
+        })
+      }
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => {
+      cancelAnimationFrame(frame)
+      setSpinning(false)
+    }
+    // worldFrame's start only seeds the first turn; it follows turn after that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canTurn, reducedMotion])
   /** Degrees of the globe under one pixel of finger, near its centre. */
   const degreesPerPx = () => 180 / Math.PI / Math.max(1, worldFrame.r)
   const clampLat = (lat: number) => Math.max(-70, Math.min(80, lat))
@@ -507,6 +546,7 @@ export default function MyWorld({
   function startTurn(event: PointerEvent<HTMLDivElement>) {
     if (!canTurn || event.button !== 0) return
     cancelAnimationFrame(glide.current)
+    restUntil.current = Number.POSITIVE_INFINITY
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, lng0: worldFrame.lng0, lat0: worldFrame.lat0, moved: false, vx: 0, vy: 0, t: performance.now(), lastLng: worldFrame.lng0, lastLat: worldFrame.lat0 }
   }
 
@@ -538,6 +578,8 @@ export default function MyWorld({
     const d = drag.current
     if (!d || d.id !== event.pointerId) return
     drag.current = null
+    // The slow turn comes back a little after the hand leaves.
+    restUntil.current = performance.now() + 2600
     if (!d.moved) return
     swallowClick.current = true
     // Let go: the globe keeps turning a little and slows to rest.
@@ -646,7 +688,7 @@ export default function MyWorld({
           {view && land && (
             <div className="absolute inset-0" style={{ opacity: globeOpacity }}>
               <WorldGlobe
-                moving={moving || turning}
+                moving={moving || turning || spinning}
                 width={width}
                 height={height}
                 frame={view}
