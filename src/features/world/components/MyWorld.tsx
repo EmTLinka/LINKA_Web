@@ -522,11 +522,11 @@ export default function MyWorld({
         setSpinning(free)
       }
       if (free) {
-        // About 6° a second: once round in a minute.
+        // About 2.5° a second: once round in about two and a half minutes.
         setTurn((current) => {
           const base = current ?? { lng0: worldFrame.lng0, lat0: worldFrame.lat0 }
           // The facing longitude falls, so the land moves left to right, as the earth turns.
-          return { lng0: base.lng0 - dt * 0.006, lat0: base.lat0 }
+          return { lng0: base.lng0 - dt * 0.0025, lat0: base.lat0 }
         })
       }
       frame = requestAnimationFrame(step)
