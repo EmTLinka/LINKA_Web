@@ -281,6 +281,48 @@ export function SuggestionPostcard({
   )
 }
 
+/**
+ * One suggestion as a compact row: its photo (or a drawn cover) small on the
+ * left, and beside it the name, where, a line or two of why, its stage and
+ * 行ってみたい. Several fit on a phone's screen at once.
+ */
+export function SuggestionRow({
+  suggestion,
+  supported,
+  own,
+  index = 0,
+}: {
+  suggestion: PublicSuggestionRow
+  supported: boolean
+  own: boolean
+  index?: number
+}) {
+  const cc = useCommunityMessages()
+  const { locale } = useLocale()
+  const href = `/community/suggestions/${suggestion.id}`
+  return (
+    <article className="flex gap-3.5 rounded-xl bg-white/70 p-3 ring-1 ring-graphite/[0.07]">
+      <Link to={href} className="block w-[5.5rem] shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-graphite/30">
+        <CommunityPicture path={suggestion.cover_path} name={suggestion.name} seed={index} tilt={[-1.4, 1.1, -0.6, 1.3][index % 4]} ratio="1 / 1" sizes="88px" />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <Link to={href} className="block outline-none focus-visible:ring-2 focus-visible:ring-graphite/30">
+          <p className="truncate text-[0.56rem] uppercase tracking-[0.18em] text-graphite-soft">
+            {suggestion.public_area}
+            {suggestion.opened_at && <span className="tabular-nums normal-case tracking-[0.04em] text-graphite-faint"> · {formatCalendarDate(suggestion.opened_at, locale)}</span>}
+          </p>
+          <h3 lang="ja" className="mt-0.5 truncate text-[0.98rem] font-light tracking-[0.06em] text-graphite">{suggestion.name}</h3>
+          {suggestion.public_reason && <p className="mt-1 line-clamp-2 text-[0.72rem] font-light leading-relaxed text-graphite-soft">{suggestion.public_reason}</p>}
+        </Link>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <span className="text-[0.6rem] tracking-[0.06em] text-graphite-faint">{cc.stageShort[stageOf(suggestion.status)]}</span>
+          <SupportAction suggestion={suggestion} supported={supported} own={own} size="sm" />
+        </div>
+      </div>
+    </article>
+  )
+}
+
 /** A small postcard for a row that scrolls sideways. */
 export function SuggestionTile({ suggestion, index = 0 }: { suggestion: PublicSuggestionRow; index?: number }) {
   return (

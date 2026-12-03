@@ -527,9 +527,9 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
       // A photo that could not be added can be added again on the page itself, which says so.
       const asked = shared && (placeId || showProposeMap) ? 'public' : 'private'
       const shareSkipped = memory.visibility !== asked
-      // A new place on the map is sent for review, with the mark when there is one.
-      // The idea they wrote is the reason a reviewer reads; without one, a short
-      // fallback is used. Public shows the nickname; only-me stays anonymous.
+      // A new place on the map is sent as a suggestion, with the mark when there is one.
+      // Its reason is their idea for the place, else their own words about it,
+      // else a short fallback. Public shows the nickname; only-me stays anonymous.
       // An idea for a place already chosen is sent only when they ask, and only anonymously.
       let suggestionSkipped = false
       const ideaText = idea.trim()
@@ -538,7 +538,8 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
           const suggestionId = await submitSuggestion({
             name: label.trim(),
             area: label.trim(),
-            reason: ideaText || t.proposeReasonFallback,
+            // Why go: their idea for the place, else what they wrote about it there.
+            reason: ideaText || note.trim().slice(0, 2000) || t.proposeReasonFallback,
             referenceUrl: null,
             point: pinPoint ? { lng: pinPoint.lng, lat: pinPoint.lat } : null,
             attribution: shared ? 'nickname' : 'anonymous',

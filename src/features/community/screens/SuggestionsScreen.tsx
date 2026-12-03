@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import LoadFailed from '@/components/ui/LoadFailed'
 import { useCommunityList, useMySupports, useMySuggestionIds } from '@/data/community'
-import { SuggestionPostcard } from '@/features/community/components/CommunityCard'
+import { SuggestionRow } from '@/features/community/components/CommunityCard'
 import CommunityFrame from '@/features/community/components/CommunityFrame'
 import { cn } from '@/lib/cn'
 import { STAGES, stageOf, type Stage } from '@/lib/i18n/communityMessages'
@@ -63,10 +63,10 @@ export default function SuggestionsScreen() {
         <p className="mx-5 mt-12 text-center text-[0.8rem] font-light text-graphite-soft">{list.data.length === 0 ? cc.hub.empty : cc.hub.emptyFilter}</p>
       )}
 
-      <ol className="mt-9 grid gap-14 px-5 sm:grid-cols-2 sm:gap-10 sm:px-8">
+      <ol className="mt-6 grid gap-2.5 px-5 sm:grid-cols-2 sm:px-8">
         {shown.map((s, i) => (
           <li key={s.id}>
-            <SuggestionPostcard suggestion={s} supported={supports.ids.has(s.id)} own={mine.has(s.id)} index={i} priority={i === 0} />
+            <SuggestionRow suggestion={s} supported={supports.ids.has(s.id)} own={mine.has(s.id)} index={i} />
           </li>
         ))}
       </ol>

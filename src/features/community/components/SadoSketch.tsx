@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn'
 export type SketchPin =
   | { id: string; kind: 'verified'; lng: number; lat: number }
   | { id: string; kind: 'past'; lng: number; lat: number; photo?: string }
-  | { id: string; kind: 'suggested'; lng: number; lat: number; label?: string }
+  | { id: string; kind: 'suggested'; lng: number; lat: number; label?: string; photo?: string }
   | { id: string; kind: 'published'; lng: number; lat: number; label?: string }
 
 /** The coast as one path, built on first use. */
@@ -116,7 +116,23 @@ export default function SadoSketch({
           return (
             <g key={pin.id} transform={`translate(${x} ${y})`} {...link}>
               {target}
-              <path d="M-5.6 0.4a5.6 5.4 0 1 0 1.8 -4.2" fill="none" stroke="#a4543a" strokeWidth="1.1" strokeLinecap="round" opacity="0.85" />
+              {/* Its public photo, small, inside the ring. */}
+              {pin.photo && (
+                <>
+                  <clipPath id={`sk-photo-${pin.id}`}>
+                    <circle r="6.4" />
+                  </clipPath>
+                  <image href={pin.photo} x="-6.4" y="-6.4" width="12.8" height="12.8" preserveAspectRatio="xMidYMid slice" clipPath={`url(#sk-photo-${pin.id})`} />
+                </>
+              )}
+              <path
+                d={pin.photo ? 'M-7.4 0.5a7.4 7.2 0 1 0 2.4 -5.6' : 'M-5.6 0.4a5.6 5.4 0 1 0 1.8 -4.2'}
+                fill="none"
+                stroke="#a4543a"
+                strokeWidth="1.1"
+                strokeLinecap="round"
+                opacity="0.85"
+              />
               {name}
             </g>
           )
