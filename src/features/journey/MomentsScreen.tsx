@@ -17,7 +17,7 @@ import { useLocale } from '@/lib/i18n/LocaleContext'
 import type { Locale } from '@/lib/i18n/locale'
 import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
 import { useMessages } from '@/lib/i18n/useMessages'
-import { PastMemoryScreen } from '@/routes/lazyScreens'
+import { MomentScreen, PastMemoryScreen } from '@/routes/lazyScreens'
 
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -248,6 +248,13 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
 
   return (
     <article className="pt-7">
+      <Link
+        to={`/moments/${entry.id}`}
+        onPointerEnter={MomentScreen.warm}
+        onTouchStart={MomentScreen.warm}
+        onFocus={MomentScreen.warm}
+        className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-graphite/30"
+      >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         {date && <h2 className="text-[1.45rem] font-light leading-none tracking-[0.02em] text-graphite">{date}</h2>}
         <p lang="ja" className="flex min-w-0 items-center gap-1 text-[1.02rem] text-graphite">
@@ -280,6 +287,7 @@ function MomentRow({ entry, locale }: { entry: JourneyEntry; locale: Locale }) {
         )}
         {memory?.mood && <Mood mood={memory.mood} label={copy.memory.moods[memory.mood]} />}
       </div>
+      </Link>
 
       {deleting === 'confirm' || deleting === 'busy' ? (
         <div className="mt-3 rounded-xl bg-white/80 p-3.5 ring-1 ring-graphite/10">

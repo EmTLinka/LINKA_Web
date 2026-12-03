@@ -10,7 +10,7 @@ import { readPhotoMetadata } from '@/features/journal/photoMetadata'
 import { checkpointSequences, type Checkpoint, type SequenceCandidate } from '@/features/journey/checkpointOrder'
 import { PROPOSAL_KINDS, proposalKindOf, type ProposalKind } from '@/features/journey/proposalKind'
 import { proposalAnchor } from '@/features/journey/proposalPin'
-import { submitSuggestion } from '@/features/community/api'
+import { submitSuggestion, fetchSuggestionPoint } from '@/features/community/api'
 import SadoSketch from '@/features/community/components/SadoSketch'
 import { pointOnSketch } from '@/features/community/components/sketchProjection'
 import SignInGate from '@/features/journey/SignInGate'
@@ -174,17 +174,21 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   const [date, setDate] = useState(existing?.remembered_on ?? initialDraft?.date ?? '')
   const [mood, setMood] = useState<Mood | null>(existing?.mood ?? initialDraft?.mood ?? null)
   const [note, setNote] = useState(existing?.note ?? initialDraft?.note ?? '')
-  const [placeOpen, setPlaceOpen] = useState(false)
-  /** The place list is the default. The map replaces it only while proposing. */
-  const [proposing, setProposing] = useState(!existing && Boolean(initialDraft?.label?.trim()) && !initialDraft?.placeId)
-  /** `undefined` follows a photo on the island; `null` is a mark they cleared. */
-  const [pin, setPin] = useState<{ lng: number; lat: number } | null | undefined>(undefined)
+  const [placeOpen, setPlaceOpen] = useState(Boolean(existing && !existing.place_id))
+  /** The place list is the default. The map replaces it while proposing, including when editing a place that is not on LINKA yet. */
+  const [proposing, setProposing] = useState(
+    Boolean(existing && !existing.place_id) || (!existing && Boolean(initialDraft?.label?.trim()) && !initialDraft?.placeId),
+  )
+  /** `undefined` follows a photo on the island; `null` is a mark they cleared. A saved mark starts the edit. */
+  const [pin, setPin] = useState<{ lng: number; lat: number } | null | undefined>(
+    existing?.proposal_lat != null && existing.proposal_lng != null ? { lng: existing.proposal_lng, lat: existing.proposal_lat } : undefined,
+  )
   const [idea, setIdea] = useState(existing?.idea ?? initialDraft?.idea ?? '')
   const [ideaOpen, setIdeaOpen] = useState(true)
   const [examplesOpen, setExamplesOpen] = useState(true)
   const [sendAnon, setSendAnon] = useState(initialDraft?.sendAnon ?? false)
   const [shared, setShared] = useState(
-    (existing?.visibility === 'public' && Boolean(existing.place_id)) || Boolean(initialDraft?.shared && initialDraft.placeId),
+    existing?.visibility === 'public' || Boolean(initialDraft?.shared && (initialDraft.placeId || initialDraft.label?.trim())),
   )
   const [state, setState] = useState<'idle' | 'saving' | 'uploading' | 'failed'>('idle')
   const [uploaded, setUploaded] = useState(0)
@@ -198,6 +202,17 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     previews.current = photos
   }, [photos])
   useEffect(() => () => previews.current.forEach((p) => URL.revokeObjectURL(p.src)), [])
+  useEffect(() => {
+    if (!existing || existing.place_id || existing.proposal_lat != null || !existing.place_label) return
+    let active = true
+    void fetchSuggestionPoint(existing.place_label).then((found) => {
+      if (!active || !found) return
+      setPin((current) => (current === undefined ? found : current))
+    })
+    return () => {
+      active = false
+    }
+  }, [existing])
   useEffect(() => {
     const count = initialDraft?.photoCount ?? 0
     if (!count || !user?.id) return
@@ -359,7 +374,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     const choices = choicesFor(sequence)
     return choices.length > 0 ? [{ sequence, choices }] : []
   })
-  const showProposeMap = !existing && proposing && !placeId
+  const showProposeMap = proposing && !placeId
   const pinPoint = showProposeMap ? (pin === undefined ? anchor : pin) : null
 
   function markProposal(event: MouseEvent<HTMLDivElement>) {
@@ -423,6 +438,13 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
         mood,
         idea,
         proposalKind: placeId ? null : proposalKind,
+        proposalPoint: placeId
+          ? null
+          : showProposeMap
+            ? (pinPoint ? { lng: pinPoint.lng, lat: pinPoint.lat } : null)
+            : existing?.proposal_lat != null && existing.proposal_lng != null
+              ? { lng: existing.proposal_lng, lat: existing.proposal_lat }
+              : null,
         visibility: shared && (placeId || showProposeMap) ? 'public' : 'private',
       })
       // The entry is a memory now. Keep the draft from being rewritten while the
@@ -462,11 +484,27 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
       // A photo that could not be added can be added again on the page itself, which says so.
       const asked = shared && (placeId || showProposeMap) ? 'public' : 'private'
       const shareSkipped = memory.visibility !== asked
-      // A new place is only a memory. It is not a place suggestion. An idea for a
-      // place already chosen is sent only when they ask, and only anonymously.
+      // A new place on the map is sent for review, with the mark when there is one.
+      // Public shows the nickname; only-me stays anonymous. An idea for a place
+      // already chosen is sent only when they ask, and only anonymously.
       let suggestionSkipped = false
       const ideaText = idea.trim()
-      if (!existing && !showProposeMap && sendAnon && ideaText) {
+      if (!existing && showProposeMap && label.trim()) {
+        try {
+          await submitSuggestion({
+            name: label.trim(),
+            area: label.trim(),
+            reason: t.proposeReasonFallback,
+            referenceUrl: null,
+            point: pinPoint ? { lng: pinPoint.lng, lat: pinPoint.lat } : null,
+            attribution: shared ? 'nickname' : 'anonymous',
+            locale,
+          })
+          if (user) suggestionsChanged(user.id)
+        } catch {
+          suggestionSkipped = true
+        }
+      } else if (!existing && sendAnon && ideaText) {
         const placeName = (chosen?.name ?? label).trim()
         if (placeName) {
           try {
@@ -475,7 +513,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
               area: chosen?.locality?.trim() || placeName,
               reason: ideaText,
               referenceUrl: null,
-              point: chosen ? { lng: chosen.lng, lat: chosen.lat } : pinPoint ? { lng: pinPoint.lng, lat: pinPoint.lat } : null,
+              point: chosen ? { lng: chosen.lng, lat: chosen.lat } : null,
               attribution: 'anonymous',
               locale,
             })
@@ -692,7 +730,11 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                   type="button"
                   onClick={() => {
                     setProposing(false)
-                    setLabel('')
+                    if (!existing) {
+                      setLabel('')
+                      setProposalKind(null)
+                    }
+                    setKindError(false)
                     setPin(undefined)
                   }}
                   className="min-h-10 text-[0.78rem] text-graphite underline underline-offset-4"
@@ -785,6 +827,18 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                       />
                     </label>
                     {(label.trim() || proposalKind) && kindField}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProposing(true)
+                        setPlaceId(null)
+                        setWhereError(false)
+                      }}
+                      className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-4 text-[0.86rem] text-graphite shadow-[0_1px_2px_rgba(51,48,43,0.06)] ring-1 ring-graphite/15"
+                    >
+                      <PinIcon className="size-4 text-graphite-soft" />
+                      {t.proposeOpen}
+                    </button>
                   </>
                 ) : (
                   <button

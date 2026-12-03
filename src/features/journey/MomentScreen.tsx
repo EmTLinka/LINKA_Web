@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { GRAIN, SketchCover, Stamp, Tape } from '@/components/notebook/Notebook'
 import LoadFailed from '@/components/ui/LoadFailed'
 import { memoryRemoved, memorySaved, type JourneyEntry } from '@/data/journey'
 import { useAuth } from '@/features/auth/useAuth'
+import { fetchSuggestionPoint } from '@/features/community/api'
+import SadoSketch from '@/features/community/components/SadoSketch'
+import { onSketch } from '@/features/community/components/sketchProjection'
 import { MOOD_TINT } from '@/features/journal/mood'
 import MemoryPhotos from '@/features/journal/components/MemoryPhotos'
 import { faceOf } from '@/features/journal/entry'
@@ -142,6 +145,17 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
         )}
       </header>
 
+      {entry.kind === 'past' && !entry.place && entry.label && (
+        <ProposalMark
+          name={entry.label}
+          stored={
+            memory?.proposal_lat != null && memory.proposal_lng != null
+              ? { lat: memory.proposal_lat, lng: memory.proposal_lng }
+              : null
+          }
+        />
+      )}
+
       {!face.verified && (memory?.mood || memory?.note) && (
         <section className="mt-6 px-5">
           {memory?.mood && (
@@ -219,5 +233,29 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
         <PhotoViewer src={urls[cover.storage_path]} alt={copy.memory.photoAlt(face.name)} width={cover.width} height={cover.height} onClose={() => setViewing(false)} />
       )}
     </article>
+  )
+}
+
+function ProposalMark({ name, stored }: { name: string; stored: { lng: number; lat: number } | null }) {
+  const cc = useCommunityMessages()
+  const [point, setPoint] = useState(stored)
+  useEffect(() => {
+    if (stored) return
+    let active = true
+    void fetchSuggestionPoint(name).then((found) => {
+      if (active && found) setPoint(found)
+    })
+    return () => {
+      active = false
+    }
+  }, [name, stored])
+  if (!point || !onSketch(point.lng, point.lat)) return null
+  return (
+    <section className="mt-6 px-5">
+      <p className="text-[0.72rem] text-graphite-soft">{cc.addPast.proposalSavedMap}</p>
+      <div className="mt-2 rounded-xl bg-white/70 p-2 ring-1 ring-graphite/10">
+        <SadoSketch className="mx-auto w-full" label={cc.addPast.proposalSavedMap} pins={[{ id: 'pin', kind: 'suggested', lng: point.lng, lat: point.lat }]} />
+      </div>
+    </section>
   )
 }

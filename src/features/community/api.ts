@@ -94,6 +94,20 @@ export async function fetchMySuggestions(): Promise<MySuggestionRow[]> {
   return data
 }
 
+export async function fetchSuggestionPoint(name: string): Promise<{ lng: number; lat: number } | null> {
+  const { data, error } = await (await getSupabase())
+    .from('place_suggestions')
+    .select('latitude, longitude')
+    .eq('name', name)
+    .not('latitude', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(1)
+  if (error) return null
+  const row = data?.[0]
+  if (row?.latitude == null || row.longitude == null) return null
+  return { lng: row.longitude, lat: row.latitude }
+}
+
 export async function fetchMySuggestion(id: string): Promise<MySuggestionRow | null> {
   const { data, error } = await (await getSupabase()).from('place_suggestions').select(MY_SUGGESTION_COLUMNS).eq('id', id).maybeSingle()
   if (error) throw error

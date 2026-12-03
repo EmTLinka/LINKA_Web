@@ -40,6 +40,8 @@ export type MemoryRecord = Pick<
   | 'kind'
   | 'place_label'
   | 'proposal_kind'
+  | 'proposal_lat'
+  | 'proposal_lng'
   | 'remembered_on'
   | 'date_precision'
   | 'visibility'
@@ -257,6 +259,8 @@ export type PastMemoryInput = {
   idea: string
   /** Kind of a newly proposed place. Null for a place already on LINKA. */
   proposalKind: ProposalKind | null
+  /** The mark on the map. Null when they did not place one, or chose a LINKA place. */
+  proposalPoint: { lng: number; lat: number } | null
   visibility: 'private' | 'public'
 }
 
@@ -280,11 +284,15 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       mood: Mood | null
       idea: string | null
       proposal_kind: ProposalKind | null
+      proposal_lat: number | null
+      proposal_lng: number | null
       visibility?: MemoryVisibility
     } = {
       place_id: input.placeId,
       place_label: input.placeId ? null : input.placeLabel?.trim() || null,
       proposal_kind: input.placeId ? null : input.proposalKind,
+      proposal_lat: input.placeId ? null : input.proposalPoint?.lat ?? null,
+      proposal_lng: input.placeId ? null : input.proposalPoint?.lng ?? null,
       remembered_on: input.rememberedOn,
       date_precision: input.precision,
       note: input.note.trim() || null,
@@ -300,8 +308,18 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
   let { data, error } = await write(true)
   // A rejected visibility write is omitted, so the stored value remains.
   if (isVisibilityRejected(error)) ({ data, error } = await write(false))
+  if (isMissingPointColumn(error)) {
+    const saved = input.proposalPoint
+    input.proposalPoint = null
+    ;({ data, error } = await write(true))
+    input.proposalPoint = saved
+  }
   if (error) throw error
   return data as unknown as MemoryRecord
+}
+
+function isMissingPointColumn(error: { code?: string; message?: string } | null): boolean {
+  return Boolean(error && (error.code === 'PGRST204' || error.code === '42703') && (error.message?.includes('proposal_lat') || error.message?.includes('proposal_lng')))
 }
 
 /**

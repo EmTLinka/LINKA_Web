@@ -109,6 +109,10 @@ export type CommunityMessages = {
     proposeOnlyMe: string
     proposePublic: string
     proposeReviewNote: string
+    /** Sent with a new place, so the mark on the map is part of the review. */
+    proposeReasonFallback: string
+    /** The saved mark, shown on the memory. */
+    proposalSavedMap: string
     /** What kind of new place this memory proposes. */
     proposeKindLabel: string
     proposeKindPlaceholder: string
@@ -304,6 +308,8 @@ const en: CommunityMessages = {
     proposeOnlyMe: 'Only me (send for review)',
     proposePublic: 'Public (send for review)',
     proposeReviewNote: 'Only me or public, it goes for review. It becomes a checkpoint after an admin adds it. Public shows your nickname only after that review.',
+    proposeReasonFallback: 'Suggested from a journal memory.',
+    proposalSavedMap: 'Where you marked it',
     proposeKindLabel: 'Kind of place',
     proposeKindPlaceholder: 'Choose one',
     proposeKindNeeded: 'Choose what kind of place this is.',
@@ -348,7 +354,7 @@ const en: CommunityMessages = {
     onlyMe: 'Only me',
     onPlace: 'On this place',
     sendAnonymously: 'Send the suggestion to the area, anonymously',
-    saveNow: 'Post',
+    saveNow: 'Save',
   },
   contributions: {
     title: 'Contributions',
@@ -475,6 +481,8 @@ const ja: CommunityMessages = {
     proposeOnlyMe: '自分だけ（審査に出す）',
     proposePublic: '公開（審査に出す）',
     proposeReviewNote: '自分だけでも公開でも、審査に出ます。チェックポイントになるのは、管理者が確認して追加したあとです。公開を選ぶと、そのあとニックネームが表示されます。',
+    proposeReasonFallback: '思い出から提案した場所です。',
+    proposalSavedMap: '地図に付けた位置',
     proposeKindLabel: '種類',
     proposeKindPlaceholder: '選んでください',
     proposeKindNeeded: '種類を選んでください。',
@@ -519,7 +527,7 @@ const ja: CommunityMessages = {
     onlyMe: '自分だけ',
     onPlace: '公開する',
     sendAnonymously: '提案を匿名で地域に届ける',
-    saveNow: '投稿する',
+    saveNow: '保存する',
   },
   contributions: {
     title: 'あなたの貢献',
@@ -646,6 +654,8 @@ const zhHans: CommunityMessages = {
     proposeOnlyMe: '仅自己 （送去审核）',
     proposePublic: '公开 （送去审核）',
     proposeReviewNote: '无论仅自己还是公开，都会送去审核。打卡点要等管理员确认并添加之后才会出现。选择公开的话，审核之后会显示昵称。',
+    proposeReasonFallback: '从一段回忆推荐的地点。',
+    proposalSavedMap: '在地图上标出的位置',
     proposeKindLabel: '类型',
     proposeKindPlaceholder: '请选择',
     proposeKindNeeded: '请选择地点的类型。',
@@ -690,7 +700,7 @@ const zhHans: CommunityMessages = {
     onlyMe: '仅自己',
     onPlace: '显示在这个地点',
     sendAnonymously: '匿名把建议送给当地',
-    saveNow: '投稿',
+    saveNow: '保存',
   },
   contributions: {
     title: '你的贡献',
