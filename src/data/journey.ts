@@ -228,8 +228,8 @@ export function regionProgress(place: LocalizedPlace, index: PlaceIndex, verifie
  * `journey` is null for a guest (nothing private is requested) and until the
  * places and visits have arrived. Memories fill in when they arrive;
  * `memoriesReady` says whether they have, so a screen never mistakes
- * "not loaded yet" for "none". The map asks for them too: a journal entry
- * that names a LINKA place is what colours that place.
+ * "not loaded yet" for "none". The map does not wait for them: when they
+ * arrive, `journey` is rebuilt and a LINKA place in the journal colours the map.
  */
 export function useJourneyModel({ withMemories = true }: { withMemories?: boolean } = {}): {
   journey: Journey | null
