@@ -9,7 +9,7 @@ import {
   type WorldPlace,
   type WorldSnapshot,
 } from '@/features/world/model/types'
-import { regionProgress, useJourneyModel, useMyMemories, useMyTouchFixes, type Journey, type RegionProgress } from '@/data/journey'
+import { regionProgress, useJourneyModel, useMyTouchFixes, type Journey, type RegionProgress } from '@/data/journey'
 import { checkpointsFromFixes, memoryCheckpoints } from '@/features/world/touchDepth'
 import { regionOf, type PlaceIndex } from '@/data/places'
 import { useLocale } from '@/lib/i18n/LocaleContext'
@@ -35,17 +35,15 @@ export type MyWorldData = {
 export function useMyWorld(): MyWorldData {
   const { user, loading: authLoading } = useAuth()
   const { locale } = useLocale()
-  // Colour needs visits, the shade needs the touch counts, and a journal
-  // place needs the memories — a guest asks for none of them.
-  const { journey, index, error } = useJourneyModel({ withMemories: true })
+  // Touch colour needs visits and the touch counts. Journal colour arrives
+  // with journey.past and is painted on the next worldOf; it does not hold the map.
+  const { journey, index, error } = useJourneyModel()
   const touches = useMyTouchFixes()
   const signedIn = Boolean(user)
-  const memories = useMyMemories(signedIn)
 
   return useMemo(() => {
     const touchesSettled = touches.data !== undefined || touches.error != null
-    const memoriesSettled = memories.data !== undefined || memories.error != null
-    const ready = !authLoading && index !== null && (!signedIn || (journey !== null && touchesSettled && memoriesSettled))
+    const ready = !authLoading && index !== null && (!signedIn || (journey !== null && touchesSettled))
     if (!ready) return { snapshot: EMPTY_WORLD, discovery: NO_DISCOVERY, ready: false, error }
 
     const snapshot = journey ? worldOf(journey, touches.data ?? []) : EMPTY_WORLD
@@ -57,7 +55,7 @@ export function useMyWorld(): MyWorldData {
       .map((p) => toDiscovery(p, index, journey ? regionProgress(p, index, journey.verified.placeIds, locale) : null, locale))
 
     return { snapshot, discovery, ready: true, error: null }
-  }, [authLoading, index, signedIn, journey, touches.data, touches.error, memories.data, memories.error, locale, error])
+  }, [authLoading, index, signedIn, journey, touches.data, touches.error, locale, error])
 }
 
 /** One :))) per verified place. Green is one neighbourhood per Touch Point, plus one light one per journal place that has not been touched. */
