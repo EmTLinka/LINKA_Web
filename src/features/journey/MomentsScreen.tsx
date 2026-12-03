@@ -385,19 +385,8 @@ function MomentRow({ entry, locale, photos }: { entry: JourneyEntry; locale: Loc
         {memory?.mood && <Mood mood={memory.mood} label={copy.memory.moods[memory.mood]} />}
       </div>
       </div>
-      {hasPhotos && <RowPrint src={photos[0] ?? null} count={photos.length} />}
+      {hasPhotos && <RowPrint srcs={photos} />}
       </Link>
-
-      {/* The other photos, all of them, in a row under the entry. */}
-      {photos.length > 1 && (
-        <ul aria-label={cc.journal.photos(photos.length)} className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
-          {photos.slice(1).map((src, i) => (
-            <li key={i} className="size-16 shrink-0 overflow-hidden rounded-[3px] bg-[#ebe3d6] p-[2px] shadow-[0_0_0_0.5px_rgba(51,48,43,0.1),0_1px_2px_rgba(62,52,40,0.12)]">
-              {src && <img src={src} alt="" loading="lazy" decoding="async" className="size-full rounded-[2px] object-cover" />}
-            </li>
-          ))}
-        </ul>
-      )}
 
       {deleting === 'confirm' || deleting === 'busy' ? (
         <div className="mt-3 rounded-xl bg-white/80 p-3.5 ring-1 ring-graphite/10">
@@ -436,29 +425,40 @@ function MomentRow({ entry, locale, photos }: { entry: JourneyEntry; locale: Loc
   )
 }
 
-/** The entry's photo on the right, as a small taped print; several lie as a stack. */
-function RowPrint({ src, count }: { src: string | null; count: number }) {
-  const behind = Math.min(Math.max(count - 1, 0), 2)
+/** Layers drawn in the stack; a count says how many there are in all. */
+const STACK_LAYERS = 5
+
+/**
+ * The entry's photos on the right, as a stack of taped prints: the cover on
+ * top, every other photo beneath it, each showing a sliver of itself.
+ */
+function RowPrint({ srcs }: { srcs: (string | null)[] }) {
+  const layers = srcs.slice(0, STACK_LAYERS)
+  const print = 'absolute inset-0 rounded-[2px] bg-[#fbf8f1] p-[3px] shadow-[0_0_0_0.5px_rgba(51,48,43,0.1),0_1px_2px_rgba(62,52,40,0.12),0_6px_12px_-6px_rgba(62,52,40,0.34)]'
   return (
-    <span aria-hidden className="relative mt-1 block size-[4.5rem] shrink-0 rotate-[2deg]">
-      {Array.from({ length: behind }, (_, i) => (
-        <span
-          key={i}
-          className="absolute inset-0 rounded-[2px] bg-[#f1ebdf] shadow-[0_1px_2px_rgba(62,52,40,0.14)]"
-          style={{ translate: `${4 + i * 3}px ${1 + i * 2}px`, rotate: `${6 + i * 5}deg` }}
-        />
-      ))}
-      <span className="absolute inset-0 rounded-[2px] bg-[#fbf8f1] p-[3px] shadow-[0_0_0_0.5px_rgba(51,48,43,0.1),0_1px_2px_rgba(62,52,40,0.12),0_6px_12px_-6px_rgba(62,52,40,0.34)]">
-        {src ? (
-          <img src={src} alt="" loading="lazy" decoding="async" draggable={false} className="block size-full object-cover" />
-        ) : (
-          <span className="block size-full bg-[#ebe3d6]" />
-        )}
-      </span>
+    <span aria-hidden className="relative mr-3 mt-1 block size-[4.5rem] shrink-0 rotate-[2deg]">
+      {/* Bottom first, so the cover is drawn last, on top. */}
+      {layers
+        .map((src, i) => ({ src, i }))
+        .reverse()
+        .map(({ src, i }) => (
+          <span key={i} className={print} style={i === 0 ? undefined : { translate: `${3 + i * 3.5}px ${1 + i * 1.5}px`, rotate: `${4 + i * 4}deg` }}>
+            {src ? (
+              <img src={src} alt="" loading="lazy" decoding="async" draggable={false} className="block size-full object-cover" />
+            ) : (
+              <span className="block size-full bg-[#ebe3d6]" />
+            )}
+          </span>
+        ))}
       <span
         className="absolute -top-1.5 left-1/2 block h-3 w-8 -translate-x-1/2 -rotate-3"
         style={{ background: 'repeating-linear-gradient(90deg, rgba(240,214,140,0.72) 0 5px, rgba(240,214,140,0.58) 5px 7px)' }}
       />
+      {srcs.length > 1 && (
+        <span className="absolute -bottom-1.5 -left-1.5 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-graphite px-1 text-[0.56rem] font-medium tabular-nums text-paper-lit ring-[1.5px] ring-[#fbf8f1]">
+          {srcs.length}
+        </span>
+      )}
     </span>
   )
 }
