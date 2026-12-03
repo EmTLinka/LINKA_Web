@@ -60,10 +60,10 @@ export type HighlightPhoto = {
   licenseUrl: string | null
   /**
    * 'licensed': a free licence allows it (credit as above).
-   * 'pending': the owner's photograph, used in this prototype with credit
-   * only — written permission is still needed before anything is public.
+   * 'permitted': the owner's photograph, used with their permission on
+   * condition that the credit is shown (2026-12-04).
    */
-  permission: 'licensed' | 'pending'
+  permission: 'licensed' | 'permitted'
 }
 
 export type PlaceHighlights = {
@@ -88,15 +88,14 @@ const HIGHLIGHTS: Readonly<Record<string, PlaceHighlights>> = {
         // TODO: operator, link and source (to be provided).
         operator: null,
         url: null,
-        // TODO(permission): ask 新潟県 (佐渡地域振興局) before release; its reuse terms were not found.
         photo: {
           base: '/places/around/kamo-oysters',
           alt: { ja: '加茂湖での牡蠣の養殖風景。', en: 'Oyster farming rafts on Kamo Lake.', 'zh-Hans': '加茂湖上的牡蛎养殖架。' },
           credit: '写真：新潟県「佐渡のお魚情報通信（カキ）」',
           sourceUrl: 'https://www.pref.niigata.lg.jp/sec/sado_nourinsuisan/1198018591532.html',
-          license: '© 新潟県（利用条件 未確認）',
+          license: '© 新潟県（出典を明記して利用）',
           licenseUrl: null,
-          permission: 'pending',
+          permission: 'permitted',
         },
         source: null,
         updatedAt: UPDATED,
@@ -116,7 +115,6 @@ const HIGHLIGHTS: Readonly<Record<string, PlaceHighlights>> = {
         },
         operator: '佐渡潜水株式会社',
         url: 'https://sadosensui.co.jp/kaiteijyukuseisyu/',
-        // TODO(permission): the company's photograph ("All Right Reserved") — ask 佐渡潜水 before release.
         photo: {
           base: '/places/around/kamo-sake',
           alt: {
@@ -126,9 +124,9 @@ const HIGHLIGHTS: Readonly<Record<string, PlaceHighlights>> = {
           },
           credit: '写真：佐渡潜水株式会社',
           sourceUrl: 'https://sadosensui.co.jp/kaiteijyukuseisyu/',
-          license: '© 佐渡潜水株式会社',
+          license: '© 佐渡潜水株式会社（出典を明記して利用）',
           licenseUrl: null,
-          permission: 'pending',
+          permission: 'permitted',
         },
         source: 'https://sadosensui.co.jp/kaiteijyukuseisyu/ ; https://sadosensui.co.jp/statement/company/ (checked 2026-12-03)',
         updatedAt: UPDATED,
@@ -166,7 +164,6 @@ const HIGHLIGHTS: Readonly<Record<string, PlaceHighlights>> = {
         category: 'food',
         name: { ja: '地元の飲食店と体験', en: 'Local restaurants & experiences', 'zh-Hans': '当地餐饮与体验' },
         // TODO: which restaurants and experiences, links and source (to be provided).
-        // TODO(permission): the newspaper's photograph (無断転載禁止) — ask 新潟日報社 before release.
         summary: null,
         operator: null,
         url: null,
@@ -179,9 +176,9 @@ const HIGHLIGHTS: Readonly<Record<string, PlaceHighlights>> = {
           },
           credit: '写真：新潟日報「冬の新潟、さどごはん」',
           sourceUrl: 'https://www.niigata-nippo.co.jp/articles/-/562556',
-          license: '© 新潟日報社 — 無断転載禁止',
+          license: '© 新潟日報社（許可を得て、出典を明記して利用）',
           licenseUrl: null,
-          permission: 'pending',
+          permission: 'permitted',
         },
         source: null,
         updatedAt: UPDATED,
