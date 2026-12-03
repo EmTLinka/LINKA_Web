@@ -158,9 +158,14 @@ export type SuggestionInput = {
   point: { lng: number; lat: number } | null
   attribution: 'nickname' | 'anonymous'
   locale: string
+  /** Public at once (Community), or for LINKA only until it is opened. */
+  shareNow: boolean
 }
 
-/** Submit. It starts `submitted`: private to its proposer until LINKA opens it. */
+/**
+ * Submit. Shared, it opens in Community at once (20261204110000); otherwise
+ * it starts `submitted`: private to its proposer until LINKA opens it.
+ */
 export async function submitSuggestion(input: SuggestionInput): Promise<string> {
   const { data, error } = await (await getSupabase())
     .from('place_suggestions')
@@ -173,6 +178,7 @@ export async function submitSuggestion(input: SuggestionInput): Promise<string> 
       longitude: input.point?.lng ?? null,
       attribution: input.attribution,
       locale: input.locale,
+      share_now: input.shareNow,
     })
     .select('id')
     .single()
@@ -188,23 +194,34 @@ export async function withdrawSuggestion(id: string): Promise<void> {
 /**
  * One photo for a suggestion: re-encoded on this device (EXIF and location
  * do not survive), uploaded to the PRIVATE suggestion-photos bucket in the
- * proposer's own folder, and recorded as pending review. Only a copy LINKA
- * approves and places in community-media is ever public.
+ * proposer's own folder, and recorded.
+ *
+ * `publish` (the suggestion is public): the same re-encoded copy also goes
+ * into community-media and is recorded as public at once
+ * (20261204120000). If that step fails the photo simply waits for LINKA,
+ * as a LINKA-only suggestion's photos always do.
  */
-export async function addSuggestionPhoto(suggestionId: string, userId: string, file: File, position: number): Promise<void> {
+export async function addSuggestionPhoto(suggestionId: string, userId: string, file: File, position: number, { publish = false } = {}): Promise<void> {
   const supabase = await getSupabase()
   // Reviewers look at the full photo; no thumbnail is kept privately.
   const { blob, width, height } = await preparePhoto(file)
   const path = `${userId}/${suggestionId}/${randomName()}.jpg`
   const upload = await supabase.storage.from('suggestion-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false })
   if (upload.error) throw upload.error
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('place_suggestion_photos')
     .insert({ suggestion_id: suggestionId, storage_path: path, width, height, position })
+    .select('id')
+    .single()
   if (error) {
     await supabase.storage.from('suggestion-photos').remove([path])
     throw error
   }
+  if (!publish) return
+  const publicPath = `suggestions/${suggestionId}/${data.id}.jpg`
+  const copy = await supabase.storage.from('community-media').upload(publicPath, blob, { contentType: 'image/jpeg', upsert: false })
+  if (copy.error) return
+  await supabase.rpc('publish_own_suggestion_photo', { p_photo_id: data.id, p_public_path: publicPath })
 }
 
 /** The public URL of an approved copy in community-media (a public bucket). */

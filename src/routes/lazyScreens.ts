@@ -51,6 +51,8 @@ export const SuggestPlaceScreen = lazyWithPreload(() => import('@/features/commu
 
 /** Staff page for adding a place. Opened by its URL only; nothing warms it on idle. */
 export const AddPlaceScreen = lazyWithPreload(() => import('@/features/admin/AddPlaceScreen'))
+/** Admins review suggestions here. Linked from Me for admins only. */
+export const AdminSuggestionsScreen = lazyWithPreload(() => import('@/features/admin/AdminSuggestionsScreen'))
 /**
  * DEV PREVIEW ONLY — the emergency-notice demonstration on a real place.
  * Absent from production builds, like the My World preview.
@@ -95,6 +97,7 @@ export function firstRouteReady(pathname: string): Promise<unknown> {
   if (pathname.startsWith('/t/')) return TouchScreen.preload()
   if (pathname.startsWith('/place/')) return PlaceScreen.preload()
   if (pathname === '/admin/addplaces') return AddPlaceScreen.preload()
+  if (pathname === '/admin/suggestions') return AdminSuggestionsScreen.preload()
   if (MyWorldPreviewScreen && pathname.startsWith('/preview/')) return MyWorldPreviewScreen.preload()
   if (pathname.startsWith('/home')) HomeScreen.warm()
   if (pathname === '/moments/new' || pathname.endsWith('/edit')) PastMemoryScreen.warm()

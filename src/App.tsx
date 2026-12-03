@@ -36,6 +36,7 @@ import {
   SuggestPlaceScreen,
   TouchScreen,
   AddPlaceScreen,
+  AdminSuggestionsScreen,
 } from '@/routes/lazyScreens'
 import ReturnSync from '@/routes/ReturnSync'
 
@@ -210,6 +211,14 @@ export default function App() {
                 element={
                   <Suspense fallback={<div className="h-dvh bg-ink" />}>
                     <AddPlaceScreen />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/admin/suggestions"
+                element={
+                  <Suspense fallback={<div className="h-dvh bg-paper-lit" />}>
+                    <AdminSuggestionsScreen />
                   </Suspense>
                 }
               />

@@ -62,6 +62,9 @@ export default function SuggestPlaceScreen() {
   const [link, setLink] = useState('')
   const [point, setPoint] = useState<{ lng: number; lat: number } | null>(null)
   const [attribution, setAttribution] = useState<'nickname' | 'anonymous'>('anonymous')
+  // Public by default: it goes straight to Community (20261204110000).
+  const [shareNow, setShareNow] = useState(true)
+  const [sentOpen, setSentOpen] = useState(false)
   const [photos, setPhotos] = useState<Picked[]>([])
   const [errors, setErrors] = useState<Errors>({})
   const [state, setState] = useState<'idle' | 'sending' | 'uploading' | 'done'>('idle')
@@ -85,14 +88,14 @@ export default function SuggestPlaceScreen() {
   }, [photos])
   useEffect(() => () => previews.current.forEach((p) => URL.revokeObjectURL(p.src)), [])
 
-  async function sendPhotos(id: string, list: Picked[], offset: number) {
+  async function sendPhotos(id: string, list: Picked[], offset: number, publish: boolean) {
     if (!user || list.length === 0) return []
     setState('uploading')
     setUploaded(0)
     const failed: Picked[] = []
     for (const [i, photo] of list.entries()) {
       try {
-        await addSuggestionPhoto(id, user.id, photo.file, offset + i)
+        await addSuggestionPhoto(id, user.id, photo.file, offset + i, { publish })
       } catch {
         failed.push(photo)
       }
@@ -118,9 +121,10 @@ export default function SuggestPlaceScreen() {
     setState('sending')
     setProblem(null)
     try {
-      const id = await submitSuggestion({ name, area, reason, referenceUrl: url || null, point, attribution, locale })
+      const id = await submitSuggestion({ name, area, reason, referenceUrl: url || null, point, attribution, locale, shareNow })
       setSentId(id)
-      const failed = await sendPhotos(id, photos, 0)
+      setSentOpen(shareNow)
+      const failed = await sendPhotos(id, photos, 0, shareNow)
       setFailedPhotos(failed)
       if (user) suggestionsChanged(user.id)
       communityChanged(user?.id)
@@ -134,7 +138,7 @@ export default function SuggestPlaceScreen() {
 
   async function retryPhotos() {
     if (!sentId) return
-    const failed = await sendPhotos(sentId, failedPhotos, photos.length - failedPhotos.length)
+    const failed = await sendPhotos(sentId, failedPhotos, photos.length - failedPhotos.length, sentOpen)
     setFailedPhotos(failed)
     setState('done')
   }
@@ -196,9 +200,9 @@ export default function SuggestPlaceScreen() {
             <p className="mt-1 text-[0.68rem] text-graphite-soft">{area}</p>
           </div>
           <h1 className="mt-10 text-[1.25rem] font-light leading-snug tracking-[0.06em] text-graphite">{t.doneTitle}</h1>
-          <p className="mt-2 text-[0.8rem] font-light leading-relaxed text-graphite-soft">{t.doneBody}</p>
+          <p className="mt-2 text-[0.8rem] font-light leading-relaxed text-graphite-soft">{sentOpen ? t.doneBodyOpen : t.doneBody}</p>
           <ol className="mt-6 space-y-2.5">
-            {t.doneSteps.map((step, i) => (
+            {(sentOpen ? t.doneStepsOpen : t.doneSteps).map((step, i) => (
               <li key={step} className="flex items-center gap-3 text-[0.78rem] text-graphite">
                 <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full text-[0.56rem] tabular-nums', i === 0 ? 'bg-graphite text-paper-lit' : 'ring-1 ring-graphite/25 text-graphite-soft')}>{i + 1}</span>
                 {step}
@@ -230,6 +234,7 @@ export default function SuggestPlaceScreen() {
                 setPoint(null)
                 setPhotos([])
                 setPhotoNote(null)
+                setShareNow(true)
                 latest.current.markedByHand = false
                 setSentId(null)
                 setFailedPhotos([])
@@ -338,6 +343,19 @@ export default function SuggestPlaceScreen() {
           {(props) => <input {...props} value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" autoCapitalize="none" placeholder="https://" />}
         </Field>
 
+
+        <fieldset className="mt-8">
+          <legend className="text-[0.66rem] uppercase tracking-[0.16em] text-graphite-soft">{t.shareLabel}</legend>
+          {([true, false] as const).map((option) => (
+            <label key={String(option)} className="mt-2.5 flex min-h-12 items-start gap-3 rounded-xl bg-white/70 px-4 py-3 ring-1 ring-graphite/10">
+              <input type="radio" name="share" checked={shareNow === option} onChange={() => setShareNow(option)} className="mt-1 accent-graphite" />
+              <span>
+                <span className="block text-[0.84rem] text-graphite">{option ? t.sharePublic : t.sharePrivate}</span>
+                <span className="mt-0.5 block text-[0.68rem] leading-snug text-graphite-soft">{option ? t.sharePublicHint : t.sharePrivateHint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
 
         <fieldset className="mt-8">
           <legend className="text-[0.66rem] uppercase tracking-[0.16em] text-graphite-soft">{t.attributionLabel}</legend>

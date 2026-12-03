@@ -8,15 +8,22 @@
 //   /storage/v1/* → in-memory buckets: memory-photos and suggestion-photos
 //                   are private and enforce "the first folder is your user
 //                   id", like their policies; community-media is public-read
-//                   and has no client writes (staff tooling = the test itself);
-//                   memory-photos also follow memory_photo_folder_owned and
-//                   "Public memory photos are readable" (as the policies)
+//                   and has no client writes (staff tooling = the test itself)
+//                   except an admin's approved copies under suggestions/;
+//                   an admin also reads suggestion photos (as the policies)
 import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
 
 import { JWT_SECRET, PASSWORD, PHOTO, PORTS, USERS } from './config.mjs'
 import { sql } from './db.mjs'
+
+/** profiles.role = 'admin', read from the test database as is_admin() does. */
+/** As the storage policy: the proposer of a suggestion that is public now. */
+const ownsPublicSuggestion = (sub, suggestionId) =>
+  /^[0-9a-f-]{36}$/.test(sub ?? '') && /^[0-9a-f-]{36}$/.test(suggestionId ?? '') &&
+  sql(`select exists (select 1 from place_suggestions where id = '${suggestionId}' and user_id = '${sub}' and is_public_suggestion_status(status))`) === 't'
+const isAdmin = (sub) => /^[0-9a-f-]{36}$/.test(sub ?? '') && sql(`select exists (select 1 from profiles where id = '${sub}' and role = 'admin')`) === 't'
 
 const b64 = (value) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url')
 
@@ -147,6 +154,20 @@ export function startGateway() {
       const bytes = publicFiles.get(decodeURIComponent(media[1]))
       return bytes ? send(res, 200, bytes, 'image/jpeg') : send(res, 404, { message: 'not found' })
     }
+    const approved = url.pathname.match(/^\/storage\/v1\/object\/community-media\/(suggestions\/.+)$/)
+    const approvedKey = approved ? decodeURIComponent(approved[1]) : ''
+    if (approved && req.method === 'POST' && (isAdmin(claimsOf(req)?.sub) || ownsPublicSuggestion(claimsOf(req)?.sub, approvedKey.split('/')[1]))) {
+      const key = approvedKey
+      if (publicFiles.has(key)) return send(res, 409, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' })
+      publicFiles.set(key, fileBody(req.headers['content-type'] ?? '', raw))
+      // Real Storage keeps a row per object; publish_own_suggestion_photo() looks for it.
+      sql(`insert into storage.objects (bucket_id, name) values ('community-media', '${key.replace(/'/g, "''")}')`)
+      return send(res, 200, { Key: `community-media/${key}`, Id: key })
+    }
+    if (/^\/storage\/v1\/object\/community-media\/?$/.test(url.pathname) && req.method === 'DELETE' && isAdmin(claimsOf(req)?.sub)) {
+      const { prefixes } = JSON.parse(raw.toString())
+      return send(res, 200, prefixes.filter((p) => p.startsWith('suggestions/') && publicFiles.delete(p)).map((name) => ({ name })))
+    }
     if (/^\/storage\/v1\/object\/(sign\/)?community-media\//.test(url.pathname)) {
       return send(res, 403, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' })
     }
@@ -164,6 +185,7 @@ export function startGateway() {
       const claims = claimsOf(req) ?? {}
       // A guest may only ask for signed links (to photos anyone may see).
       if (!claims.sub && !(signed && req.method === 'POST')) return send(res, 401, { message: 'unauthorized' })
+      const admin = Boolean(claims.sub) && bucket === 'suggestion-photos' && isAdmin(claims.sub)
       // As memory_photo_folder_owned(): m/<memory id>/… belongs to that memory's author.
       const memoryOwned = (p) => {
         const [root, memoryId] = p.split('/')
@@ -173,7 +195,7 @@ export function startGateway() {
       // As "Public memory photos are readable": a photo of a public memory.
       const shared = (p) => bucket === 'memory-photos' && sql(`select memory_photo_is_shared('${p.replace(/'/g, "''")}')`) === 't'
       const own = (p) => (Boolean(claims.sub) && p.split('/')[0] === claims.sub) || memoryOwned(p)
-      const readable = (p) => own(p) || shared(p)
+      const readable = (p) => own(p) || admin || shared(p)
       if (!signed && req.method === 'GET' && path) {
         if (!readable(path)) return send(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' })
         const bytes = files.get(path)
