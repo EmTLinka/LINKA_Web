@@ -11,6 +11,7 @@ import { addSuggestionPhoto, communityMediaUrl, isPublicStatus, withdrawSuggesti
 import { CommunityPicture, ShareButton, StageProgress, SupportAction } from '@/features/community/components/CommunityCard'
 import CommunityFrame from '@/features/community/components/CommunityFrame'
 import PhotoViewer from '@/features/memories/PhotoViewer'
+import Translatable from '@/features/translate/Translatable'
 import { cn } from '@/lib/cn'
 import { STAGES, stageOf, type Stage } from '@/lib/i18n/communityMessages'
 import { useLocale } from '@/lib/i18n/LocaleContext'
@@ -115,9 +116,11 @@ function PublicSuggestion({ suggestion: s, own }: { suggestion: PublicSuggestion
       {s.public_reason && (
         <section className="mx-5 mt-9">
           <h2 className="text-[0.58rem] uppercase tracking-[0.24em] text-graphite-soft">{cc.detail.reason}</h2>
-          <p className="mt-2 whitespace-pre-wrap bg-[repeating-linear-gradient(transparent_0_1.75rem,rgba(111,104,96,0.14)_1.75rem_calc(1.75rem+1px))] text-[0.92rem] font-light leading-[1.75rem] text-graphite">
-            {s.public_reason}
-          </p>
+          <Translatable
+            text={s.public_reason}
+            source={{ kind: 'suggestion', id: s.id, field: 'reason' }}
+            className="mt-2 whitespace-pre-wrap bg-[repeating-linear-gradient(transparent_0_1.75rem,rgba(111,104,96,0.14)_1.75rem_calc(1.75rem+1px))] text-[0.92rem] font-light leading-[1.75rem] text-graphite"
+          />
         </section>
       )}
 

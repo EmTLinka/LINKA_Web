@@ -48,6 +48,8 @@ type BaseMessages = {
     together: (n: number) => string
     suggestionPin: (name: string) => string
   }
+  /** Someone's words in another language: translate in place, and back. */
+  translate: { action: string; working: string; original: string; by: string; failed: string; quota: string }
   /** The way from the map into Community. */
   communityEntry: { title: string; second: string }
   /** The resting globe: a line of type, and the three ways on. */
@@ -154,6 +156,7 @@ const en: BaseMessages = {
     suggestionPin: (name) => `Suggested by a traveller: ${name}`,
     openProfile: 'Open profile',
   },
+  translate: { action: 'Translate', working: 'Translating…', original: 'Show original', by: 'Translated by DeepL', failed: 'Could not translate. Please try again.', quota: 'Translation is unavailable for now.' },
   communityEntry: { title: 'Community', second: 'Places travellers found' },
   home: {
     tagline: 'Memories of a journey\nbecome a map.',
@@ -246,6 +249,7 @@ const ja: BaseMessages = {
     suggestionPin: (name) => `みんなの提案：${name}`,
     openProfile: 'プロフィールを開く',
   },
+  translate: { action: '翻訳する', working: '翻訳中…', original: '原文を表示', by: 'DeepL による翻訳', failed: '翻訳できませんでした。もう一度お試しください。', quota: 'いまは翻訳できません。' },
   communityEntry: { title: 'コミュニティ', second: 'みんなが見つけた場所' },
   home: {
     tagline: '旅の記憶が、\n地図になる。',
@@ -338,6 +342,7 @@ const zhHans: BaseMessages = {
     suggestionPin: (name) => `大家的推荐：${name}`,
     openProfile: '打开地点资料',
   },
+  translate: { action: '翻译', working: '翻译中…', original: '显示原文', by: '由 DeepL 翻译', failed: '翻译失败，请再试一次。', quota: '暂时无法翻译。' },
   communityEntry: { title: '社区', second: '大家发现的地方' },
   home: {
     tagline: '旅途的记忆，\n变成一张地图。',

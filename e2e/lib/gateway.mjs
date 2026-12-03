@@ -237,6 +237,19 @@ export function startGateway() {
         return send(res, 200, prefixes.filter((p) => own(p) && files.delete(p)).map((name) => ({ name })))
       }
     }
+    // The translate Edge Function, stood in for: the same public-text rules,
+    // and "[target] text" in place of DeepL.
+    if (url.pathname === '/functions/v1/translate' && req.method === 'POST') {
+      const { kind, id, field, target } = JSON.parse(raw.toString() || '{}')
+      if (!/^[0-9a-f-]{36}$/.test(id ?? '') || !['ja', 'en', 'zh-Hans'].includes(target)) return send(res, 400, { error: 'bad_request' })
+      const text =
+        kind === 'suggestion' && field === 'reason'
+          ? sql(`select public_reason from place_suggestions where id = '${id}' and is_public_suggestion_status(status)`)
+          : kind === 'memory' && (field === 'note' || field === 'idea')
+            ? sql(`select ${field} from memories where id = '${id}' and visibility = 'public' and shows_words`)
+            : ''
+      return text ? send(res, 200, { text: `[${target}] ${text}` }) : send(res, 404, { error: 'not_public' })
+    }
     send(res, 404, { message: `no e2e route for ${req.method} ${url.pathname}` })
   })
 

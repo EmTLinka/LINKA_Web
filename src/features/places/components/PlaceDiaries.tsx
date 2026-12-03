@@ -5,6 +5,7 @@ import { fetchPlaceMemories, fetchSharedPhotos, type PlaceMemory, type SharedPho
 import { thumbPathOf } from '@/features/memories/photos'
 import PhotoViewer from '@/features/memories/PhotoViewer'
 import { usePhotoUrls } from '@/features/memories/usePhotoUrls'
+import Translatable from '@/features/translate/Translatable'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 import { formatCalendarDate } from '@/lib/i18n/locale'
 import { useMessages } from '@/lib/i18n/useMessages'
@@ -59,12 +60,18 @@ function Memory({ memory, urls, date, onView }: { memory: PlaceMemory; urls: Rec
         <span className="truncate text-[0.8rem] text-graphite">{memory.author?.trim() || copy.sheet.diaryAnonymous}</span>
         <span className="shrink-0 text-[0.6rem] tabular-nums tracking-[0.08em] text-graphite-faint">{date}</span>
       </p>
-      {memory.note?.trim() && <p className="mt-1.5 whitespace-pre-wrap text-[0.84rem] font-light leading-relaxed text-graphite">{memory.note}</p>}
+      {memory.note?.trim() && (
+        <Translatable
+          text={memory.note}
+          source={{ kind: 'memory', id: memory.id, field: 'note' }}
+          className="mt-1.5 whitespace-pre-wrap text-[0.84rem] font-light leading-relaxed text-graphite"
+        />
+      )}
       {memory.idea?.trim() && (
-        <p className="mt-2 rounded-lg bg-[#fbf3de] px-3 py-2 text-[0.76rem] leading-relaxed text-graphite ring-1 ring-[#e8d49a]/70">
-          <span className="mr-1.5 text-[0.6rem] tracking-[0.12em] text-graphite-soft">{copy.sheet.diaryIdea}</span>
-          {memory.idea}
-        </p>
+        <div className="mt-2 rounded-lg bg-[#fbf3de] px-3 py-2 ring-1 ring-[#e8d49a]/70">
+          <p className="text-[0.6rem] tracking-[0.12em] text-graphite-soft">{copy.sheet.diaryIdea}</p>
+          <Translatable text={memory.idea} source={{ kind: 'memory', id: memory.id, field: 'idea' }} className="mt-0.5 text-[0.76rem] leading-relaxed text-graphite" />
+        </div>
       )}
       {memory.photos.length > 0 && <Photos photos={memory.photos} urls={urls} onView={onView} className="-mx-0.5 mt-2.5 flex gap-1.5 overflow-x-auto px-0.5 pb-1 [&>li]:size-20 [&>li]:shrink-0" />}
     </li>
