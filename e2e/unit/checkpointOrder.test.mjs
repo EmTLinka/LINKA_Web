@@ -15,7 +15,7 @@ test('distances are nearest first', () => {
   assert.ok(rows[1].metres < 3000 && rows[2].metres > 3000)
 })
 
-test('two photos in time become the nearer order, and a far checkpoint is left out', () => {
+test('two photos in time prefer the nearer order, and a farther checkpoint within 20 km stays a later candidate', () => {
   const sequences = checkpointSequences(
     [
       { takenAt: '2019-08-12T16:00:00', coords: { lat: 0, lng: 0.01 } },
@@ -24,16 +24,25 @@ test('two photos in time become the nearer order, and a far checkpoint is left o
     checkpoints,
   )
   assert.equal(sequences[0].names.join(' → '), '尖閣湾 → トキの森')
-  assert.ok(sequences.every((sequence) => !sequence.names.includes('遠い場所')))
+  assert.ok(sequences.slice(1).some((sequence) => sequence.names.includes('遠い場所')))
 })
 
-test('within 20 km the photo is given only its nearest checkpoint', () => {
+test('within 20 km the nearest checkpoints are candidates, nearest first', () => {
   const sequences = checkpointSequences([{ takenAt: null, coords: { lat: 0, lng: 0.08 } }], checkpoints)
   assert.deepEqual(
     sequences.map((sequence) => sequence.names.join(' → ')),
-    ['遠い場所'],
+    ['遠い場所', 'トキの森', '尖閣湾'],
   )
-  assert.ok(sequences[0].metres > 3000 && sequences[0].metres <= 20_000)
+  assert.ok(sequences[0].metres > 3000 && sequences.at(-1).metres <= 20_000)
+})
+
+test('only the four nearest checkpoints inside 20 km are candidates', () => {
+  const many = [0, 1, 2, 3, 4].map((i) => ({ id: `p${i}`, name: `p${i}`, lat: 0, lng: i * 0.02 }))
+  const sequences = checkpointSequences([{ takenAt: null, coords: { lat: 0, lng: 0 } }], many)
+  assert.deepEqual(
+    sequences.map((sequence) => sequence.names[0]),
+    ['p0', 'p1', 'p2', 'p3'],
+  )
 })
 
 test('a photo more than 20 km from every checkpoint suggests nothing', () => {

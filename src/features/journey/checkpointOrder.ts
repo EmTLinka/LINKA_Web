@@ -1,14 +1,15 @@
 /**
  * Which Touch Points a set of photos might have been taken at, in time order.
  *
- * Each photo is given its single nearest checkpoint, when that checkpoint is
- * within 20 km. Two photos in a row at the same checkpoint are one stop. A
- * photo with nothing that close is left out of the order.
+ * Each photo may match its four nearest checkpoints within 20 km, so more
+ * than one order is possible. Those orders are the candidates, most likely
+ * first. Two photos in a row at the same checkpoint are one stop. A photo
+ * with nothing within 20 km is left out of the order.
  */
 
 /** A photo is only matched to a checkpoint inside this straight-line distance. */
 export const POSSIBLE_METRES = 20_000
-/** Only the nearest checkpoint inside that distance is a candidate. */
+/** How many nearest checkpoints inside that distance one photo may use. */
 const MAX_NEAR = 4
 /** Partial orders kept while the next photo is added. */
 const BEAM = 8

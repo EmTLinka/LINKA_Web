@@ -7,13 +7,7 @@ import { useResource } from '@/data/store'
 import { useAuth } from '@/features/auth/useAuth'
 import type { TrayPhoto } from '@/features/journal/components/PhotoTray'
 import { readPhotoMetadata } from '@/features/journal/photoMetadata'
-import {
-  checkpointSequences,
-  distancesToCheckpoints,
-  type Checkpoint,
-  type CheckpointDistance,
-  type SequenceCandidate,
-} from '@/features/journey/checkpointOrder'
+import { checkpointSequences, type Checkpoint, type SequenceCandidate } from '@/features/journey/checkpointOrder'
 import { submitSuggestion } from '@/features/community/api'
 import SignInGate from '@/features/journey/SignInGate'
 import { addMemoryPhoto, savePastMemory, type MemoryRecord } from '@/features/memories/api'
@@ -183,7 +177,6 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   const libraryRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const dateRef = useRef<HTMLInputElement>(null)
-  const loggedFixes = useRef(new Set<string>())
   const previews = useRef<Picked[]>([])
   useEffect(() => {
     previews.current = photos
@@ -197,6 +190,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
       if (!active) return
       const picked = files.map((file) => ({ key: `${file.name}-${file.size}-${file.lastModified}-${Math.random()}`, src: URL.createObjectURL(file), file }))
       setPhotos(picked)
+      previews.current = picked
       setPhotosReady(true)
       const fixes: PhotoFix[] = []
       for (const photo of picked) {
@@ -204,7 +198,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
         if (!active) return
         fixes.push({ key: photo.key, takenAt: meta.takenAt, coords: meta.coords })
       }
-      if (active) setPhotoFixes(fixes)
+      if (active) setPhotoFixes(fixes.filter((fix) => previews.current.some((photo) => photo.key === fix.key)))
     })
     return () => {
       active = false
@@ -239,7 +233,8 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
     return byCheckpoint
   }, [checkpointRows.data])
   const sequences = useMemo(() => {
-    const fixes = photoFixes.flatMap((fix) => (fix.coords ? [{ takenAt: fix.takenAt, coords: fix.coords }] : []))
+    const visible = new Set(photos.map((photo) => photo.key))
+    const fixes = photoFixes.flatMap((fix) => (fix.coords && visible.has(fix.key) ? [{ takenAt: fix.takenAt, coords: fix.coords }] : []))
     const raw: SequenceCandidate[] = checkpointSequences(fixes, checkpoints)
     const seen = new Set<string>()
     return raw.filter((sequence: SequenceCandidate) => {
@@ -248,24 +243,8 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
       seen.add(key)
       return true
     })
-  }, [photoFixes, checkpoints])
+  }, [photoFixes, photos, checkpoints])
 
-  // The photo's position and how far each checkpoint is — for checking the match, on this device only.
-  useEffect(() => {
-    if (checkpointRows.data === undefined) return
-    for (const fix of photoFixes) {
-      if (!fix.coords) continue
-      const mark = `${fix.key}:${checkpoints.length}:${index ? 'named' : 'raw'}`
-      if (loggedFixes.current.has(mark)) continue
-      loggedFixes.current.add(mark)
-      const distances: CheckpointDistance[] = distancesToCheckpoints(fix.coords, checkpoints)
-      console.log('photo coords', { lat: fix.coords.lat, lng: fix.coords.lng, takenAt: fix.takenAt })
-      console.log(
-        'checkpoint distances',
-        distances.map((row: CheckpointDistance) => ({ checkpoint: row.checkpoint.name, metres: Math.round(row.metres) })),
-      )
-    }
-  }, [photoFixes, checkpoints, checkpointRows.data, index])
   const chosen = placeId ? (index?.byId.get(placeId) ?? null) : null
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -275,20 +254,29 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
 
   async function addPhotos(files: File[]) {
     const picked = files.map((file) => ({ key: `${file.name}-${file.size}-${Math.random()}`, src: URL.createObjectURL(file), file }))
-    setPhotos((list) => [...list, ...picked])
+    setPhotos((list) => {
+      const next = [...list, ...picked]
+      previews.current = next
+      return next
+    })
     // Every photo is read here, on the device. The first one that says anything fills the empty fields.
     const fixes: PhotoFix[] = []
     let first: Hint | null = null
+    let firstKey: string | null = null
     for (const { key, file } of picked) {
       const meta = await readPhotoMetadata(file)
       fixes.push({ key, takenAt: meta.takenAt, coords: meta.coords })
-      if (!first && (meta.takenOn || meta.coords)) first = { takenOn: meta.takenOn, coords: meta.coords }
+      if (!first && (meta.takenOn || meta.coords)) {
+        first = { takenOn: meta.takenOn, coords: meta.coords }
+        firstKey = key
+      }
     }
-    setPhotoFixes((list) => [...list, ...fixes])
-    if (first) {
+    const kept = fixes.filter((fix) => previews.current.some((photo) => photo.key === fix.key))
+    setPhotoFixes((list) => [...list, ...kept])
+    if (first && firstKey && kept.some((fix) => fix.key === firstKey)) {
       setHint(first)
       setReadNothing(false)
-    } else if (!hint) setReadNothing(true)
+    } else if (!hint && kept.length > 0) setReadNothing(true)
   }
 
   // The nearest LINKA place to where the photo was taken, if one is close —
@@ -479,7 +467,11 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   function removePhoto(key: string) {
     const photo = photos.find((item) => item.key === key)
     if (photo) URL.revokeObjectURL(photo.src)
-    setPhotos((list) => list.filter((item) => item.key !== key))
+    setPhotos((list) => {
+      const next = list.filter((item) => item.key !== key)
+      previews.current = next
+      return next
+    })
     setPhotoFixes((list) => list.filter((item) => item.key !== key))
   }
 
