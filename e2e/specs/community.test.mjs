@@ -176,6 +176,8 @@ test('suggest a place: private until opened, photos private and stripped, rate l
   await walker.page.getByLabel('The place').fill('岩首昇竜棚田')
   await walker.page.getByLabel('Where').fill('佐渡・岩首')
   await walker.page.getByLabel(/^Why should people go/).fill('Rice terraces running down to the sea.')
+  // This one is for LINKA only: it must stay private.
+  await walker.page.getByRole('radio', { name: /LINKA only/ }).check()
   const photo = withExif('suggest-gps.jpg', '2025:05:10 09:00:00', [37, 57, 0], [138, 31, 0])
   await walker.page.locator('input[type=file][multiple]').first().setInputFiles(photo)
   // The photo, read on the device, marks where it was taken; the area typed by hand stays.

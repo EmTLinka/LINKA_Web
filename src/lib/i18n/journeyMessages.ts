@@ -79,6 +79,8 @@ export type JourneyMessages = {
     otherPlaces: string
     diaries: string
     diariesNone: string
+    diaryIdea: string
+    diaryAnonymous: string
     /** What a nearby place's distance means, by `PlaceDistance` from + basis. */
     distanceNote: Record<'place:straight_line', string>
   }
@@ -248,8 +250,10 @@ const en: JourneyMessages = {
     fees: 'Fees',
     photoCredit: 'Photo',
     otherPlaces: 'More LINKA places nearby',
-    diaries: 'Everyone’s photos here',
-    diariesNone: 'No one has shared a photo here yet.',
+    diaries: 'Everyone’s memories here',
+    diariesNone: 'No one has shared a memory here yet.',
+    diaryIdea: 'Idea for this place',
+    diaryAnonymous: 'A traveller',
     distanceNote: { 'place:straight_line': 'Straight-line distance from this place' },
   },
   safety: {
@@ -432,8 +436,10 @@ const ja: JourneyMessages = {
     fees: '料金',
     photoCredit: '写真',
     otherPlaces: '近くのLINKAの場所',
-    diaries: 'みんなの写真',
-    diariesNone: 'まだ公開された写真はありません。',
+    diaries: 'みんなの思い出',
+    diariesNone: 'まだ公開された思い出はありません。',
+    diaryIdea: 'この場所への提案',
+    diaryAnonymous: '旅人',
     distanceNote: { 'place:straight_line': 'この場所からの直線距離' },
   },
   safety: {
@@ -616,8 +622,10 @@ const zhHans: JourneyMessages = {
     fees: '费用',
     photoCredit: '照片',
     otherPlaces: '附近的 LINKA 地点',
-    diaries: '大家的照片',
-    diariesNone: '这里还没有公开的照片。',
+    diaries: '大家的回忆',
+    diariesNone: '这里还没有公开的回忆。',
+    diaryIdea: '对这个地方的建议',
+    diaryAnonymous: '一位旅行者',
     distanceNote: { 'place:straight_line': '距此地的直线距离' },
   },
   safety: {

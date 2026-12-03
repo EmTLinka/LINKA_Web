@@ -58,6 +58,7 @@ export type Database = {
           proposal_kind: string | null
           proposal_lat: number | null
           proposal_lng: number | null
+          shows_words: boolean
           remembered_on: string | null
           touch_event_id: string | null
           updated_at: string
@@ -79,6 +80,7 @@ export type Database = {
           proposal_kind?: string | null
           proposal_lat?: number | null
           proposal_lng?: number | null
+          shows_words?: boolean
           remembered_on?: string | null
           touch_event_id?: string | null
           updated_at?: string
@@ -100,6 +102,7 @@ export type Database = {
           proposal_kind?: string | null
           proposal_lat?: number | null
           proposal_lng?: number | null
+          shows_words?: boolean
           remembered_on?: string | null
           touch_event_id?: string | null
           updated_at?: string
@@ -532,6 +535,7 @@ export type Database = {
           review_note: string | null
           reviewed_at: string | null
           reviewed_by: string | null
+          share_now: boolean
           status: string
           support_count: number
           updated_at: string
@@ -562,6 +566,7 @@ export type Database = {
           review_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          share_now?: boolean
           status?: string
           support_count?: number
           updated_at?: string
@@ -592,6 +597,7 @@ export type Database = {
           review_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          share_now?: boolean
           status?: string
           support_count?: number
           updated_at?: string
@@ -1229,6 +1235,63 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_review_suggestion: {
+        Args: {
+          p_id: string
+          p_public_area?: string
+          p_public_latitude?: number
+          p_public_longitude?: number
+          p_public_reason?: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      admin_review_suggestion_photo: {
+        Args: { p_approve: boolean; p_photo_id: string; p_public_path?: string }
+        Returns: undefined
+      }
+      place_public_memories: {
+        Args: { p_place_id: string }
+        Returns: {
+          author: string | null
+          created_at: string
+          date_precision: string | null
+          id: string
+          idea: string | null
+          note: string | null
+          photos: Json
+          remembered_on: string | null
+        }[]
+      }
+      publish_own_suggestion_photo: {
+        Args: { p_photo_id: string; p_public_path: string }
+        Returns: undefined
+      }
+      admin_suggestions: {
+        Args: never
+        Returns: {
+          address: string | null
+          attribution: string
+          created_at: string
+          id: string
+          latitude: number | null
+          locale: string | null
+          longitude: number | null
+          name: string
+          opened_at: string | null
+          photos: Json
+          proposer_name: string | null
+          public_area: string | null
+          public_latitude: number | null
+          public_longitude: number | null
+          public_reason: string | null
+          reason: string
+          reference_url: string | null
+          status: string
+          support_count: number
+          user_id: string
+        }[]
+      }
       complete_profile_details: { Args: never; Returns: string }
       community_suggestion: {
         Args: { p_id: string }

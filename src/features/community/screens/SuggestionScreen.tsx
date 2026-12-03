@@ -7,7 +7,7 @@ import { communityChanged, useCommunitySuggestion, useMySuggestion, useMySupport
 import { suggestionsChanged } from '@/data/journey'
 import { usePlaces } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
-import { addSuggestionPhoto, communityMediaUrl, withdrawSuggestion, type MySuggestionRow, type PublicSuggestionDetail, type TimelineRow } from '@/features/community/api'
+import { addSuggestionPhoto, communityMediaUrl, isPublicStatus, withdrawSuggestion, type MySuggestionRow, type PublicSuggestionDetail, type TimelineRow } from '@/features/community/api'
 import { CommunityPicture, ShareButton, StageProgress, SupportAction } from '@/features/community/components/CommunityCard'
 import CommunityFrame from '@/features/community/components/CommunityFrame'
 import PhotoViewer from '@/features/memories/PhotoViewer'
@@ -123,7 +123,7 @@ function PublicSuggestion({ suggestion: s, own }: { suggestion: PublicSuggestion
 
       {own && own.reason !== s.public_reason && <OwnWords original={own.reason} />}
 
-      {own && s.status !== 'published' && <AddPhotos suggestionId={s.id} startAt={s.photos.length} />}
+      {own && s.status !== 'published' && <AddPhotos suggestionId={s.id} status={s.status} startAt={s.photos.length} />}
 
       {more.length > 0 && (
         <section className="mt-10">
@@ -315,7 +315,7 @@ function PrivateSuggestion({ suggestion: s }: { suggestion: MySuggestionRow }) {
         </section>
       )}
 
-      {!closed && s.status !== 'published' && <AddPhotos suggestionId={s.id} startAt={0} />}
+      {!closed && s.status !== 'published' && <AddPhotos suggestionId={s.id} status={s.status} startAt={0} />}
 
       {(s.status === 'submitted' || s.status === 'open') && (
         <div className="mt-10">
@@ -345,14 +345,16 @@ function PrivateSuggestion({ suggestion: s }: { suggestion: MySuggestionRow }) {
 
 /**
  * The proposer adds photos after sending. Re-encoded on this device (no
- * EXIF, no location), and public only once LINKA approves them.
+ * EXIF, no location). On a public suggestion they are public at once; on a
+ * LINKA-only one, LINKA sees them first.
  */
-function AddPhotos({ suggestionId, startAt }: { suggestionId: string; startAt: number }) {
+function AddPhotos({ suggestionId, status, startAt }: { suggestionId: string; status: string; startAt: number }) {
   const cc = useCommunityMessages()
   const { user } = useAuth()
   const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null)
   const [result, setResult] = useState<{ added: number; failed: number } | null>(null)
+  const publish = isPublicStatus(status)
 
   async function add(files: File[]) {
     if (!user || files.length === 0) return
@@ -362,7 +364,7 @@ function AddPhotos({ suggestionId, startAt }: { suggestionId: string; startAt: n
     for (const [i, file] of files.slice(0, 6).entries()) {
       setProgress({ done: i, of: Math.min(files.length, 6) })
       try {
-        await addSuggestionPhoto(suggestionId, user.id, file, startAt + i)
+        await addSuggestionPhoto(suggestionId, user.id, file, startAt + i, { publish })
         added += 1
       } catch {
         failed += 1
@@ -396,7 +398,7 @@ function AddPhotos({ suggestionId, startAt }: { suggestionId: string; startAt: n
       >
         {progress ? cc.detail.addingPhotos(progress.done, progress.of) : cc.detail.addPhotos}
       </button>
-      <p className="mt-1.5 text-center text-[0.66rem] text-graphite-soft">{cc.detail.addPhotosReview}</p>
+      <p className="mt-1.5 text-center text-[0.66rem] text-graphite-soft">{publish ? cc.detail.addPhotosPublic : cc.detail.addPhotosPrivate}</p>
       {result && result.added > 0 && <p role="status" className="mt-1 text-center text-[0.7rem] text-graphite">{cc.detail.photosAdded(result.added)}</p>}
       {result && result.failed > 0 && <p role="alert" className="mt-1 text-center text-[0.7rem] text-[#a0442c]">{cc.detail.photosAddFailed}</p>}
     </section>

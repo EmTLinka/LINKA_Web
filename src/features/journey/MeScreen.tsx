@@ -222,6 +222,12 @@ export default function MeScreen() {
                 <Link to="/community/suggest" className="flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-graphite text-[0.8rem] tracking-[0.04em] text-paper-lit">
                   ＋ {cc.mine.suggestCta}
                 </Link>
+                {/* Staff only: the review page is Japanese, as LINKA's reviewers work in it. */}
+                {profile?.role === 'admin' && (
+                  <Link to="/admin/suggestions" className="mt-2.5 flex min-h-11 items-center justify-center rounded-full text-[0.8rem] text-graphite ring-1 ring-graphite/20">
+                    提案を審査する（管理者）
+                  </Link>
+                )}
               </Section>
 
               <Section title={cc.mine.supported}>

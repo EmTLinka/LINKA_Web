@@ -543,13 +543,15 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
             point: pinPoint ? { lng: pinPoint.lng, lat: pinPoint.lat } : null,
             attribution: shared ? 'nickname' : 'anonymous',
             locale,
+            // A public memory's new place is public in Community at once.
+            shareNow: shared,
           })
-          // A public memory's photos go with it for LINKA to review (private
-          // until approved; re-encoded, so no location). An only-me memory's never do.
+          // A public memory's photos go with it and are public at once, like the
+          // memory (re-encoded, so no location). An only-me memory's never do.
           if (shared && user) {
             for (const [position, photo] of photos.slice(0, SUGGESTION_PHOTOS).entries()) {
               try {
-                await addSuggestionPhoto(suggestionId, user.id, photo.file, position)
+                await addSuggestionPhoto(suggestionId, user.id, photo.file, position, { publish: true })
               } catch {
                 // The suggestion stands without this photo; the memory keeps it either way.
               }
@@ -571,6 +573,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
               point: chosen ? { lng: chosen.lng, lat: chosen.lat } : null,
               attribution: 'anonymous',
               locale,
+              shareNow: false,
             })
             if (user) suggestionsChanged(user.id)
           } catch {
@@ -1086,6 +1089,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
           <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
         </label>
         {showProposeMap && <p className="mt-2 text-[0.68rem] leading-relaxed text-graphite-soft">{t.proposeReviewNote}</p>}
+        {!showProposeMap && placeId && shared && <p className="mt-2 text-[0.68rem] leading-relaxed text-graphite-soft">{t.publicShowsAll}</p>}
       </div>
 
       {!existing && !showProposeMap && (

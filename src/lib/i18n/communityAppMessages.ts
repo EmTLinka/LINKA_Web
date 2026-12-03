@@ -67,7 +67,8 @@ export type CommunityAppMessages = {
     publicVersionHint: string
     withdraw: string
     addPhotos: string
-    addPhotosReview: string
+    addPhotosPublic: string
+    addPhotosPrivate: string
     addingPhotos: (done: number, of: number) => string
     photosAdded: (count: number) => string
     photosAddFailed: string
@@ -101,6 +102,13 @@ export type CommunityAppMessages = {
     photosLabel: string
     photosHelp: string
     attributionLabel: string
+    shareLabel: string
+    sharePublic: string
+    sharePublicHint: string
+    sharePrivate: string
+    sharePrivateHint: string
+    doneBodyOpen: string
+    doneStepsOpen: readonly string[]
     nickname: (name: string) => string
     anonymous: string
     required: string
@@ -280,7 +288,8 @@ const en: CommunityAppMessages = {
     publicVersionHint: 'LINKA may shorten the public text for privacy. Your own words are kept as you wrote them.',
     withdraw: 'Withdraw this suggestion',
     addPhotos: '＋ Add photos',
-    addPhotosReview: 'LINKA checks each photo before anyone else sees it.',
+    addPhotosPublic: 'They appear in Community straight away.',
+    addPhotosPrivate: 'Only LINKA sees them for now.',
     addingPhotos: (done, of) => `Adding photos… ${done} / ${of}`,
     photosAdded: (count) => (count === 1 ? 'Added 1 photo.' : `Added ${count} photos.`),
     photosAddFailed: 'Some photos could not be added. Please try again.',
@@ -297,9 +306,9 @@ const en: CommunityAppMessages = {
     title: 'Suggest a place',
     lead: 'Somewhere you think deserves a LINKA Touch Point.',
     points: [
-      'Your suggestion starts private — only you can see it.',
-      'LINKA reviews it, and may open it to the community.',
-      'Once open, travellers can say they would like to go.',
+      'Shared publicly, it appears in Community at once.',
+      'Travellers can say they would like to go.',
+      'LINKA may make it a LINKA place on the map.',
     ],
     privacy: 'Please do not include personal information — yours or anyone else’s (home addresses, phone numbers, full names).',
     nameLabel: 'The place',
@@ -309,7 +318,7 @@ const en: CommunityAppMessages = {
     pinLabel: 'Mark it on Sado',
     pinHint: 'Optional, and only if it is on Sado. Only LINKA sees your mark.',
     pinClear: 'Clear mark',
-    photosFirstHelp: 'Start with a photo, if you like. Where it was taken is read on your phone and marked on the map. The location itself is never uploaded. LINKA reviews every photo before anyone else sees it.',
+    photosFirstHelp: 'Start with a photo, if you like. Where it was taken is read on your phone and marked on the map. The location itself is never uploaded. In a public suggestion, the photos are public too.',
     fromPhotoPin: 'Marked where your photo was taken.',
     fromPhotoArea: (area) => `Area filled in from the photo: ${area}`,
     fromPhotoNear: (place) => `${place} is already a LINKA place close by. Is this the same place?`,
@@ -321,7 +330,14 @@ const en: CommunityAppMessages = {
     linkLabel: 'A link about it',
     photosLabel: 'Your photos',
     photosHelp: 'LINKA reviews every photo before anyone else sees it. Location data is removed on your phone.',
-    attributionLabel: 'If it is opened, show',
+    attributionLabel: 'Show as',
+    shareLabel: 'Who can see it',
+    sharePublic: 'Community (recommended)',
+    sharePublicHint: 'Listed in Community now, with your words and its area. Your exact mark stays private.',
+    sharePrivate: 'LINKA only',
+    sharePrivateHint: 'Only LINKA reads it.',
+    doneBodyOpen: 'It is in Community now. You can follow it in Me → Contributions.',
+    doneStepsOpen: ['In Community now', 'Travellers say they would like to go', 'LINKA considers it', 'It becomes a LINKA Place'],
     nickname: (name) => `My nickname · ${name}`,
     anonymous: 'Anonymous · “a traveller”',
     required: 'Please fill this in.',
@@ -501,7 +517,8 @@ const ja: CommunityAppMessages = {
     publicVersionHint: 'プライバシーのため、公開用の文章をLINKAが短くすることがあります。あなたの文章はそのまま保存されます。',
     withdraw: 'この提案を取り下げる',
     addPhotos: '＋ 写真を追加',
-    addPhotosReview: '写真はLINKAが確認してから公開されます。',
+    addPhotosPublic: '追加した写真はすぐにコミュニティに載ります。',
+    addPhotosPrivate: 'いまはLINKAだけが見ます。',
     addingPhotos: (done, of) => `写真を追加しています… ${done} / ${of}`,
     photosAdded: (count) => `写真を${count}枚追加しました。`,
     photosAddFailed: '追加できなかった写真があります。もう一度お試しください。',
@@ -518,9 +535,9 @@ const ja: CommunityAppMessages = {
     title: '場所を提案する',
     lead: 'LINKAのタッチポイントがあってほしい場所を教えてください。',
     points: [
-      '提案は非公開ではじまり、あなたにだけ見えます。',
-      'LINKAが確認し、コミュニティに公開することがあります。',
-      '公開されると、旅人が「行ってみたい」と伝えられます。',
+      '公開を選ぶと、すぐにコミュニティに載ります。',
+      'みんなが「行ってみたい」と伝えられます。',
+      'LINKAが検討し、LINKAの場所として地図に加えることがあります。',
     ],
     privacy: 'ご自身やほかの人の個人情報（自宅の住所、電話番号、氏名など）は書かないでください。',
     nameLabel: '場所の名前',
@@ -530,7 +547,7 @@ const ja: CommunityAppMessages = {
     pinLabel: '佐渡の地図に印をつける',
     pinHint: '佐渡の場所なら、任意で。印はLINKAだけが見ます。',
     pinClear: '印を消す',
-    photosFirstHelp: '写真から始めることもできます。撮影した場所を端末の中で読み取り、地図に印をつけます。位置情報そのものは送信されません。写真はすべてLINKAが確認してから公開されます。',
+    photosFirstHelp: '写真から始めることもできます。撮影した場所を端末の中で読み取り、地図に印をつけます。位置情報そのものは送信されません。公開の提案なら、写真もコミュニティに載ります。',
     fromPhotoPin: '写真を撮った場所に印をつけました。',
     fromPhotoArea: (area) => `写真からエリアを入れました：${area}`,
     fromPhotoNear: (place) => `すぐ近くに「${place}」というLINKAの場所があります。同じ場所ではありませんか？`,
@@ -542,7 +559,14 @@ const ja: CommunityAppMessages = {
     linkLabel: '参考になるリンク',
     photosLabel: 'あなたの写真',
     photosHelp: '写真はすべてLINKAが確認してから公開されます。位置情報は端末の中で取り除かれます。',
-    attributionLabel: '公開されたときの表示',
+    attributionLabel: '提案者の表示',
+    shareLabel: '公開範囲',
+    sharePublic: 'コミュニティに公開（おすすめ）',
+    sharePublicHint: 'すぐにコミュニティに載ります。載るのは文章とエリアで、印の正確な位置は公開されません。',
+    sharePrivate: 'LINKAだけに送る',
+    sharePrivateHint: 'LINKAだけが読みます。',
+    doneBodyOpen: 'コミュニティに載りました。マイページの「あなたの貢献」から様子を見られます。',
+    doneStepsOpen: ['コミュニティに載りました', '旅人が「行ってみたい」と伝えます', 'LINKAが検討します', 'LINKAの場所になります'],
     nickname: (name) => `ニックネーム · ${name}`,
     anonymous: '匿名 ·「ひとりの旅人」',
     required: '入力してください。',
@@ -722,7 +746,8 @@ const zhHans: CommunityAppMessages = {
     publicVersionHint: '出于隐私考虑，LINKA 可能会精简公开文字。你的原文会原样保留。',
     withdraw: '撤回这条推荐',
     addPhotos: '＋ 添加照片',
-    addPhotosReview: '照片会先由 LINKA 确认再公开。',
+    addPhotosPublic: '添加的照片会立即出现在社区里。',
+    addPhotosPrivate: '目前只有 LINKA 能看到。',
     addingPhotos: (done, of) => `正在添加照片… ${done} / ${of}`,
     photosAdded: (count) => `已添加 ${count} 张照片。`,
     photosAddFailed: '有照片没能添加，请再试一次。',
@@ -738,7 +763,7 @@ const zhHans: CommunityAppMessages = {
   suggest: {
     title: '推荐一个地方',
     lead: '告诉我们你希望设置 LINKA 触点的地方。',
-    points: ['推荐一开始是私密的，只有你能看到。', 'LINKA 会审核，并可能向社区公开。', '公开后，旅行者可以表示想去看看。'],
+    points: ['选择公开后，会立即出现在社区里。', '大家可以表示想去看看。', 'LINKA 可能会把它加入地图，成为 LINKA 地点。'],
     privacy: '请不要填写你或他人的个人信息（住址、电话号码、全名等）。',
     nameLabel: '地点名称',
     namePlaceholder: '例：北泽浮游选矿场遗址',
@@ -747,7 +772,7 @@ const zhHans: CommunityAppMessages = {
     pinLabel: '在佐渡地图上标出',
     pinHint: '如果在佐渡，可以选择标出。标记只有 LINKA 能看到。',
     pinClear: '清除标记',
-    photosFirstHelp: '也可以从照片开始。拍摄地点会在你的手机上读取并标在地图上，位置信息本身不会上传。所有照片都会先由 LINKA 审核再公开。',
+    photosFirstHelp: '也可以从照片开始。拍摄地点会在你的手机上读取并标在地图上，位置信息本身不会上传。公开的推荐，照片也会出现在社区里。',
     fromPhotoPin: '已在照片的拍摄地点做了标记。',
     fromPhotoArea: (area) => `已根据照片填入区域：${area}`,
     fromPhotoNear: (place) => `附近已经有一个 LINKA 地点「${place}」。是同一个地方吗？`,
@@ -759,7 +784,14 @@ const zhHans: CommunityAppMessages = {
     linkLabel: '相关链接',
     photosLabel: '你的照片',
     photosHelp: '所有照片都会先由 LINKA 审核再公开。位置信息会在你的手机上去除。',
-    attributionLabel: '公开时显示为',
+    attributionLabel: '推荐人显示为',
+    shareLabel: '谁可以看到',
+    sharePublic: '公开到社区（推荐）',
+    sharePublicHint: '会立即出现在社区里，公开的是你的文字和区域，标记的精确位置不会公开。',
+    sharePrivate: '只发给 LINKA',
+    sharePrivateHint: '只有 LINKA 能看到。',
+    doneBodyOpen: '已经出现在社区里了。可以在「我的 → 你的贡献」中查看进展。',
+    doneStepsOpen: ['已在社区公开', '旅行者表示想去看看', 'LINKA 讨论', '成为 LINKA 地点'],
     nickname: (name) => `我的昵称 · ${name}`,
     anonymous: '匿名 ·「一位旅行者」',
     required: '请填写。',

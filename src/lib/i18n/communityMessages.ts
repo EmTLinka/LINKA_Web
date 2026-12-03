@@ -155,6 +155,7 @@ export type CommunityMessages = {
     ideaPrivate: string
     onlyMe: string
     onPlace: string
+    publicShowsAll: string
     sendAnonymously: string
     saveNow: string
   }
@@ -307,8 +308,8 @@ const en: CommunityMessages = {
     proposeOpen: 'It isn’t here — mark it on the map',
     proposeBack: 'Back to the list',
     proposeOnlyMe: 'Only me (send for review)',
-    proposePublic: 'Public (send for review)',
-    proposeReviewNote: 'Only me or public, it goes for review. It becomes a checkpoint after an admin adds it. Public shows your nickname only after that review.',
+    proposePublic: 'Public (in Community now)',
+    proposeReviewNote: 'Public: it appears in Community at once, with your nickname. Only me: only LINKA sees it. It becomes a LINKA place on the map only after an admin adds it.',
     proposeReasonFallback: 'Suggested from a journal memory.',
     proposalSavedMap: 'Where you marked it',
     proposeKindLabel: 'Kind of place',
@@ -355,6 +356,7 @@ const en: CommunityMessages = {
     ideaPrivate: 'An idea you have not agreed to share stays with you. Publishing the diary does not publish it.',
     onlyMe: 'Only me',
     onPlace: 'On this place',
+    publicShowsAll: 'Your name, your words, your idea and your photos appear on this place’s page.',
     sendAnonymously: 'Send the suggestion to the area, anonymously',
     saveNow: 'Save',
   },
@@ -481,8 +483,8 @@ const ja: CommunityMessages = {
     proposeOpen: 'ここにない場所を、地図で提案',
     proposeBack: '一覧に戻る',
     proposeOnlyMe: '自分だけ（審査に出す）',
-    proposePublic: '公開（審査に出す）',
-    proposeReviewNote: '自分だけでも公開でも、審査に出ます。チェックポイントになるのは、管理者が確認して追加したあとです。公開を選ぶと、そのあとニックネームが表示されます。',
+    proposePublic: '公開（すぐコミュニティに載る）',
+    proposeReviewNote: '公開を選ぶと、すぐにコミュニティにニックネームつきで載ります。自分だけなら、LINKAだけが見ます。地図上のLINKAの場所になるのは、管理者が確認して追加したあとです。',
     proposeReasonFallback: '思い出から提案した場所です。',
     proposalSavedMap: '地図に付けた位置',
     proposeKindLabel: '種類',
@@ -529,6 +531,7 @@ const ja: CommunityMessages = {
     ideaPrivate: '同意しない提案は、あなただけが読めます。日記を公開しても提案は公開されません。',
     onlyMe: '自分だけ',
     onPlace: '公開する',
+    publicShowsAll: '名前・文章・提案・写真が、この場所のページに表示されます。',
     sendAnonymously: '提案を匿名で地域に届ける',
     saveNow: '保存する',
   },
@@ -655,8 +658,8 @@ const zhHans: CommunityMessages = {
     proposeOpen: '这里没有的地点，在地图上推荐',
     proposeBack: '返回列表',
     proposeOnlyMe: '仅自己 （送去审核）',
-    proposePublic: '公开 （送去审核）',
-    proposeReviewNote: '无论仅自己还是公开，都会送去审核。打卡点要等管理员确认并添加之后才会出现。选择公开的话，审核之后会显示昵称。',
+    proposePublic: '公开（立即出现在社区）',
+    proposeReviewNote: '选择公开后，会立即带着你的昵称出现在社区里。仅自己的话，只有 LINKA 能看到。要等管理员确认并添加后，才会成为地图上的 LINKA 地点。',
     proposeReasonFallback: '从一段回忆推荐的地点。',
     proposalSavedMap: '在地图上标出的位置',
     proposeKindLabel: '类型',
@@ -703,6 +706,7 @@ const zhHans: CommunityMessages = {
     ideaPrivate: '没有同意公开的想法只有你能看到。即使公开日记，这个想法也不会公开。',
     onlyMe: '仅自己',
     onPlace: '显示在这个地点',
+    publicShowsAll: '你的名字、文字、建议和照片会显示在这个地点的页面上。',
     sendAnonymously: '匿名把建议送给当地',
     saveNow: '保存',
   },

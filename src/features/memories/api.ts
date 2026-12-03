@@ -99,6 +99,23 @@ export async function fetchSharedPhotos(placeId: string): Promise<SharedPhoto[]>
   return (data ?? []) as SharedPhoto[]
 }
 
+export type PlaceMemory = {
+  id: string
+  author: string | null
+  note: string | null
+  idea: string | null
+  remembered_on: string | null
+  created_at: string
+  photos: SharedPhoto[]
+}
+
+/** Public memories a place shows with their words and their author's name. */
+export async function fetchPlaceMemories(placeId: string): Promise<PlaceMemory[]> {
+  const { data, error } = await (await getSupabase()).rpc('place_public_memories', { p_place_id: placeId })
+  if (error) throw error
+  return (data ?? []).map((row) => ({ ...row, photos: ((row.photos ?? []) as Omit<SharedPhoto, 'memory_id'>[]).map((photo) => ({ ...photo, memory_id: row.id })) }))
+}
+
 /** The insert lost to a memory that already exists for this visit (`memories_visit_id_key`). */
 function isVisitAlreadyRemembered(error: { code?: string; message?: string } | null): boolean {
   return Boolean(error && error.code === '23505' && error.message?.includes('memories_visit_id_key'))
@@ -309,6 +326,7 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       proposal_lat?: number | null
       proposal_lng?: number | null
       visibility?: MemoryVisibility
+      shows_words?: boolean
     } = {
       place_id: input.placeId,
       place_label: input.placeId ? null : input.placeLabel?.trim() || null,
@@ -323,7 +341,11 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
       fields.proposal_lat = input.placeId ? null : input.proposalPoint?.lat ?? null
       fields.proposal_lng = input.placeId ? null : input.proposalPoint?.lng ?? null
     }
-    if (withVisibility) fields.visibility = input.visibility
+    if (withVisibility) {
+      fields.visibility = input.visibility
+      // Public now shows the name, words, idea and photos on the place (20261204130000).
+      fields.shows_words = input.visibility === 'public'
+    }
     const query = existing
       ? supabase.from('memories').update(fields).eq('id', existing.id)
       : supabase.from('memories').insert({ ...fields, kind: 'past' })
