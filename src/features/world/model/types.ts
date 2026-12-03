@@ -4,9 +4,10 @@ import type { Hero, LocalizedText, Practical } from '@/features/places/localize'
 /**
  * My World's vocabulary.
  *
- * A place gains colour in someone's world only because they physically
- * touched it. Everything is keyed by place, so every scale — country, the
- * illustrated local map, the discovery card — talks about the same places.
+ * A place gains colour because it was physically touched, or because a
+ * journal entry names it. A journal entry is not a touch. Everything is
+ * keyed by place, so every scale — country, the illustrated local map, the
+ * discovery card — talks about the same places.
  */
 
 /** One touched place. Several touches there, at any of its Touch Points, are one place. */
@@ -96,10 +97,11 @@ export type DiscoveryPlace = {
 }
 
 /**
- * One Touch Point the user has recorded. The green on the map is painted
- * around this point, not around the whole place or island. `touches` is how
- * many times it was recorded; the globe and the country turn that into a
- * capped, relative shade.
+ * Where green is painted: a Touch Point the user has recorded, or one light
+ * neighbourhood for a journal entry at a LINKA place. The green sits on this
+ * point, not on the whole place or island. `touches` is how many times a
+ * Touch Point was recorded (a journal neighbourhood is always 1); the globe
+ * and the country turn that into a capped, relative shade.
  */
 export type WorldCheckpoint = {
   id: string
@@ -107,13 +109,15 @@ export type WorldCheckpoint = {
   lat: number
   lng: number
   touches: number
+  /** A journal entry. Absent means a Touch. */
+  source?: 'memory'
 }
 
 export type WorldSnapshot = {
   places: readonly WorldPlace[]
   /** The single place carrying the "recent" treatment, if any. */
   recentPlaceId: string | null
-  /** Where the green is painted. Empty when nothing has been touched. */
+  /** Where the green is painted. Empty when nothing has been touched or remembered at a LINKA place. */
   checkpoints: readonly WorldCheckpoint[]
 }
 

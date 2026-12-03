@@ -10,7 +10,7 @@ import {
   type WorldSnapshot,
 } from '@/features/world/model/types'
 import { regionProgress, useJourneyModel, useMyTouchFixes, type Journey, type RegionProgress } from '@/data/journey'
-import { checkpointsFromFixes } from '@/features/world/touchDepth'
+import { checkpointsFromFixes, memoryCheckpoints } from '@/features/world/touchDepth'
 import { regionOf, type PlaceIndex } from '@/data/places'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 
@@ -26,17 +26,18 @@ export type MyWorldData = {
  * The world as this person has lived it — the only source production `/home`
  * reads.
  *
- * Published places are the geography anyone can discover; colour comes only
- * from the user's verified visits (`journey.verified`), never from looking,
- * and never from anything that is not a physical Touch. How dark that green
- * is comes from how many times each Touch Point was recorded. A guest sees
- * the whole geography and no colour.
+ * Published places are the geography anyone can discover. Colour comes from
+ * the user's verified visits, and from a journal entry that names a LINKA
+ * place — one light neighbourhood, not a Touch, and not region progress.
+ * How dark a Touch Point is comes from how many times it was recorded.
+ * A guest sees the whole geography and no colour.
  */
 export function useMyWorld(): MyWorldData {
   const { user, loading: authLoading } = useAuth()
   const { locale } = useLocale()
-  // Colour needs visits, and the shade needs the touch counts. Memories are not on the map.
-  const { journey, index, error } = useJourneyModel({ withMemories: false })
+  // Touch colour needs visits and the touch counts. Journal colour arrives
+  // with journey.past and is painted on the next worldOf; it does not hold the map.
+  const { journey, index, error } = useJourneyModel()
   const touches = useMyTouchFixes()
   const signedIn = Boolean(user)
 
@@ -57,7 +58,7 @@ export function useMyWorld(): MyWorldData {
   }, [authLoading, index, signedIn, journey, touches.data, touches.error, locale, error])
 }
 
-/** One mark per verified place. The green itself is one neighbourhood per Touch Point. */
+/** One :))) per verified place. Green is one neighbourhood per Touch Point, plus one light one per journal place that has not been touched. */
 function worldOf(journey: Journey, fixes: Parameters<typeof checkpointsFromFixes>[0]): WorldSnapshot {
   const places: WorldPlace[] = []
   // In the order the places were first reached — the order the map has always
@@ -77,13 +78,17 @@ function worldOf(journey: Journey, fixes: Parameters<typeof checkpointsFromFixes
       firstTouchedOn: first.local_date,
     })
   }
-  return places.length === 0
-    ? EMPTY_WORLD
-    : {
-        places,
-        recentPlaceId: journey.verified.latest?.place_id ?? null,
-        checkpoints: checkpointsFromFixes(fixes, places),
-      }
+  const touchPoints = checkpointsFromFixes(fixes, places)
+  const remembered = memoryCheckpoints(
+    journey.past.flatMap((entry) => (entry.place ? [{ id: entry.place.id, lat: entry.place.lat, lng: entry.place.lng }] : [])),
+    new Set(touchPoints.map((point) => point.placeId)),
+  ).map((point) => ({ ...point, source: 'memory' as const }))
+  if (places.length === 0 && touchPoints.length === 0 && remembered.length === 0) return EMPTY_WORLD
+  return {
+    places,
+    recentPlaceId: journey.verified.latest?.place_id ?? null,
+    checkpoints: [...touchPoints, ...remembered],
+  }
 }
 
 function toDiscovery(place: LocalizedPlace, index: PlaceIndex, progress: RegionProgress, locale: string): DiscoveryPlace {
