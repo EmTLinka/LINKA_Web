@@ -53,11 +53,14 @@ export default function SignUpScreen() {
       <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
         <div className="flex flex-1 flex-col justify-center">
           <h1 className="text-3xl font-light leading-snug tracking-tight text-sand">{t.signUp.title}</h1>
-          <p className="mt-4 text-sm leading-relaxed text-sand-muted">
+          <div className="mt-8">
+            <OAuthButtons />
+          </div>
+          <p className="mt-6 text-sm leading-relaxed text-sand-muted">
             {t.signUp.body}
           </p>
 
-          <div className="mt-10">
+          <div className="mt-6">
             <MethodSwitch
               method={method}
               onChange={(next) => {
@@ -83,10 +86,9 @@ export default function SignUpScreen() {
         </div>
 
         <div className="mt-12 shrink-0 space-y-5">
-          <Button type="submit" loading={sending} busyLabel={t.busy} disabled={method === 'phone' && phoneAvailable !== true}>
+          <Button type="submit" variant="quiet" loading={sending} busyLabel={t.busy} disabled={method === 'phone' && phoneAvailable !== true} className="ring-1 ring-sand/25 hover:ring-sand/45">
             {t.signUp.send}
           </Button>
-          <OAuthButtons />
           <p className="text-center text-xs text-sand-faint">
             {t.signUp.already}{' '}
             <Link to="/auth/signin" replace className="text-sand-muted underline-offset-4 hover:underline">

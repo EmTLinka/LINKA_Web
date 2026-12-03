@@ -16,7 +16,7 @@ export type AuthMessages = {
   signUp: { title: string; body: string; send: string; already: string; signIn: string }
   verify: { title: (where: 'email' | 'phone') => string; sentTo: string; verify: string; resend: string; resendIn: (s: number) => string; newCode: string; differentEmail: string; differentNumber: string }
   signIn: { title: string; submit: string; forgot: string; newHere: string; create: string }
-  oauth: { or: string; google: string; apple: string }
+  oauth: { or: string; google: string; apple: string; googleHint: string; orBelow: string }
   forgot: { title: string; body: string; send: string; sentTitle: string; sentBody: (email: string) => string; back: string; phoneNote: string }
   password: { createTitle: string; createBody: string; resetTitle: string; resetBody: string; continue: string; save: string }
   reset: { expiredTitle: string; expiredBody: string; newLink: string }
@@ -88,7 +88,7 @@ const en: AuthMessages = {
   signUp: { title: 'Create your account', body: 'We’ll send a six-digit code to confirm it’s yours. You’ll choose a password next.', send: 'Send code', already: 'Already have an account?', signIn: 'Sign in' },
   verify: { title: (where) => (where === 'email' ? 'Check your email' : 'Check your phone'), sentTo: 'We’ve sent a 6-digit code to', verify: 'Verify', resend: 'Resend code', resendIn: (s) => `Resend code in ${s}s`, newCode: 'A new code is on its way.', differentEmail: 'Use a different email', differentNumber: 'Use a different number' },
   signIn: { title: 'Welcome back', submit: 'Sign in', forgot: 'Forgot password?', newHere: 'New to LINKA?', create: 'Create account' },
-  oauth: { or: 'or', google: 'Continue with Google', apple: 'Continue with Apple' },
+  oauth: { or: 'or', google: 'Continue with Google', apple: 'Continue with Apple', googleHint: 'Have Gmail or a Google account? Start here — no need to type it below.', orBelow: 'or with email / phone' },
   forgot: { title: 'Reset your password', body: 'We’ll email you a link to choose a new one.', send: 'Send link', sentTitle: 'Check your email', sentBody: (email) => `If there is a LINKA account for ${email}, a link to set a new password is on its way. Open it on this device.`, back: 'Back to sign in', phoneNote: 'Password recovery is by email. Recovery for phone-only accounts will arrive with phone sign-in.' },
   password: { createTitle: 'Choose a password', createBody: 'Next time, sign in with it — no code needed.', resetTitle: 'Set a new password', resetBody: 'You will use it the next time you sign in.', continue: 'Continue', save: 'Save password' },
   reset: { expiredTitle: 'This link has expired', expiredBody: 'Recovery links work once, for a short time. Ask for a new one and open it on this device.', newLink: 'Send a new link' },
@@ -127,7 +127,7 @@ const ja: AuthMessages = {
   signUp: { title: 'アカウントを作成', body: '6桁の確認コードをお送りします。次にパスワードを設定します。', send: 'コードを送る', already: 'アカウントをお持ちの方は', signIn: 'サインイン' },
   verify: { title: (where) => (where === 'email' ? 'メールを確認してください' : 'SMSを確認してください'), sentTo: '6桁のコードを送信しました：', verify: '確認する', resend: 'コードを再送する', resendIn: (s) => `${s}秒後に再送できます`, newCode: '新しいコードを送信しました。', differentEmail: '別のメールアドレスを使う', differentNumber: '別の電話番号を使う' },
   signIn: { title: 'おかえりなさい', submit: 'サインイン', forgot: 'パスワードをお忘れですか？', newHere: 'はじめての方は', create: 'アカウントを作成' },
-  oauth: { or: 'または', google: 'Googleで続ける', apple: 'Appleで続ける' },
+  oauth: { or: 'または', google: 'Googleで続ける', apple: 'Appleで続ける', googleHint: 'Gmail・Googleアカウントの方はこちら。下の欄に入力する必要はありません。', orBelow: 'または メール・電話番号で' },
   forgot: { title: 'パスワードの再設定', body: '新しいパスワードを設定するためのリンクをメールでお送りします。', send: 'リンクを送る', sentTitle: 'メールを確認してください', sentBody: (email) => `${email} のLINKAアカウントがある場合、パスワード再設定のリンクをお送りしました。この端末で開いてください。`, back: 'サインインに戻る', phoneNote: 'パスワードの再設定はメールで行います。電話番号のみのアカウントの再設定は、電話番号サインインの提供開始後に対応します。' },
   password: { createTitle: 'パスワードを設定', createBody: '次回からはパスワードでサインインできます。コードは不要です。', resetTitle: '新しいパスワードを設定', resetBody: '次回のサインインから使います。', continue: '次へ', save: 'パスワードを保存' },
   reset: { expiredTitle: 'このリンクは有効期限が切れています', expiredBody: '再設定のリンクは一度だけ、短い時間のみ有効です。新しいリンクをこの端末で開いてください。', newLink: '新しいリンクを送る' },
@@ -166,7 +166,7 @@ const zhHans: AuthMessages = {
   signUp: { title: '创建账户', body: '我们会发送一个6位验证码，确认这是你的邮箱。接下来设置密码。', send: '发送验证码', already: '已有账户？', signIn: '登录' },
   verify: { title: (where) => (where === 'email' ? '请查看邮箱' : '请查看短信'), sentTo: '6位验证码已发送至', verify: '验证', resend: '重新发送验证码', resendIn: (s) => `${s}秒后可重新发送`, newCode: '新的验证码已发送。', differentEmail: '使用其他邮箱', differentNumber: '使用其他号码' },
   signIn: { title: '欢迎回来', submit: '登录', forgot: '忘记密码？', newHere: '第一次使用 LINKA？', create: '创建账户' },
-  oauth: { or: '或', google: '使用 Google 继续', apple: '使用 Apple 继续' },
+  oauth: { or: '或', google: '使用 Google 继续', apple: '使用 Apple 继续', googleHint: '有 Gmail 或 Google 账号的话，点这里即可，不用在下面填写。', orBelow: '或者用邮箱 / 手机号' },
   forgot: { title: '重置密码', body: '我们会通过邮件发送一个设置新密码的链接。', send: '发送链接', sentTitle: '请查看邮箱', sentBody: (email) => `如果 ${email} 已注册 LINKA，设置新密码的链接已发送。请在本设备上打开。`, back: '返回登录', phoneNote: '密码通过邮箱重置。仅绑定手机号的账户，将在手机号登录开放后支持重置。' },
   password: { createTitle: '设置密码', createBody: '下次用密码登录即可，无需验证码。', resetTitle: '设置新密码', resetBody: '下次登录时使用。', continue: '继续', save: '保存密码' },
   reset: { expiredTitle: '此链接已失效', expiredBody: '重置链接只能使用一次，且有效时间很短。请获取新链接并在本设备上打开。', newLink: '发送新链接' },

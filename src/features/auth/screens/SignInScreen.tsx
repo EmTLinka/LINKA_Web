@@ -60,7 +60,11 @@ export default function SignInScreen() {
         <div className="flex flex-1 flex-col justify-center">
           <h1 className="text-3xl font-light leading-snug tracking-tight text-sand">{t.signIn.title}</h1>
 
-          <div className="mt-10">
+          <div className="mt-8">
+            <OAuthButtons />
+          </div>
+
+          <div className="mt-6">
             <MethodSwitch
               method={method}
               onChange={(next) => {
@@ -107,10 +111,9 @@ export default function SignInScreen() {
         </div>
 
         <div className="mt-12 shrink-0 space-y-5">
-          <Button type="submit" loading={signingIn} busyLabel={t.busy} disabled={method === 'phone' && phoneAvailable !== true}>
+          <Button type="submit" variant="quiet" loading={signingIn} busyLabel={t.busy} disabled={method === 'phone' && phoneAvailable !== true} className="ring-1 ring-sand/25 hover:ring-sand/45">
             {t.signIn.submit}
           </Button>
-          <OAuthButtons />
           <p className="text-center text-xs text-sand-faint">
             {t.signIn.newHere}{' '}
             <Link to="/auth/signup" replace className="text-sand-muted underline-offset-4 hover:underline">

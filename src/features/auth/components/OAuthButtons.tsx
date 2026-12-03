@@ -7,8 +7,10 @@ import { describeAuthError } from '@/features/auth/errors'
 import { useAuthMessages } from '@/lib/i18n/authMessages'
 
 /**
- * Google and Apple, offered on the same screens as email. Google is always
- * present; Apple only once the project has switched it on.
+ * Google and Apple, first on the sign-in and sign-up screens: most people
+ * have a Google account, and some typed it into the email field instead.
+ * Google is always present; Apple only once the project has switched it on.
+ * Email and phone follow, under "or".
  */
 export default function OAuthButtons() {
   const t = useAuthMessages()
@@ -50,23 +52,18 @@ export default function OAuthButtons() {
 
   return (
     <div className="space-y-3">
-      <p className="flex items-center gap-3 text-[0.62rem] uppercase tracking-[0.22em] text-sand-faint">
-        <span className="h-px flex-1 bg-sand/15" />
-        {t.oauth.or}
-        <span className="h-px flex-1 bg-sand/15" />
-      </p>
       <Button
         type="button"
-        variant="quiet"
         loading={busy === 'google'}
         busyLabel={t.busy}
         disabled={busy !== null && busy !== 'google'}
         onClick={() => void start('google')}
-        className="gap-3 ring-1 ring-sand/20 hover:ring-sand/40"
+        className="gap-3"
       >
         <GoogleMark />
         {t.oauth.google}
       </Button>
+      <p className="text-center text-[0.7rem] leading-relaxed text-sand-muted">{t.oauth.googleHint}</p>
       {apple ? (
         <Button
           type="button"
@@ -82,6 +79,11 @@ export default function OAuthButtons() {
         </Button>
       ) : null}
       {error ? <p className="text-center text-xs leading-relaxed text-sand-muted">{error}</p> : null}
+      <p className="flex items-center gap-3 pt-4 text-[0.62rem] tracking-[0.18em] text-sand-faint">
+        <span className="h-px flex-1 bg-sand/15" />
+        {t.oauth.orBelow}
+        <span className="h-px flex-1 bg-sand/15" />
+      </p>
     </div>
   )
 }
