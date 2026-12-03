@@ -64,7 +64,7 @@ function Review({ userId }: { userId: string }) {
   const [rows, setRows] = useState<AdminSuggestion[] | null>(null)
   const [photoUrls, setPhotoUrls] = useState<Map<string, string>>(new Map())
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<'waiting' | 'open' | 'closed'>('waiting')
+  const [tab, setTab] = useState<'waiting' | 'open' | 'closed' | 'withdrawn'>('waiting')
 
   const load = useCallback(async () => {
     try {
@@ -83,12 +83,15 @@ function Review({ userId }: { userId: string }) {
   const groups = {
     waiting: rows?.filter((row) => row.status === 'submitted') ?? [],
     open: rows?.filter((row) => ['open', 'under_review', 'contacting_partner', 'approved'].includes(row.status)) ?? [],
-    closed: rows?.filter((row) => ['published', 'declined', 'duplicate', 'withdrawn'].includes(row.status)) ?? [],
+    closed: rows?.filter((row) => ['published', 'declined', 'duplicate'].includes(row.status)) ?? [],
+    // Taken back by their proposers: kept apart, nothing to do.
+    withdrawn: rows?.filter((row) => row.status === 'withdrawn') ?? [],
   }
   const tabs = [
     ['waiting', '審査待ち'],
     ['open', '公開中'],
     ['closed', '終了'],
+    ['withdrawn', '取り下げ'],
   ] as const
 
   return (
@@ -100,7 +103,7 @@ function Review({ userId }: { userId: string }) {
           公開を選んだ提案は、送られた時点でコミュニティに載っています（公開中）。ここでは段階を進めたり、紹介文を直したりします。公開の提案の写真もすぐに載ります。問題のある写真は「非公開」で取り下げてください。審査待ちは「LINKAだけに送る」を選んだ提案です。自分の提案は審査できません。
         </p>
 
-        <div role="tablist" className="mt-6 flex gap-2">
+        <div role="tablist" className="mt-6 flex flex-wrap gap-2">
           {tabs.map(([key, label]) => (
             <button
               key={key}

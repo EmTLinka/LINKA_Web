@@ -202,6 +202,7 @@ export type CommunityAppMessages = {
     supported: string
     became: string
     noSuggestions: string
+    withdrawnTitle: (n: number) => string
     noSupports: string
     noBecame: string
     privateChip: string
@@ -431,6 +432,7 @@ const en: CommunityAppMessages = {
     supported: 'Places I’d like to go',
     became: 'Became LINKA places',
     noSuggestions: 'You have not suggested a place yet.',
+    withdrawnTitle: (n) => `Withdrawn (${n})`,
     noSupports: 'Say “I’d like to go” to places in Community and they will gather here.',
     noBecame: 'When a place you suggested or supported becomes LINKA, it is kept here.',
     privateChip: 'Private · in review',
@@ -660,6 +662,7 @@ const ja: CommunityAppMessages = {
     supported: '行ってみたい場所',
     became: 'LINKAになった場所',
     noSuggestions: 'まだ場所を提案していません。',
+    withdrawnTitle: (n) => `取り下げた提案（${n}）`,
     noSupports: 'コミュニティで「行ってみたい」を付けた場所が、ここに集まります。',
     noBecame: 'あなたが提案・応援した場所がLINKAになると、ここに残ります。',
     privateChip: '非公開 · 確認中',
@@ -885,6 +888,7 @@ const zhHans: CommunityAppMessages = {
     supported: '我想去的地方',
     became: '已成为 LINKA 的地点',
     noSuggestions: '你还没有推荐过地点。',
+    withdrawnTitle: (n) => `已撤回的推荐（${n}）`,
     noSupports: '在社区里表示「想去看看」的地点会汇集在这里。',
     noBecame: '你推荐或支持的地点成为 LINKA 后，会保留在这里。',
     privateChip: '私密 · 审核中',

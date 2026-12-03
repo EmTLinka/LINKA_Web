@@ -52,7 +52,9 @@ export default function MeScreen() {
   const thumbs = usePhotoUrls(recent)
 
   const publicById = useMemo(() => new Map((community.data ?? []).map((s) => [s.id, s])), [community.data])
-  const mySuggestions = journey.suggestions
+  // Withdrawn suggestions are kept apart, folded away under the list.
+  const mySuggestions = journey.suggestions.filter((s) => s.status !== 'withdrawn')
+  const withdrawn = journey.suggestions.filter((s) => s.status === 'withdrawn')
   const supported = (supports.data ?? []).flatMap((s) => {
     const row = publicById.get(s.suggestion_id)
     return row ? [row] : []
@@ -218,6 +220,21 @@ export default function MeScreen() {
                       )
                     })}
                   </ul>
+                )}
+                {withdrawn.length > 0 && (
+                  <details className="mb-3">
+                    <summary className="min-h-9 cursor-pointer py-2 text-[0.7rem] text-graphite-soft">{cc.mine.withdrawnTitle(withdrawn.length)}</summary>
+                    <ul className="mt-1 space-y-1.5">
+                      {withdrawn.map((s) => (
+                        <li key={s.id}>
+                          <Link to={`/community/suggestions/${s.id}`} className="flex items-baseline justify-between gap-3 rounded-lg px-3 py-2 text-graphite-soft ring-1 ring-graphite/[0.06]">
+                            <span lang="ja" className="truncate text-[0.8rem]">{s.name}</span>
+                            <span className="shrink-0 text-[0.6rem] tabular-nums text-graphite-faint">{formatCalendarDate(s.created_at, locale)}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 )}
                 <Link to="/community/suggest" className="flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-graphite text-[0.8rem] tracking-[0.04em] text-paper-lit">
                   ＋ {cc.mine.suggestCta}
