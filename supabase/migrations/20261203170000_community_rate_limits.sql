@@ -10,8 +10,6 @@ create table if not exists public.community_rate_limits (
 );
 
 insert into public.community_rate_limits (action, window_length, max_count) values
-  ('suggestion_submit',  interval '1 day',   3),
-  ('suggestion_submit',  interval '30 days', 10),
   ('suggestion_support', interval '1 hour',  30),
   ('suggestion_support', interval '1 day',   60),
   ('suggestion_photo',   interval '1 day',   20)

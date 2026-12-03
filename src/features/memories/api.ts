@@ -271,8 +271,8 @@ export type PastMemoryInput = {
  *
  * `visibility` is written as the caller asked. A rejected visibility write is
  * retried without that column, which leaves the stored value. A database
- * without the proposal point columns is retried without those keys, keeping
- * the visibility decision the previous attempt already made.
+ * without the proposal point columns is retried without those keys. Either
+ * error can come first, so each is dropped on its own attempt.
  */
 export async function savePastMemory(existing: MemoryRecord | null, input: PastMemoryInput): Promise<MemoryRecord> {
   const supabase = await getSupabase()
@@ -310,11 +310,15 @@ export async function savePastMemory(existing: MemoryRecord | null, input: PastM
     return query.select(MEMORY_COLUMNS).single()
   }
   let withVisibility = true
-  let { data, error } = await write(withVisibility)
-  // A rejected visibility write is omitted, so the stored value remains.
-  if (isVisibilityRejected(error)) ({ data, error } = await write((withVisibility = false)))
-  // Null keys still name the columns. Omit them once the schema has neither.
-  if (isMissingPointColumn(error)) ({ data, error } = await write(withVisibility, false))
+  let withPoint = true
+  let { data, error } = await write(withVisibility, withPoint)
+  // Each missing column is one error. Drop that one and try the other.
+  for (let i = 0; i < 2 && error; i++) {
+    if (withVisibility && isVisibilityRejected(error)) withVisibility = false
+    else if (withPoint && isMissingPointColumn(error)) withPoint = false
+    else break
+    ;({ data, error } = await write(withVisibility, withPoint))
+  }
   if (error) throw error
   return data as unknown as MemoryRecord
 }
