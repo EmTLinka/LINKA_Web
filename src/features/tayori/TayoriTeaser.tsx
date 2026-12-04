@@ -6,50 +6,44 @@ import { cn } from '@/lib/cn'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 
 /**
- * The way into しまのたより from where people already are:
+ * The way into しまのたより from a place, under its introduction:
  *
- *   touched   under a place just touched (the Touch screen)
- *   direct    on the globe, for someone who opened LINKA from anywhere
+ *   touched   the Touch screen (the reader is standing there)
+ *   direct    the place page and the map's place card
  *
- * Only the keys it needs are imported from the JSON, so the Touch screen's
- * chunk does not carry the whole page.
+ * Only the keys it needs are imported from the JSON, so the place chunks do
+ * not carry the whole page.
  */
 export default function TayoriTeaser({ variant, className }: { variant: 'touched' | 'direct'; className?: string }) {
   const { locale } = useLocale()
   const land = progress.land
   const share = (land.value / land.target) * 100
-  // On the globe it rests like the buttons beside it (paper, translucent);
-  // under a touched place it is the dark card of the page it opens.
-  const paper = variant === 'direct'
 
   return (
     <Link
       to={tayoriPath(locale)}
       className={cn(
-        'pointer-events-auto flex flex-col outline-none focus-visible:ring-2 focus-visible:ring-graphite/50 focus-visible:ring-offset-2',
-        paper
-          ? 'gap-1.5 rounded-2xl bg-paper-lit/90 px-4 py-3 text-graphite shadow-[0_8px_18px_-14px_rgba(51,48,43,0.55)] ring-1 ring-graphite/15 backdrop-blur-sm'
-          : 'gap-2.5 rounded-sm bg-graphite px-4 py-3.5 text-paper-lit shadow-[0_14px_28px_-18px_rgba(51,48,43,0.9)]',
+        'flex flex-col gap-1.5 rounded-sm bg-graphite px-3.5 py-2.5 text-paper-lit shadow-[0_12px_24px_-18px_rgba(51,48,43,0.9)] outline-none focus-visible:ring-2 focus-visible:ring-graphite/50 focus-visible:ring-offset-2',
         className,
       )}
     >
       <span className="flex items-baseline justify-between gap-3">
         <span>
-          <span className={cn('font-semibold tracking-[0.12em]', paper ? 'text-[0.92rem]' : 'text-[1.05rem]')}>{pick(section_name, locale)}</span>
-          {locale !== 'en' && <span className={cn('ml-2 text-[0.74rem] italic', paper ? 'text-graphite-soft' : 'text-paper-lit/70')}>Ripple</span>}
+          <span className="text-[0.9rem] font-semibold tracking-[0.12em]">{pick(section_name, locale)}</span>
+          {locale !== 'en' && <span className="ml-2 text-[0.68rem] italic text-paper-lit/70">Ripple</span>}
         </span>
-        <span className={cn('shrink-0 text-[0.72rem]', paper ? 'text-[#7A1631]' : 'text-[#E8C9A8]')}>{pick(variant === 'touched' ? teaser.open : teaser.read, locale)}</span>
+        <span className="shrink-0 text-[0.68rem] text-[#E8C9A8]">{pick(variant === 'touched' ? teaser.open : teaser.read, locale)}</span>
       </span>
-      <span className={cn('leading-relaxed', paper ? 'text-[0.72rem] text-graphite-soft' : 'text-[0.78rem]')}>{pick(variant === 'touched' ? teaser.touched : teaser.direct, locale)}</span>
+      <span className="text-[0.72rem] leading-snug">{pick(variant === 'touched' ? teaser.touched : teaser.direct, locale)}</span>
       <span className="flex items-center gap-2.5">
-        <span aria-hidden className={cn('relative h-[3px] flex-1', paper ? 'bg-graphite/10' : 'bg-[#4a4640]')}>
-          <span className={cn('absolute inset-y-0 left-0', paper ? 'bg-[#7A1631]/70' : 'bg-[#E8C9A8]')} style={{ width: `${share}%` }} />
+        <span aria-hidden className="relative h-[3px] flex-1 bg-[#4a4640]">
+          <span className="absolute inset-y-0 left-0 bg-[#E8C9A8]" style={{ width: `${share}%` }} />
         </span>
-        <span className={cn('tabular-nums', paper ? 'text-[0.74rem] text-graphite' : 'text-[0.82rem] text-[#E8C9A8]')}>
+        <span className="text-[0.72rem] tabular-nums text-[#E8C9A8]">
           {pick(land.label, locale)} {land.value.toFixed(1)}% / {land.target}
         </span>
       </span>
-      {!paper && <span className="text-[0.66rem] text-paper-lit/70">{pick(teaser.latest, locale)}</span>}
+      <span className="text-[0.6rem] text-paper-lit/70">{pick(teaser.latest, locale)}</span>
     </Link>
   )
 }

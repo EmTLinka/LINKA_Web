@@ -14,7 +14,6 @@ import { recordTouch, resolveTouchPoint, type RecordedTouch, type ResolvedTouchP
 import { PlacePageShell, PlaceSkeleton, PlaceView } from '@/features/places/components/PlacePage'
 import { useVisitContext } from '@/features/places/useVisitContext'
 import { pendingTouch } from '@/features/touch/pendingTouch'
-import TayoriTeaser from '@/features/tayori/TayoriTeaser'
 import { cn } from '@/lib/cn'
 import { useMessages } from '@/lib/i18n/useMessages'
 import { nextStepFor } from '@/routes/nextStep'
@@ -176,6 +175,7 @@ export default function TouchScreen() {
         index={index}
         visit={signedIn ? visit : null}
         compact={!signedIn && !exploring}
+        tayori="touched"
         onOpenPlace={(other) => navigate(`/place/${other.slug}`)}
       >
         <Detected inline />
@@ -232,8 +232,6 @@ export default function TouchScreen() {
             </PaperButton>
           </>
         )}
-
-        <TayoriTeaser variant="touched" className="!mt-8" />
       </div>
     </PlacePageShell>
   )
