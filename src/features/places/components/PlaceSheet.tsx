@@ -147,8 +147,6 @@ export default function PlaceSheet({
         )}
         {place.hero && placeId && <PlaceAbout place={place} fallbacks={fallbacks} />}
 
-        <TayoriTeaser variant={tayori} className="mt-4" />
-
         {children}
 
         {!compact && (extras.visitors !== null || progress) && (
@@ -217,6 +215,9 @@ export default function PlaceSheet({
             {copy.place.asOf(formatCalendarDate(place.practical.asOf, locale))}
           </p>
         )}
+
+        {/* After what the reader came for (hours, fees, access), before the official site. */}
+        {!compact && <TayoriTeaser variant={tayori} className="mt-6" />}
 
         {!compact && place.officialUrl && (
           <a
