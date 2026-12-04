@@ -297,3 +297,26 @@ body {
     opacity: 0;
   }
 }
+
+/* しまのたより opened from a place: it rises softly over the page, and settles away. */
+@keyframes tayori-rise {
+  from {
+    transform: translateY(28px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes tayori-settle {
+  from {
+    transform: none;
+    opacity: 1;
+  }
+  to {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}

@@ -2,7 +2,7 @@
   "meta": {
     "updated": "2026-12-04",
     "note": "All figures are sourced. Keep the source fields visible in the UI (small caption).",
-    "added": "Added in the repo (not in the handoff JSON): issue, swipe_hint, target_note, sado_label, new_badge, sources_label, section_subtitles, timeline_sources, teaser. The ja teaser text is from the mockups; en/zh teaser text and the timeline source labels are our own translation — please review.",
+    "added": "Added in the repo (not in the handoff JSON): issue, swipe_hint, target_note, sado_label, new_badge, sources_label, section_subtitles, timeline_sources, teaser, back. The ja teaser text is from the mockups; en/zh teaser text and the timeline source labels are our own translation — please review.",
     "todo": [
       "Official EN/ZH names for 「朱鷺と暮らす郷」 and ネイチャーポジティブ佐渡島宣言 (current text is our own translation).",
       "Year of the Sado declaration (not stated in the source).",
@@ -429,5 +429,10 @@
       "en": "Latest: 30by30 roadmap mid-term review opens for public comment",
       "zh": "最新：30by30 路线图中期评估进入公众意见征集"
     }
+  },
+  "back": {
+    "ja": "戻る",
+    "en": "Back",
+    "zh": "返回"
   }
 }

@@ -56,47 +56,58 @@ export default function TayoriScreen() {
     if (urlLocale !== locale) navigate(tayoriPath(locale), { replace: true })
   }, [urlLocale, locale, setLocale, navigate])
 
+  const shown = urlLocale ?? locale
+
+  return (
+    <CommunityFrame nav="tayori">
+      <TayoriBody shown={shown} />
+    </CommunityFrame>
+  )
+}
+
+/**
+ * The issue itself: masthead, progress, timeline, news, glossary, actions.
+ * Shared by the page and by the layer that rises over a place (TayoriLayer).
+ */
+export function TayoriBody({ shown }: { shown: Locale }) {
   useEffect(() => markTayoriSeen(tayori.meta.updated), [])
 
-  const shown = urlLocale ?? locale
   const t = (text: Text) => pick(text, shown)
   const serif: CSSProperties = { fontFamily: SERIF[shown] }
 
   return (
-    <CommunityFrame nav="tayori">
-      <div lang={HTML_LANG[shown]}>
-        {/* Masthead: a double rule above, the name, the line under it, the issue. */}
-        <header className="mx-5 flex items-end justify-between gap-4 border-b border-graphite/15 border-t-[3px] border-t-graphite pb-3 pt-3.5 [border-top-style:double]">
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[0.6rem] uppercase tracking-[0.3em] text-graphite-soft">
-              <span aria-hidden className="touchpoint-mark normal-case tracking-normal text-graphite">:)))</span>
-              LINKA
-            </p>
-            <h1 className={cn('mt-1 text-[1.9rem] font-semibold leading-[1.1] text-graphite', shown === 'en' ? 'italic' : 'tracking-[0.12em]')} style={serif}>
-              {t(tayori.section_name)}
-            </h1>
-            <p className="mt-1 text-[0.72rem] text-graphite-soft">
-              {shown !== 'en' && (
-                <span className="italic" style={serif}>
-                  Ripple{' '}
-                </span>
-              )}
-              {shown !== 'en' && '— '}
-              {t(tayori.tagline)}
-            </p>
-          </div>
-          <p className="shrink-0 text-[0.7rem] tracking-[0.12em] text-graphite-faint" style={serif}>
-            {t(tayori.issue)}
+    <div lang={HTML_LANG[shown]}>
+      {/* Masthead: a double rule above, the name, the line under it, the issue. */}
+      <header className="mx-5 flex items-end justify-between gap-4 border-b border-graphite/15 border-t-[3px] border-t-graphite pb-3 pt-3.5 [border-top-style:double]">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[0.6rem] uppercase tracking-[0.3em] text-graphite-soft">
+            <span aria-hidden className="touchpoint-mark normal-case tracking-normal text-graphite">:)))</span>
+            LINKA
           </p>
-        </header>
+          <h1 className={cn('mt-1 text-[1.9rem] font-semibold leading-[1.1] text-graphite', shown === 'en' ? 'italic' : 'tracking-[0.12em]')} style={serif}>
+            {t(tayori.section_name)}
+          </h1>
+          <p className="mt-1 text-[0.72rem] text-graphite-soft">
+            {shown !== 'en' && (
+              <span className="italic" style={serif}>
+                Ripple{' '}
+              </span>
+            )}
+            {shown !== 'en' && '— '}
+            {t(tayori.tagline)}
+          </p>
+        </div>
+        <p className="shrink-0 text-[0.7rem] tracking-[0.12em] text-graphite-faint" style={serif}>
+          {t(tayori.issue)}
+        </p>
+      </header>
 
-        <Progress t={t} serif={serif} />
-        <Timeline t={t} serif={serif} />
-        <News t={t} serif={serif} />
-        <Glossary t={t} serif={serif} />
-        <Actions t={t} serif={serif} />
-      </div>
-    </CommunityFrame>
+      <Progress t={t} serif={serif} />
+      <Timeline t={t} serif={serif} />
+      <News t={t} serif={serif} />
+      <Glossary t={t} serif={serif} />
+      <Actions t={t} serif={serif} />
+    </div>
   )
 }
 
