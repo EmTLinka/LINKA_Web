@@ -38,6 +38,11 @@ export default function TayoriTeaser({ variant, className }: { variant: 'touched
       <span className="flex items-center gap-2.5">
         <span aria-hidden className="relative h-[3px] flex-1 bg-[#4a4640]">
           <span className="absolute inset-y-0 left-0 bg-[#E8C9A8]" style={{ width: `${share}%` }} />
+          {/* The same ripple as the page's bar, at the head; none under reduced motion. */}
+          <span
+            className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 animate-[tayori-ring_2s_ease-out_infinite] rounded-full border border-[#E8C9A8] motion-reduce:hidden"
+            style={{ left: `${share}%` }}
+          />
         </span>
         <span className="text-[0.72rem] tabular-nums text-[#E8C9A8]">
           {pick(land.label, locale)} {land.value.toFixed(1)}% / {land.target}
