@@ -58,7 +58,7 @@ export function useMyMemories(enabled = true) {
 
 export function useMySuggestions() {
   const { user } = useAuth()
-  return useResource(user ? keys.suggestions(user.id) : null, fetchMySuggestions)
+  return useResource(user ? keys.suggestions(user.id) : null, () => fetchMySuggestions(user!.id))
 }
 
 /** A Touch was recorded: the visit list and the per-point counts may have changed. */
