@@ -215,7 +215,8 @@ function Progress({ t, serif }: Part) {
 /** The crested ibis, small, in its own pink. */
 function IbisMark() {
   return (
-    <svg viewBox="0 0 22 22" className="absolute inset-0 size-[22px]">
+    // Drawn on the bar, its beak at the head (the ring's centre), so nothing runs past the progress.
+    <svg viewBox="0 0 22 22" className="absolute -left-2.5 top-0 size-[22px]">
       <path d="M3 12 C6 8 11 8 14 10 L19 8 C20 9 20 10 18 11 L15 12 C13 15 8 16 3 12 Z" fill="#F3C1B6" />
       <circle cx="15.5" cy="10" r="0.9" fill="#33302b" />
     </svg>

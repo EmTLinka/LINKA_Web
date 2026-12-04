@@ -6,6 +6,7 @@ import NearbyPlaces, { type NearbyPlace } from '@/features/places/components/Nea
 import PlaceHero from '@/features/places/components/PlaceHero'
 import PlaceSafety, { type SafetyScope } from '@/features/places/components/PlaceSafety'
 import type { Hero, LocalizedText, Practical } from '@/features/places/localize'
+import TayoriTeaser from '@/features/tayori/TayoriTeaser'
 import { cn } from '@/lib/cn'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 import { formatCalendarDate, HTML_LANG, type Locale } from '@/lib/i18n/locale'
@@ -67,6 +68,8 @@ type PlaceSheetProps = {
   highlights?: ReactNode
   /** No photograph chosen yet: a quiet placeholder stands where it will go. */
   photoPlaceholder?: boolean
+  /** The way into しまのたより under the introduction: 'touched' on the Touch screen. */
+  tayori?: 'touched' | 'direct'
 }
 
 /**
@@ -100,6 +103,7 @@ export default function PlaceSheet({
   footer = null,
   highlights = null,
   photoPlaceholder = false,
+  tayori = 'direct',
 }: PlaceSheetProps) {
   const copy = useMessages()
   const { locale } = useLocale()
@@ -142,6 +146,8 @@ export default function PlaceSheet({
           <PlaceIdentity place={place} visitedOn={visitedOn} locale={locale} fallbacks={fallbacks} />
         )}
         {place.hero && placeId && <PlaceAbout place={place} fallbacks={fallbacks} />}
+
+        <TayoriTeaser variant={tayori} className="mt-4" />
 
         {children}
 

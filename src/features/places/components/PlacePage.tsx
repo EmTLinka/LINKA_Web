@@ -27,6 +27,7 @@ export function PlaceView({
   index,
   visit,
   compact = false,
+  tayori,
   onOpenPlace,
   children,
 }: {
@@ -35,6 +36,8 @@ export function PlaceView({
   visit: VisitContext | null
   /** Only the photo, identity and introduction (the NFC landing before a choice is made). */
   compact?: boolean
+  /** Which way into しまのたより sits under the introduction. */
+  tayori?: 'touched' | 'direct'
   onOpenPlace: (place: LocalizedPlace) => void
   children?: ReactNode
 }) {
@@ -53,6 +56,7 @@ export function PlaceView({
       heroPriority
       placeId={place.id}
       compact={compact}
+      tayori={tayori}
       highlights={highlights ? <PlaceHighlights highlights={highlights} /> : null}
       photoPlaceholder={photoPending(place.slug)}
       scope={{
