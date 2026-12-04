@@ -281,6 +281,17 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
   }, [photoFixes, photos])
 
   const chosen = placeId ? (index?.byId.get(placeId) ?? null) : null
+  /**
+   * A place's name in the reader's language: English reads its English name;
+   * Chinese its Chinese name, or the original kanji when only a romanization
+   * exists (kanji read better than romaji); Japanese the name itself.
+   */
+  const shownName = (place: { name: string; nameLatin: string; romanizedName: string | null }) =>
+    locale === 'ja'
+      ? place.name
+      : locale === 'zh-Hans' && (!place.nameLatin || place.nameLatin === place.romanizedName)
+        ? place.name
+        : place.nameLatin || place.name
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase()
     const list = q ? places.filter((p) => `${p.name} ${p.nameLatin} ${p.locality ?? ''}`.toLowerCase().includes(q)) : places
@@ -346,7 +357,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
       setPrecision('day')
       setDate(hint.takenOn)
     }
-    if (hintPlace || unmatched || filledDate) setFromPhoto({ place: hintPlace ? hintPlace.place.name : null, date: filledDate, unmatched })
+    if (hintPlace || unmatched || filledDate) setFromPhoto({ place: hintPlace ? shownName(hintPlace.place) : null, date: filledDate, unmatched })
     // A date the person already chose stays put and is only offered. Drop the
     // coordinates so accepting that date cannot write the place a second time.
     if (!dateEmpty && hint.takenOn) {
@@ -392,7 +403,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
         seen.add(choice.placeId)
         const place = index?.byId.get(choice.placeId)
         const metres = place && fixes.length > 0 ? Math.min(...fixes.map((fix) => straightLineMeters(fix, place))) : null
-        return [{ placeId: choice.placeId, name: place?.name ?? choice.label, metres }]
+        return [{ placeId: choice.placeId, name: place ? shownName(place) : choice.label, metres }]
       }),
     )
   })()
@@ -703,7 +714,7 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
               {hint.takenOn && <p className="mt-1.5 text-[0.84rem] text-graphite">{t.suggestedDate(formatCalendarDate(hint.takenOn, locale))}</p>}
               {hintPlace && (
                 <p lang="ja" className="mt-0.5 text-[0.84rem] text-graphite">
-                  {t.suggestedPlace(hintPlace.place.name, formatDistance(hintPlace.metres, locale))}
+                  {t.suggestedPlace(shownName(hintPlace.place), formatDistance(hintPlace.metres, locale))}
                 </p>
               )}
               <div className="mt-3 flex gap-2">
@@ -856,10 +867,10 @@ function PastMemoryForm({ existing, draft }: { existing: MemoryRecord | null; dr
                           setPlaceOpen(false)
                           forgetPhotoPlace()
                         }}
-                        lang="ja"
+                        lang={shownName(p) === p.name ? 'ja' : undefined}
                         className="min-h-10 rounded-full bg-white px-3.5 text-[0.78rem] text-graphite ring-1 ring-graphite/12"
                       >
-                        {p.name}
+                        {shownName(p)}
                       </button>
                     </li>
                   ))}

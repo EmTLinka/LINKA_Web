@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import CountryMap, { type AreaWash } from '@/features/world/components/CountryMap'
@@ -100,6 +100,11 @@ type MyWorldProps = {
 export type WorldLayer = 'all' | 'verified' | 'memories'
 const NO_PINS: readonly MemoryPinData[] = []
 const NO_SUGGESTIONS: readonly SuggestionPinData[] = []
+
+/** The local map's zoom: screen scale and shift applied to its fitted frame. */
+type Zoom = { s: number; x: number; y: number }
+const NO_ZOOM: Zoom = { s: 1, x: 0, y: 0 }
+const MAX_ZOOM = 6
 
 const NO_PATH: WorldPath = []
 const NO_POCKETS: Pocket[] = []
@@ -214,14 +219,44 @@ export default function MyWorld({
   const [turning, setTurning] = useState(false)
   const worldFrame = useMemo(() => ({ ...frameHome(width, height), ...(turn ?? {}) }), [width, height, turn])
 
+  // ─── zooming the local map ──────────────────────────────────────────────────
+  // Like a map, not a picture: a pinch (or the wheel) moves the map's own
+  // frame, so the island is drawn again at the new scale — sharper lines,
+  // names and photographs at their own size. While the fingers move, the
+  // drawn layer follows them as a transform; on release it is redrawn.
+  const [zoom, setZoom] = useState<Zoom>(NO_ZOOM)
+  const [zoomFor, setZoomFor] = useState(levelKey)
+  if (zoomFor !== levelKey) {
+    setZoomFor(levelKey)
+    setZoom(NO_ZOOM)
+  }
+  const localBase = useMemo(() => {
+    if (width === 0 || location.level !== 2) return null
+    const frame = fitPoints(location.area.map.coast, localBox(width, height))
+    const coast = location.area.map.coast
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    for (let i = 0; i < coast.length; i += 2) {
+      const at = project(frame, coast[i], coast[i + 1])
+      minX = Math.min(minX, at.x)
+      maxX = Math.max(maxX, at.x)
+      minY = Math.min(minY, at.y)
+      maxY = Math.max(maxY, at.y)
+    }
+    return { frame, box: { minX, minY, maxX, maxY } }
+  }, [location, width, height])
+
   const target = useMemo<View | null>(() => {
     if (width === 0) return null
     if (location.level === 0) return { ...worldFrame, depth: 0 }
     if (location.level === 1) {
       return { ...fitPoints(boundsPoints(location.country.frame), countryBox(width, height)), depth: 1 }
     }
-    return { ...fitPoints(location.area.map.coast, localBox(width, height)), depth: 2 }
-  }, [location, worldFrame, width, height])
+    const base = localBase?.frame ?? fitPoints(location.area.map.coast, localBox(width, height))
+    return { ...base, cx: base.cx * zoom.s + zoom.x, cy: base.cy * zoom.s + zoom.y, r: base.r * zoom.s, depth: 2 }
+  }, [location, worldFrame, width, height, localBase, zoom])
 
   const { view, moving, flight, startFlying } = useCamera(target, levelKey)
   const layerRef = useRef<HTMLDivElement>(null)
@@ -601,6 +636,107 @@ export default function MyWorld({
     glide.current = requestAnimationFrame(step)
   }
 
+  const canZoom = location.level === 2 && !moving && localBase !== null
+  const fingers = useRef(new Map<number, { x: number; y: number }>())
+  const gesture = useRef<{ from: { x: number; y: number; d: number }; live: Zoom; moved: boolean } | null>(null)
+  const clearLive = useRef(false)
+
+  /** Keep some of the island on screen, whatever the zoom. */
+  const clampZoom = (next: Zoom): Zoom => {
+    if (!localBase) return next
+    const s = Math.min(MAX_ZOOM, Math.max(1, next.s))
+    const { box } = localBase
+    let { x, y } = next
+    const left = box.minX * s + x
+    const right = box.maxX * s + x
+    const top = box.minY * s + y
+    const bottom = box.maxY * s + y
+    if (right < width * 0.3) x += width * 0.3 - right
+    if (left > width * 0.7) x -= left - width * 0.7
+    if (bottom < height * 0.3) y += height * 0.3 - bottom
+    if (top > height * 0.7) y -= top - height * 0.7
+    return { s, x, y }
+  }
+  /** A move of the screen (scale k about nothing, then shift by t) applied after the current zoom. */
+  const compose = (current: Zoom, k: number, tx: number, ty: number): Zoom => ({ s: current.s * k, x: current.x * k + tx, y: current.y * k + ty })
+
+  function fingersNow() {
+    const list = [...fingers.current.values()]
+    const x = list.reduce((sum, p) => sum + p.x, 0) / list.length
+    const y = list.reduce((sum, p) => sum + p.y, 0) / list.length
+    const d = list.length > 1 ? Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y) : 0
+    return { x, y, d }
+  }
+  function local(event: { clientX: number; clientY: number }) {
+    const box = layerRef.current?.getBoundingClientRect()
+    return { x: event.clientX - (box?.left ?? 0), y: event.clientY - (box?.top ?? 0) }
+  }
+  /** Draw the live move as a transform of the whole layer (map, names, photographs). */
+  function showLive(k: number, tx: number, ty: number) {
+    const layer = layerRef.current
+    if (!layer) return
+    layer.style.transformOrigin = '0 0'
+    layer.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`
+  }
+  /** Commit the live move: the frame changes and the map is drawn again at that scale. */
+  function settle() {
+    const g = gesture.current
+    gesture.current = null
+    if (!g) return
+    setZoom((current) => clampZoom(compose(current, g.live.s, g.live.x, g.live.y)))
+    clearLive.current = true
+  }
+  function restart() {
+    if (fingers.current.size === 0) return
+    gesture.current = { from: fingersNow(), live: { s: 1, x: 0, y: 0 }, moved: gesture.current?.moved ?? false }
+  }
+
+  function startZoom(event: PointerEvent<HTMLDivElement>) {
+    if (!canZoom) return
+    fingers.current.set(event.pointerId, local(event))
+    // A second finger: what one finger did so far is kept, and the pinch starts from here.
+    if (gesture.current) settle()
+    restart()
+  }
+  function moveZoom(event: PointerEvent<HTMLDivElement>) {
+    const g = gesture.current
+    if (!g || !fingers.current.has(event.pointerId)) return
+    fingers.current.set(event.pointerId, local(event))
+    const now = fingersNow()
+    let k = g.from.d > 0 && now.d > 0 ? now.d / g.from.d : 1
+    // Never past the zoom's own limits, even while the fingers move.
+    k = Math.min(MAX_ZOOM / zoom.s, Math.max(1 / zoom.s, k))
+    const tx = now.x - k * g.from.x
+    const ty = now.y - k * g.from.y
+    if (!g.moved && Math.hypot(tx, ty) < 6 && Math.abs(k - 1) < 0.02) return
+    if (!g.moved) {
+      g.moved = true
+      event.currentTarget.setPointerCapture(event.pointerId)
+    }
+    g.live = { s: k, x: tx, y: ty }
+    showLive(k, tx, ty)
+  }
+  function endZoom(event: PointerEvent<HTMLDivElement>) {
+    if (!fingers.current.has(event.pointerId)) return
+    fingers.current.delete(event.pointerId)
+    const moved = gesture.current?.moved ?? false
+    settle()
+    if (moved) swallowClick.current = true
+    restart()
+  }
+  function wheelZoom(event: WheelEvent<HTMLDivElement>) {
+    if (!canZoom) return
+    const at = local(event)
+    const k = Math.min(MAX_ZOOM / zoom.s, Math.max(1 / zoom.s, Math.exp(-event.deltaY * 0.0015)))
+    setZoom((current) => clampZoom(compose(current, k, at.x - k * at.x, at.y - k * at.y)))
+  }
+  // The redrawn frame replaces the live transform in the same paint: no jump.
+  useLayoutEffect(() => {
+    if (!clearLive.current || !layerRef.current) return
+    clearLive.current = false
+    layerRef.current.style.transform = ''
+  }, [zoom])
+
   function handleStageClick(event: MouseEvent<HTMLDivElement>) {
     if (swallowClick.current) {
       swallowClick.current = false
@@ -672,7 +808,16 @@ export default function MyWorld({
       />
 
       {/* Everything that is the map — it is what a flight zooms. */}
-      <div ref={layerRef} className="absolute inset-0">
+      <div
+        ref={layerRef}
+        className="absolute inset-0"
+        style={canZoom ? { touchAction: 'none' } : undefined}
+        onPointerDown={startZoom}
+        onPointerMove={moveZoom}
+        onPointerUp={endZoom}
+        onPointerCancel={endZoom}
+        onWheel={wheelZoom}
+      >
         <div
           ref={stageRef}
           data-stage
