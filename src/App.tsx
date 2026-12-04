@@ -37,6 +37,7 @@ import {
   TouchScreen,
   AddPlaceScreen,
   AdminSuggestionsScreen,
+  TayoriScreen,
 } from '@/routes/lazyScreens'
 import ReturnSync from '@/routes/ReturnSync'
 
@@ -61,6 +62,7 @@ export default function App() {
       HomeScreen.warm()
       MomentsScreen.warm()
       MeScreen.warm()
+      TayoriScreen.warm()
     })
   }, [])
 
@@ -168,6 +170,19 @@ export default function App() {
                 />
                 {/* The old entry to suggesting a place: now Community's own flow. */}
                 <Route path="/me/suggest" element={<Navigate to="/community/suggest" replace />} />
+
+                {/* しまのたより: read-only, from a plain link. Without a language it takes the reader's. */}
+                {['/tayori', '/:lang/tayori'].map((path) => (
+                  <Route
+                    key={path}
+                    path={path}
+                    element={
+                      <Suspense fallback={pageFallback}>
+                        <TayoriScreen />
+                      </Suspense>
+                    }
+                  />
+                ))}
 
                 {/* Community: public to read; supporting and suggesting ask for an account. */}
                 <Route

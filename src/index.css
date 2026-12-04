@@ -285,3 +285,15 @@ body {
     transform: none;
   }
 }
+
+/* しまのたより: the soft ring around the ibis at the end of the land bar. */
+@keyframes tayori-ring {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}

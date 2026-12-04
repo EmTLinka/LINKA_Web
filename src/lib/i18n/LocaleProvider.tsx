@@ -27,8 +27,9 @@ export default function LocaleProvider({ children }: { children: ReactNode }) {
   }, [locale])
 
   const setLocale = useCallback(
-    (next: Locale) => {
+    (next: Locale, { remember = true }: { remember?: boolean } = {}) => {
       setChosen(next)
+      if (!remember) return
       storedLocale.write(next)
       if (user && profile && profile.preferred_locale !== next) {
         // Best effort: the device already remembers it; a failed write only

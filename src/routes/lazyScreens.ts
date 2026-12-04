@@ -1,3 +1,4 @@
+import { isTayoriPath } from '@/features/tayori/text'
 import { lazyWithPreload } from '@/lib/lazyWithPreload'
 import { getSupabase } from '@/lib/supabase'
 
@@ -48,6 +49,12 @@ export const CommunityScreen = lazyWithPreload(() => import('@/features/communit
 export const SuggestionsScreen = lazyWithPreload(() => import('@/features/community/screens/SuggestionsScreen'))
 export const SuggestionScreen = lazyWithPreload(() => import('@/features/community/screens/SuggestionScreen'))
 export const SuggestPlaceScreen = lazyWithPreload(() => import('@/features/community/screens/SuggestPlaceScreen'))
+
+/**
+ * しまのたより — read-only, open to everyone from a plain link (/ja/tayori).
+ * A tab of its own, so it is fetched on idle with the other tabs.
+ */
+export const TayoriScreen = lazyWithPreload(() => import('@/features/tayori/TayoriScreen'))
 
 /** Staff page for adding a place. Opened by its URL only; nothing warms it on idle. */
 export const AddPlaceScreen = lazyWithPreload(() => import('@/features/admin/AddPlaceScreen'))
@@ -104,6 +111,7 @@ export function firstRouteReady(pathname: string): Promise<unknown> {
   else if (pathname.startsWith('/moments/')) MomentScreen.warm()
   else if (pathname.startsWith('/moments')) MomentsScreen.warm()
   if (pathname.startsWith('/me')) MeScreen.warm()
+  if (isTayoriPath(pathname)) TayoriScreen.warm()
   if (pathname === '/community') CommunityScreen.warm()
   else if (pathname === '/community/suggest') SuggestPlaceScreen.warm()
   else if (pathname.startsWith('/community/suggestions/')) SuggestionScreen.warm()
