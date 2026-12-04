@@ -55,7 +55,7 @@ export function useSuggestionTimeline(id: string) {
 /** The person's own suggestion by id — their private view of one not yet public. */
 export function useMySuggestion(id: string) {
   const { user } = useAuth()
-  return useResource(user && id ? keys.mine(user.id, id) : null, () => fetchMySuggestion(id))
+  return useResource(user && id ? keys.mine(user.id, id) : null, () => fetchMySuggestion(id, user!.id))
 }
 
 export function useMySupports() {

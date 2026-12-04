@@ -85,10 +85,14 @@ export type MySuggestionRow = Pick<
 const MY_SUGGESTION_COLUMNS =
   'id, name, address, reason, public_reason, public_area, reference_url, attribution, status, support_count, place_id, created_at, opened_at, published_at, withdrawn_at'
 
-export async function fetchMySuggestions(): Promise<MySuggestionRow[]> {
+// Filtered by user_id, not left to RLS alone: an admin can read every
+// suggestion, and without this each one would count as theirs (so they could
+// not support anyone's).
+export async function fetchMySuggestions(userId: string): Promise<MySuggestionRow[]> {
   const { data, error } = await (await getSupabase())
     .from('place_suggestions')
     .select(MY_SUGGESTION_COLUMNS)
+    .eq('user_id', userId)
     .order('created_at', { ascending: false })
   if (error) throw error
   return data
@@ -110,8 +114,13 @@ export async function fetchSuggestionPoint(name: string, userId: string): Promis
   return { lng: row.longitude, lat: row.latitude }
 }
 
-export async function fetchMySuggestion(id: string): Promise<MySuggestionRow | null> {
-  const { data, error } = await (await getSupabase()).from('place_suggestions').select(MY_SUGGESTION_COLUMNS).eq('id', id).maybeSingle()
+export async function fetchMySuggestion(id: string, userId: string): Promise<MySuggestionRow | null> {
+  const { data, error } = await (await getSupabase())
+    .from('place_suggestions')
+    .select(MY_SUGGESTION_COLUMNS)
+    .eq('id', id)
+    .eq('user_id', userId)
+    .maybeSingle()
   if (error) throw error
   return data
 }
