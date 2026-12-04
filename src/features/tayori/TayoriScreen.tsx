@@ -176,16 +176,17 @@ function Progress({ t, serif }: Part) {
               >
                 <span aria-hidden className="absolute inset-x-0 top-1/2 h-[3px] -translate-y-1/2 bg-[#4a4640]" />
                 <span aria-hidden className="absolute left-0 top-1/2 h-[3px] -translate-y-1/2" style={{ width: `${share}%`, background: colour }} />
-                {/* The goal: a short upright line at the right end. */}
-                <span aria-hidden className="absolute right-0 top-1/2 h-3.5 w-0.5 -translate-y-1/2" style={{ background: colour }} />
-                {key === 'land' && (
-                  <span aria-hidden className="absolute top-0 size-[22px] -translate-x-1/2" style={{ left: `${share}%` }}>
-                    {done && !reduced && (
-                      <span className="absolute left-[3px] top-[3px] size-4 animate-[tayori-ring_2s_ease-out_infinite] rounded-full border border-[#E8C9A8]" />
-                    )}
-                    <IbisMark />
-                  </span>
+                {/* The goal: a short upright line at the right end (sea only). */}
+                {key === 'sea' && (
+                  <span aria-hidden className="absolute right-0 top-1/2 h-3.5 w-0.5 -translate-y-1/2" style={{ background: colour }} />
                 )}
+                {/* At the head of each bar, a ring that ripples out once it has grown. */}
+                <span aria-hidden className="absolute top-1/2 size-[22px] -translate-x-1/2 -translate-y-1/2" style={{ left: `${share}%` }}>
+                  {done && !reduced && (
+                    <span className="absolute left-[3px] top-[3px] size-4 animate-[tayori-ring_2s_ease-out_infinite] rounded-full border" style={{ borderColor: colour }} />
+                  )}
+                  {key === 'land' && <IbisMark />}
+                </span>
               </div>
             </div>
           )
