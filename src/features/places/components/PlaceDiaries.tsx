@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { useResource } from '@/data/store'
 import { fetchPlaceMemories, fetchSharedPhotos, type PlaceMemory, type SharedPhoto } from '@/features/memories/api'
@@ -9,6 +10,7 @@ import Translatable from '@/features/translate/Translatable'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 import { formatCalendarDate } from '@/lib/i18n/locale'
 import { useMessages } from '@/lib/i18n/useMessages'
+import { PastMemoryScreen } from '@/routes/lazyScreens'
 
 type Viewing = { src: string; width: number; height: number }
 
@@ -21,7 +23,7 @@ type Viewing = { src: string; width: number; height: number }
  *
  * Memories live here, by their place; suggestions live in Community.
  */
-export default function PlaceDiaries({ placeId }: { placeId: string }) {
+export default function PlaceDiaries({ placeId, slug }: { placeId: string; slug?: string | null }) {
   const copy = useMessages()
   const { locale } = useLocale()
   const memories = useResource(`public:place-memories:${placeId}`, () => fetchPlaceMemories(placeId).catch(() => []), 60_000)
@@ -47,6 +49,18 @@ export default function PlaceDiaries({ placeId }: { placeId: string }) {
         </ul>
       )}
       {photosOnly.length > 0 && <Photos photos={photosOnly} urls={urls} onView={setViewing} className="mt-3 grid grid-cols-3 gap-1.5" />}
+      {/* After reading the others: one's own, with this place already chosen. */}
+      {slug && (
+        <Link
+          to={`/moments/new?place=${encodeURIComponent(slug)}`}
+          onPointerEnter={PastMemoryScreen.warm}
+          onTouchStart={PastMemoryScreen.warm}
+          className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-full bg-graphite text-[0.84rem] tracking-[0.04em] text-paper-lit outline-none focus-visible:ring-2 focus-visible:ring-graphite/40"
+        >
+          <span aria-hidden className="-mt-0.5 text-[1.1rem] font-light leading-none">+</span>
+          {copy.memoryMap.addHere}
+        </Link>
+      )}
       {viewing && <PhotoViewer src={viewing.src} alt="" width={viewing.width} height={viewing.height} onClose={() => setViewing(null)} />}
     </section>
   )

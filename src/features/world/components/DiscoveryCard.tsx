@@ -88,7 +88,7 @@ export default function DiscoveryCard({ place, shown, onClose, visitedOn = null,
           }))}
           onOpenOther={onOpenOther}
           activities={place.activities}
-          footer={<PlaceDiaries placeId={place.id} />}
+          footer={<PlaceDiaries placeId={place.id} slug={place.slug} />}
           highlights={highlights ? <PlaceHighlights highlights={highlights} tabIndex={tab} /> : null}
           photoPlaceholder={Boolean(place.slug && photoPending(place.slug))}
         />
