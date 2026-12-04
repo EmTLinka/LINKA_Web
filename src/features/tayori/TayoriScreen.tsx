@@ -212,13 +212,25 @@ function Progress({ t, serif }: Part) {
   )
 }
 
-/** The crested ibis, small, in its own pink. */
+/**
+ * The crested ibis (トキ) in flight: toki-iro wing, red face, crest, the long
+ * down-curved beak. Its beak tip rests at the bar's head (the ring's centre),
+ * so nothing runs past the progress.
+ */
 function IbisMark() {
   return (
-    // Drawn on the bar, its beak at the head (the ring's centre), so nothing runs past the progress.
-    <svg viewBox="0 0 22 22" className="absolute -left-2.5 top-0 size-[22px]">
-      <path d="M3 12 C6 8 11 8 14 10 L19 8 C20 9 20 10 18 11 L15 12 C13 15 8 16 3 12 Z" fill="#F3C1B6" />
-      <circle cx="15.5" cy="10" r="0.9" fill="#33302b" />
+    <svg viewBox="0 0 44 26" className="absolute -left-[39px] -top-[10px] h-[31px] w-[52px] overflow-visible">
+      <path d="M8 17.2 L1.5 18.6 M8.4 17.8 L2 20" stroke="#C8413A" strokeWidth="0.9" strokeLinecap="round" />
+      <path d="M19 15 C17 10 13.5 6 8 3.6 C14.5 4 20.5 8 23.5 14 Z" fill="#DE9C8E" />
+      <path d="M10.5 16.6 L4 15 L4.6 17.4 L3.8 19 Z" fill="#F7E6E1" />
+      <path d="M9.5 16.8 C13 13.6 20 13 26.5 14 C29 14.4 30.6 13.6 32 12.6 L33.4 14.2 C30.4 17.6 18 19.6 9.5 16.8 Z" fill="#F7E6E1" />
+      <circle cx="34.2" cy="12.6" r="2.5" fill="#F7E6E1" />
+      <path d="M32.6 11 C31.2 10.2 29.6 10.4 28.4 11.6 C29.8 11.4 30.4 12 29 13.2 C30.6 12.8 31.8 13 32.2 13.4 Z" fill="#F7E6E1" />
+      <path d="M34.6 10.4 C36.6 10.4 37.6 11.8 37.2 13.8 C36 14.6 34.8 14 34.6 12.6 Z" fill="#C8413A" />
+      <path d="M37 13 Q40.6 13.4 42.4 17.6" stroke="#2a2723" strokeWidth="1.25" fill="none" strokeLinecap="round" />
+      <path d="M41.6 15.8 Q42.1 16.6 42.4 17.6" stroke="#C8413A" strokeWidth="1.25" fill="none" strokeLinecap="round" />
+      <path d="M17.5 16 C17 10.5 15 5.6 11 1 L13.6 2.4 L14 1.2 L16.6 3.2 L17.2 2.2 L19.6 4.8 L20.4 4 C23.4 7.6 25 11.4 25.4 15 Z" fill="#F3B3A2" />
+      <circle cx="35.4" cy="12.1" r="0.55" fill="#1d1b18" />
     </svg>
   )
 }
