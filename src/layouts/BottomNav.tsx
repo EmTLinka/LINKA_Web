@@ -1,49 +1,60 @@
 import { Link } from 'react-router-dom'
 
+import { meta, nav_label } from '@/content/shima-no-tayori.json'
+import { pick, tayoriPath, useTayoriUnseen } from '@/features/tayori/text'
 import { cn } from '@/lib/cn'
+import { useLocale } from '@/lib/i18n/LocaleContext'
 import { useMessages } from '@/lib/i18n/useMessages'
 
-export type NavId = 'map' | 'moments' | 'me'
+export type NavId = 'map' | 'moments' | 'tayori' | 'me'
 
 const ITEMS: readonly { id: NavId; to: string }[] = [
   { id: 'map', to: '/home' },
   { id: 'moments', to: '/moments' },
+  // しまのたより: its link carries the reader's language (/ja/tayori, …).
+  { id: 'tayori', to: '' },
   { id: 'me', to: '/me' },
 ]
 
 /**
- * Map, Moments, Me — an icon and a word, resting on the world.
+ * Map, Moments, しまのたより, Me — an icon and a word, resting on the world.
  *
  * The fade above the bar lets touches through, so a scroll that starts on
  * it still scrolls the page; only the three items themselves take a tap.
  */
 export default function BottomNav({ activeId = 'map' }: { activeId?: NavId | null }) {
   const copy = useMessages()
+  const { locale } = useLocale()
+  const unseen = useTayoriUnseen(meta.updated)
+  const label = (id: NavId) => (id === 'tayori' ? pick(nav_label, locale) : copy.nav[id])
 
   return (
     <nav
       aria-label="Primary"
       className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(to_bottom,rgba(252,251,248,0)_0%,rgba(252,251,248,0.9)_45%)] pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-4"
     >
-      <ul className="pointer-events-auto mx-auto flex w-full max-w-xs items-start justify-around">
+      <ul className="pointer-events-auto mx-auto flex w-full max-w-sm items-start justify-around">
         {ITEMS.map((item) => {
           const isActive = item.id === activeId
 
           return (
             <li key={item.id}>
               <Link
-                to={item.to}
+                to={item.id === 'tayori' ? tayoriPath(locale) : item.to}
                 aria-current={isActive ? 'page' : undefined}
-                className="flex min-h-11 flex-col items-center gap-1 px-5 py-1 outline-none focus-visible:ring-1 focus-visible:ring-graphite/30"
+                className="relative flex min-h-11 flex-col items-center gap-1 px-3 py-1 outline-none focus-visible:ring-1 focus-visible:ring-graphite/30"
               >
                 <NavIcon id={item.id} active={isActive} />
+                {item.id === 'tayori' && unseen && !isActive && (
+                  <span aria-hidden className="absolute right-[calc(50%-0.85rem)] top-1 size-1.5 rounded-full bg-[#7A1631]" />
+                )}
                 <span
                   className={cn(
                     'text-[0.68rem] tracking-[0.14em]',
                     isActive ? 'text-graphite' : 'text-graphite-faint/80',
                   )}
                 >
-                  {copy.nav[item.id]}
+                  {label(item.id)}
                 </span>
                 <span
                   aria-hidden
@@ -75,6 +86,13 @@ function NavIcon({ id, active }: { id: NavId; active: boolean }) {
         <path d="M7 4.5h7.2L18.5 8.8V19.5H7z" fill="none" stroke={stroke} strokeWidth="1.4" strokeLinejoin="round" />
       )}
       {id === 'moments' && <path d="M14 4.6V9h4.3" fill="none" stroke={stroke} strokeWidth="1.4" strokeLinejoin="round" />}
+      {id === 'tayori' && (
+        <>
+          <circle cx="12" cy="14" r="1.6" fill="none" stroke={stroke} strokeWidth="1.4" />
+          <path d="M8 14a4 4 0 0 1 8 0" fill="none" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" />
+          <path d="M4.5 14a7.5 7.5 0 0 1 15 0" fill="none" stroke={stroke} strokeWidth="1.4" strokeLinecap="round" />
+        </>
+      )}
       {id === 'me' && (
         <>
           <circle cx="12" cy="8.2" r="2.7" fill="none" stroke={stroke} strokeWidth="1.4" />

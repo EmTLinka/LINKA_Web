@@ -1,0 +1,433 @@
+{
+  "meta": {
+    "updated": "2026-12-04",
+    "note": "All figures are sourced. Keep the source fields visible in the UI (small caption).",
+    "added": "Added in the repo (not in the handoff JSON): issue, swipe_hint, target_note, sado_label, new_badge, sources_label, section_subtitles, timeline_sources, teaser. The ja teaser text is from the mockups; en/zh teaser text and the timeline source labels are our own translation — please review.",
+    "todo": [
+      "Official EN/ZH names for 「朱鷺と暮らす郷」 and ネイチャーポジティブ佐渡島宣言 (current text is our own translation).",
+      "Year of the Sado declaration (not stated in the source).",
+      "Photos: none yet; no image slots in this version."
+    ]
+  },
+  "section_name": {
+    "ja": "しまのたより",
+    "en": "Ripple",
+    "zh": "涟漪"
+  },
+  "tagline": {
+    "ja": "ひとつの行動が、30%へ広がる",
+    "en": "Small actions, spreading toward 30%",
+    "zh": "小小的行动，扩散向 30%"
+  },
+  "nav_label": {
+    "ja": "たより",
+    "en": "Ripple",
+    "zh": "涟漪"
+  },
+  "progress": {
+    "title": {
+      "ja": "日本の30by30　いまここ",
+      "en": "JAPAN 30by30 · NOW",
+      "zh": "日本 30by30　我们在这里"
+    },
+    "countdown": {
+      "ja": "2030年まで あと約4年",
+      "en": "about 4 years to 2030",
+      "zh": "距 2030 年还有约 4 年"
+    },
+    "land": {
+      "value": 21.0,
+      "target": 30,
+      "label": {
+        "ja": "陸",
+        "en": "Land",
+        "zh": "陆地"
+      }
+    },
+    "sea": {
+      "value": 13.3,
+      "target": 30,
+      "label": {
+        "ja": "海",
+        "en": "Sea",
+        "zh": "海洋"
+      }
+    },
+    "source": {
+      "ja": "出典：環境省（2026年8月3日発表）",
+      "en": "Source: Ministry of the Environment, Japan (3 Aug 2026)",
+      "zh": "来源：日本环境省（2026年8月3日发布）"
+    },
+    "source_url": "https://www.env.go.jp/council/content/i_09/000424419.pdf",
+    "sado_line": {
+      "ja": "市内の保護地域とOECMは、すでに30%超（ネイチャーポジティブ佐渡島宣言）",
+      "en": "Protected areas and OECMs already cover over 30% of the city (Sado Nature Positive Declaration)",
+      "zh": "市内的保护地域与 OECM 已超过 30%（自然向好佐渡岛宣言）"
+    },
+    "sado_source_url": "https://www.city.sado.niigata.jp/uploaded/attachment/34121.pdf",
+    "target_note": {
+      "ja": "右端の線＝目標30%",
+      "en": "Line at right = 30% goal",
+      "zh": "右端竖线＝目标30%"
+    },
+    "sado_label": {
+      "ja": "佐渡",
+      "en": "Sado",
+      "zh": "佐渡"
+    }
+  },
+  "timeline_title": {
+    "ja": "佐渡のあゆみ",
+    "en": "Sado, step by step",
+    "zh": "佐渡的足迹"
+  },
+  "timeline": [
+    {
+      "year": "1981",
+      "kind": "toki",
+      "text": {
+        "ja": "日本最後の野生のトキ5羽を捕獲。野生のトキが姿を消す",
+        "en": "Japan's last 5 wild ibis are captured; the species vanishes from the wild",
+        "zh": "日本最后5只野生朱鹮被捕获，野外朱鹮消失"
+      }
+    },
+    {
+      "year": "1999",
+      "kind": "toki",
+      "text": {
+        "ja": "中国からペアが贈られ、人工繁殖に成功",
+        "en": "A pair arrives as a gift from China; captive breeding succeeds",
+        "zh": "中国赠送一对朱鹮，人工繁殖成功"
+      }
+    },
+    {
+      "year": "2007",
+      "kind": "sado",
+      "text": {
+        "ja": "「朱鷺と暮らす郷」認証制度ができる",
+        "en": "Sado launches its \"Living with Toki\" rice certification",
+        "zh": "创立「与朱鹮共生之乡」大米认证制度"
+      }
+    },
+    {
+      "year": "2008",
+      "kind": "toki",
+      "text": {
+        "ja": "第1回トキ放鳥。認証米の販売開始",
+        "en": "First ibis release; certified rice goes on sale",
+        "zh": "首次放归朱鹮，认证大米开始销售"
+      }
+    },
+    {
+      "year": "2011",
+      "kind": "heritage",
+      "text": {
+        "ja": "世界農業遺産に認定（日本初）",
+        "en": "Named a Globally Important Agricultural Heritage System (Japan's first)",
+        "zh": "被认定为全球重要农业文化遗产（日本首个）"
+      }
+    },
+    {
+      "year": "2012",
+      "kind": "toki",
+      "text": {
+        "ja": "野生下で36年ぶりにトキのヒナが誕生",
+        "en": "First ibis chick born in the wild in 36 years",
+        "zh": "野外时隔36年诞生朱鹮雏鸟"
+      }
+    },
+    {
+      "year": "2019",
+      "kind": "toki",
+      "text": {
+        "ja": "トキが「野生絶滅」から「絶滅危惧IA類」へ",
+        "en": "Ibis moves from \"Extinct in the Wild\" to \"Critically Endangered\" (IA)",
+        "zh": "朱鹮从「野外灭绝」降为「极危（IA类）」"
+      }
+    },
+    {
+      "year": "2024",
+      "kind": "heritage",
+      "text": {
+        "ja": "「佐渡島の金山」が世界文化遺産に登録",
+        "en": "\"Sado Island Gold Mines\" inscribed as a UNESCO World Heritage Site",
+        "zh": "「佐渡岛金山」列入世界文化遗产"
+      }
+    },
+    {
+      "year": "2026",
+      "kind": "toki",
+      "text": {
+        "ja": "トキが「絶滅危惧IA類」から「IB類」へ",
+        "en": "Ibis downlisted from IA to IB on Japan's Red List",
+        "zh": "朱鹮从「IA类」降为「IB类」濒危"
+      }
+    },
+    {
+      "year": "2026",
+      "kind": "toki",
+      "badge": "NEW",
+      "text": {
+        "ja": "佐渡のトキが滋賀県高島市へ。初の300km圏外",
+        "en": "A Sado ibis reaches Takashima, Shiga: first flight beyond 300 km",
+        "zh": "佐渡朱鹮飞抵滋贺县高岛市，首次飞出300公里"
+      }
+    }
+  ],
+  "news_title": {
+    "ja": "ニュース",
+    "en": "News",
+    "zh": "新闻"
+  },
+  "news": [
+    {
+      "date": "2026.12",
+      "text": {
+        "ja": "30by30ロードマップの中間評価、パブリックコメントへ。2027年2〜3月に決定・公表の予定。",
+        "en": "30by30 roadmap mid-term review opens for public comment; final version due Feb–Mar 2027.",
+        "zh": "30by30 路线图中期评估进入公众意见征集，预计2027年2〜3月定稿公布。"
+      },
+      "source_url": "https://www.env.go.jp/council/content/i_09/000424419.pdf"
+    },
+    {
+      "date": "2026.10",
+      "text": {
+        "ja": "自然共生サイト、新たに122か所を認定。合計700か所に。",
+        "en": "122 new OECM sites certified, bringing the total to 700.",
+        "zh": "新认定122处自然共生地，累计达700处。"
+      },
+      "source_url": "https://www.env.go.jp/press/press_05720.html"
+    },
+    {
+      "date": "2026.08",
+      "text": {
+        "ja": "30by30の達成状況を公表。陸域21.0%、海域13.3%。",
+        "en": "30by30 progress released: land 21.0%, sea 13.3%.",
+        "zh": "公布 30by30 进度：陆地21.0%，海洋13.3%。"
+      },
+      "source_url": "https://www.env.go.jp/council/content/i_09/000424419.pdf"
+    },
+    {
+      "date": "2026.07",
+      "text": {
+        "ja": "飼育下のトキ、今年33羽が巣立ち。国内の総数は173羽に。",
+        "en": "33 captive-bred ibis fledged this year; 173 birds now in captivity in Japan.",
+        "zh": "今年人工饲养朱鹮有33只离巢，日本国内饲养总数达173只。"
+      },
+      "source_url": "https://www.pref.niigata.lg.jp/uploaded/attachment/505497.pdf"
+    }
+  ],
+  "glossary_title": {
+    "ja": "ことば帳",
+    "en": "Glossary",
+    "zh": "词语小本"
+  },
+  "glossary": [
+    {
+      "term": {
+        "ja": "OECM",
+        "en": "OECM",
+        "zh": "OECM"
+      },
+      "def": {
+        "ja": "保護地域以外で、生物多様性の保全に役立っている場所",
+        "en": "Places outside protected areas that still conserve biodiversity",
+        "zh": "保护区以外、同样在守护生物多样性的地方"
+      }
+    },
+    {
+      "term": {
+        "ja": "自然共生サイト",
+        "en": "Nature Symbiosis Site",
+        "zh": "自然共生地"
+      },
+      "def": {
+        "ja": "民間などの取り組みで守られている区域を国が認定",
+        "en": "Areas cared for by companies, NGOs and locals, certified by the state",
+        "zh": "由企业、民间团体等守护，经国家认定的区域"
+      }
+    },
+    {
+      "term": {
+        "ja": "江（え）",
+        "en": "E (refuge ditch)",
+        "zh": "江（避难沟）"
+      },
+      "def": {
+        "ja": "中干し中も生きものが逃げ込める、田んぼの深み",
+        "en": "A deep channel where creatures shelter when the paddy is drained",
+        "zh": "稻田排水晒田时，生物可以躲进去的深沟"
+      }
+    },
+    {
+      "term": {
+        "ja": "ふゆみずたんぼ",
+        "en": "Winter-flooded paddy",
+        "zh": "冬水田"
+      },
+      "def": {
+        "ja": "冬にも水を張り、生きものの居場所をつくる田んぼ",
+        "en": "Fields kept flooded in winter to give wildlife a home",
+        "zh": "冬天也灌水，为生物留住栖息地的稻田"
+      }
+    }
+  ],
+  "actions_title": {
+    "ja": "あなたにできること",
+    "en": "What you can do",
+    "zh": "你可以做的事"
+  },
+  "actions": [
+    {
+      "title": {
+        "ja": "そっと見に行く",
+        "en": "Visit gently",
+        "zh": "安静地去看"
+      },
+      "text": {
+        "ja": "観察マナーを守って、自然を訪れる",
+        "en": "See nature while keeping your distance",
+        "zh": "遵守观察礼仪，走进自然"
+      }
+    },
+    {
+      "title": {
+        "ja": "数えてみる",
+        "en": "Count",
+        "zh": "数一数"
+      },
+      "text": {
+        "ja": "身近な生きもの調査に参加する",
+        "en": "Join a local wildlife survey",
+        "zh": "参加身边的生物调查"
+      }
+    },
+    {
+      "title": {
+        "ja": "選んでみる",
+        "en": "Choose",
+        "zh": "选一选"
+      },
+      "text": {
+        "ja": "生きものに配慮して育てた食べ物を選ぶ",
+        "en": "Pick food grown with wildlife in mind",
+        "zh": "选择对生物友好的方式种出的食物"
+      }
+    },
+    {
+      "title": {
+        "ja": "伝えてみる",
+        "en": "Share",
+        "zh": "说出来"
+      },
+      "text": {
+        "ja": "知ったこと・やったことを周りに話す",
+        "en": "Tell people around you what you learned",
+        "zh": "把学到的告诉身边的人"
+      }
+    }
+  ],
+  "post_disabled_label": {
+    "ja": "発信機能は準備中",
+    "en": "Posting · coming soon",
+    "zh": "发布功能 · 即将开放"
+  },
+  "issue": {
+    "ja": "No.01 · DEC 2026",
+    "en": "No.01 · DEC 2026",
+    "zh": "No.01 · DEC 2026"
+  },
+  "swipe_hint": {
+    "ja": "← 横にスワイプ",
+    "en": "← swipe",
+    "zh": "← 左右滑动"
+  },
+  "new_badge": {
+    "ja": "NEW",
+    "en": "NEW",
+    "zh": "NEW"
+  },
+  "sources_label": {
+    "ja": "出典",
+    "en": "Sources",
+    "zh": "来源"
+  },
+  "section_subtitles": {
+    "news": {
+      "ja": "News",
+      "en": "Japan & world",
+      "zh": "News"
+    },
+    "glossary": {
+      "ja": "Glossary",
+      "en": "Key words",
+      "zh": "Glossary"
+    },
+    "actions": {
+      "ja": "Wherever you are",
+      "en": "Wherever you are",
+      "zh": "Wherever you are"
+    }
+  },
+  "timeline_sources": [
+    {
+      "label": {
+        "ja": "佐渡市（NPサミット佐渡 資料）",
+        "en": "Sado City (NP Summit Sado slides)",
+        "zh": "佐渡市（NP峰会佐渡 资料）"
+      },
+      "url": "https://www.iges.or.jp/sites/default/files/2026-07/03_%E4%B8%AD%E5%B7%9D%E6%A7%98_%E8%B1%8A%E7%94%B0%E6%A7%98_NP%E3%82%B5%E3%83%9F%E3%83%83%E3%83%88%E4%BD%90%E6%B8%A1_0.pdf"
+    },
+    {
+      "label": {
+        "ja": "農林水産省 世界農業遺産",
+        "en": "MAFF: GIAHS",
+        "zh": "日本农林水产省 全球重要农业文化遗产"
+      },
+      "url": "https://www.maff.go.jp/j/nousin/kantai/giahs_3_010.html"
+    },
+    {
+      "label": {
+        "ja": "外務省 佐渡島の金山 世界遺産登録",
+        "en": "MOFA: Sado Island Gold Mines inscription",
+        "zh": "日本外务省 佐渡岛金山列入世界遗产"
+      },
+      "url": "https://www.mofa.go.jp/mofaj/press/danwa/pageit_000001_00943.html"
+    },
+    {
+      "label": {
+        "ja": "環境省 佐渡自然保護官事務所（2026年11月17日）",
+        "en": "MOE Sado office (17 Nov 2026)",
+        "zh": "日本环境省 佐渡自然保护官事务所（2026年11月17日）"
+      },
+      "url": "https://www.env.go.jp/content/000442033.pdf"
+    }
+  ],
+  "teaser": {
+    "open": {
+      "ja": "開く →",
+      "en": "Open →",
+      "zh": "打开 →"
+    },
+    "read": {
+      "ja": "読む →",
+      "en": "Read →",
+      "zh": "阅读 →"
+    },
+    "touched": {
+      "ja": "あなたがいま立っている田んぼの島は、日本の「30%」にどうつながっている？",
+      "en": "How does the island of rice fields you’re standing on connect to Japan’s “30%”?",
+      "zh": "你此刻站着的这座稻田之岛，和日本的“30%”有什么关系？"
+    },
+    "direct": {
+      "ja": "佐渡のあゆみ、30by30のいま、あなたにできること。",
+      "en": "Sado’s story, 30by30 today, and what you can do.",
+      "zh": "佐渡的足迹、30by30 的现状，以及你可以做的事。"
+    },
+    "latest": {
+      "ja": "最新：30by30ロードマップ中間評価、パブリックコメントへ",
+      "en": "Latest: 30by30 roadmap mid-term review opens for public comment",
+      "zh": "最新：30by30 路线图中期评估进入公众意见征集"
+    }
+  }
+}
