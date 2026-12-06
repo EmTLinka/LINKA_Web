@@ -96,8 +96,6 @@ type MyWorldProps = {
   onOpenSuggestion?: (id: string) => void
 }
 
-/** Which layer the map shows: verified colour and marks, the journal's memories, or both. */
-export type WorldLayer = 'all' | 'verified' | 'memories'
 const NO_PINS: readonly MemoryPinData[] = []
 const NO_SUGGESTIONS: readonly SuggestionPinData[] = []
 
@@ -156,9 +154,9 @@ export default function MyWorld({
   suggestionPins = NO_SUGGESTIONS,
   onOpenSuggestion = noop,
 }: MyWorldProps) {
-  const [layer, setLayer] = useState<WorldLayer>('all')
-  const showVerified = layer !== 'memories'
-  const showMemories = layer !== 'verified'
+  // Both layers, always: the LINKA / 思い出 / All switch was removed (2026-12-06).
+  const showVerified = true
+  const showMemories = true
   const stageRef = useRef<HTMLDivElement>(null)
   const { width, height } = useElementSize(stageRef)
   const copy = useMessages()
@@ -1062,34 +1060,6 @@ export default function MyWorld({
         </div>
       )}
 
-      {location.level === 2 && areaMemories.length > 0 && (
-        <div
-          className={cn(
-            // Under the language switch, right edge aligned with it.
-            'absolute right-4 top-[calc(max(1.45rem,calc(env(safe-area-inset-top)-0.8rem))+3.35rem)] z-10 flex flex-col items-end gap-2 transition-opacity duration-500',
-            isResolved && !(selectedMark || openDiscovery || sheetId) ? 'opacity-100' : 'pointer-events-none opacity-0',
-          )}
-        >
-          <div role="radiogroup" aria-label={copy.a11y.layer} className="flex rounded-full bg-paper-lit/85 p-0.5 shadow-[0_1px_2px_rgba(51,48,43,0.12)] ring-1 ring-graphite/10 backdrop-blur-sm">
-            {(['verified', 'memories', 'all'] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={layer === option}
-                onClick={() => setLayer(option)}
-                className={cn(
-                  'min-h-8 rounded-full px-2.5 text-[0.6rem] tracking-[0.06em] outline-none focus-visible:ring-1 focus-visible:ring-graphite/40',
-                  layer === option ? 'bg-graphite text-paper-lit' : 'text-graphite-soft',
-                )}
-              >
-                {option === 'verified' && <span aria-hidden className="touchpoint-mark mr-1 text-[0.58rem]">:)))</span>}
-                {copy.layers[option]}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       {location.level === 2 && location.area.id === 'sado' && (
         <Link
           to="/moments/new"
