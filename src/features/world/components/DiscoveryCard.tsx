@@ -27,8 +27,8 @@ type DiscoveryCardProps = {
  * photograph and its words here. Looking is not touching. After a visit, the
  * same sheet opens from the place's Memory Card and says when.
  *
- * It rises from the navigation rather than hanging from its mark, because it
- * carries more than a name; the map above stays in view.
+ * It rises over the whole screen (map and navigation), because it carries
+ * more than a name: a page to read, closed with ✕ back to the map as it was.
  */
 export default function DiscoveryCard({ place, shown, onClose, visitedOn = null, others = [], onOpenOther }: DiscoveryCardProps) {
   const copy = useMessages()
@@ -41,11 +41,9 @@ export default function DiscoveryCard({ place, shown, onClose, visitedOn = null,
       aria-label={visitedOn ? place.name : copy.a11y.discoverable(place.name, place.nameLatin)}
       aria-hidden={!shown}
       className={cn(
-        'absolute inset-x-3 bottom-[calc(4.9rem+env(safe-area-inset-bottom))] z-30 max-h-[74dvh] overflow-y-auto overscroll-contain rounded-2xl pb-5',
-        'bg-paper-lit',
-        'shadow-[0_0_0_0.5px_rgba(51,48,43,0.07),0_12px_36px_-14px_rgba(80,112,128,0.3)]',
-        'transition-[opacity,translate] duration-500 ease-calm',
-        shown ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0',
+        'fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-paper-lit pb-[max(2rem,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]',
+        'transition-[opacity,translate] duration-500 ease-calm motion-reduce:transition-none',
+        shown ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0',
       )}
     >
       {/* A zero-height sticky row: the ✕ stays reachable while scrolling and never narrows the photo. */}
@@ -55,7 +53,7 @@ export default function DiscoveryCard({ place, shown, onClose, visitedOn = null,
           onClick={onClose}
           aria-label={copy.place.close}
           tabIndex={tab}
-          className="absolute right-2 top-2 flex size-9 items-center justify-center rounded-full bg-paper-lit/85 text-graphite-soft shadow-[0_0_0_0.5px_rgba(51,48,43,0.12)] outline-none backdrop-blur-sm focus-visible:ring-1 focus-visible:ring-graphite/30"
+          className="absolute right-3 top-3 flex size-10 items-center justify-center rounded-full bg-paper-lit/85 text-graphite-soft shadow-[0_0_0_0.5px_rgba(51,48,43,0.12)] outline-none backdrop-blur-sm focus-visible:ring-1 focus-visible:ring-graphite/30"
         >
           <svg aria-hidden viewBox="0 0 10 10" className="size-2.5">
             <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
@@ -63,7 +61,7 @@ export default function DiscoveryCard({ place, shown, onClose, visitedOn = null,
         </button>
       </div>
 
-      <div className="overflow-hidden rounded-t-2xl">
+      <div className="mx-auto w-full max-w-md">
         <PlaceSheet
           place={{
             ...place,
