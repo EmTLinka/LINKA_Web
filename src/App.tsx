@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 import AuthProvider from '@/features/auth/AuthProvider'
 import StartScreen from '@/routes/StartScreen'
+import { EntrySplash } from '@/features/entry/components/BrandSplash'
 import BrandRevealScreen from '@/features/entry/screens/BrandRevealScreen'
 import EntryScreen from '@/features/entry/screens/EntryScreen'
 import ProfileProvider from '@/features/onboarding/ProfileProvider'
@@ -72,6 +73,7 @@ export default function App() {
         <LocaleProvider>
           <SurfaceSync />
           <ReturnSync />
+          <EntrySplash />
           <Suspense fallback={pageFallback}>
             <Routes>
               <Route path="/" element={<StartScreen />} />
