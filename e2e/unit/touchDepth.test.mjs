@@ -8,6 +8,7 @@ import {
   checkpointsFromFixes,
   memoryCheckpoints,
   neighbourhoodGreen,
+  suggestionCheckpoints,
   touchDepths,
 } from '../../src/features/world/touchDepth.ts'
 
@@ -81,3 +82,24 @@ test('a journal place colours the map once, and a touched place keeps its touch'
   assert.equal(spots[0].lat, 37.8)
   assert.equal(spots[0].lng, 138.2)
 })
+
+test('a suggested place colours the map at its mark, once, and not when withdrawn', () => {
+  const spots = suggestionCheckpoints(
+    [
+      { id: 'a', status: 'open', latitude: 38.0812, longitude: 138.4431, place_id: null },
+      // The same mark again (a journal entry and its suggestion): one spot.
+      { id: 'b', status: 'open', latitude: 38.0814, longitude: 138.4429, place_id: null },
+      { id: 'c', status: 'withdrawn', latitude: 37.9, longitude: 138.3, place_id: null },
+      { id: 'd', status: 'submitted', latitude: null, longitude: null, place_id: null },
+      // Became a LINKA place that a Touch already colours.
+      { id: 'e', status: 'published', latitude: 38.0, longitude: 138.4, place_id: 'toki' },
+      { id: 'f', status: 'under_review', latitude: 37.82, longitude: 138.26, place_id: null },
+    ],
+    new Set(['toki']),
+  )
+  assert.deepEqual(spots.map((spot) => spot.id), ['suggestion:a', 'suggestion:f'])
+  assert.equal(spots[0].touches, 1)
+  assert.equal(spots[0].placeId, 'suggestion:a')
+  assert.equal(spots[1].lat, 37.82)
+})
+

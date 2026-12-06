@@ -116,3 +116,28 @@ export function memoryCheckpoints(
   }
   return spots
 }
+
+/**
+ * One light neighbourhood per place the person suggested: they went there,
+ * like a journal place, but it is not (yet) a LINKA place. At the mark they
+ * set; none for a withdrawn suggestion, or for one that became a LINKA place
+ * already coloured by a Touch or a journal entry. Two suggestions on almost
+ * the same spot (a journal entry and its suggestion) colour it once.
+ */
+export function suggestionCheckpoints(
+  suggestions: readonly { id: string; status: string; latitude: number | null; longitude: number | null; place_id: string | null }[],
+  coveredPlaceIds: ReadonlySet<string>,
+): TouchCheckpoint[] {
+  const seen = new Set<string>()
+  const spots: TouchCheckpoint[] = []
+  for (const s of suggestions) {
+    if (s.status === 'withdrawn' || s.latitude == null || s.longitude == null) continue
+    if (s.place_id && coveredPlaceIds.has(s.place_id)) continue
+    // About 100 m: the same mark saved twice is one spot.
+    const cell = `${s.latitude.toFixed(3)},${s.longitude.toFixed(3)}`
+    if (seen.has(cell)) continue
+    seen.add(cell)
+    spots.push({ id: `suggestion:${s.id}`, placeId: s.place_id ?? `suggestion:${s.id}`, lat: s.latitude, lng: s.longitude, touches: 1 })
+  }
+  return spots
+}

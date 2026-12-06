@@ -9,8 +9,8 @@ import {
   type WorldPlace,
   type WorldSnapshot,
 } from '@/features/world/model/types'
-import { regionProgress, useJourneyModel, useMyTouchFixes, type Journey, type RegionProgress } from '@/data/journey'
-import { checkpointsFromFixes, memoryCheckpoints } from '@/features/world/touchDepth'
+import { regionProgress, useJourneyModel, useMySuggestions, useMyTouchFixes, type Journey, type RegionProgress, type SuggestionRow } from '@/data/journey'
+import { checkpointsFromFixes, memoryCheckpoints, suggestionCheckpoints } from '@/features/world/touchDepth'
 import { regionOf, type PlaceIndex } from '@/data/places'
 import { useLocale } from '@/lib/i18n/LocaleContext'
 
@@ -27,8 +27,9 @@ export type MyWorldData = {
  * reads.
  *
  * Published places are the geography anyone can discover. Colour comes from
- * the user's verified visits, and from a journal entry that names a LINKA
- * place — one light neighbourhood, not a Touch, and not region progress.
+ * the user's verified visits, from a journal entry that names a LINKA
+ * place, and from a place they suggested (they went there) — one light
+ * neighbourhood each, not a Touch, and not region progress.
  * How dark a Touch Point is comes from how many times it was recorded.
  * A guest sees the whole geography and no colour.
  */
@@ -39,6 +40,8 @@ export function useMyWorld(): MyWorldData {
   // with journey.past and is painted on the next worldOf; it does not hold the map.
   const { journey, index, error } = useJourneyModel()
   const touches = useMyTouchFixes()
+  // Like journal colour: painted when it arrives, never holding the map.
+  const suggestions = useMySuggestions()
   const signedIn = Boolean(user)
 
   return useMemo(() => {
@@ -46,7 +49,7 @@ export function useMyWorld(): MyWorldData {
     const ready = !authLoading && index !== null && (!signedIn || (journey !== null && touchesSettled))
     if (!ready) return { snapshot: EMPTY_WORLD, discovery: NO_DISCOVERY, ready: false, error }
 
-    const snapshot = journey ? worldOf(journey, touches.data ?? []) : EMPTY_WORLD
+    const snapshot = journey ? worldOf(journey, touches.data ?? [], suggestions.data ?? []) : EMPTY_WORLD
     // Every discoverable place, visited or not: MyWorld draws only the unvisited
     // ones as ○, but a visited place's card opens the same sheet.
     const discovery = index.all
@@ -55,11 +58,15 @@ export function useMyWorld(): MyWorldData {
       .map((p) => toDiscovery(p, index, journey ? regionProgress(p, index, journey.verified.placeIds, locale) : null, locale))
 
     return { snapshot, discovery, ready: true, error: null }
-  }, [authLoading, index, signedIn, journey, touches.data, touches.error, locale, error])
+  }, [authLoading, index, signedIn, journey, touches.data, touches.error, suggestions.data, locale, error])
 }
 
-/** One :))) per verified place. Green is one neighbourhood per Touch Point, plus one light one per journal place that has not been touched. */
-function worldOf(journey: Journey, fixes: Parameters<typeof checkpointsFromFixes>[0]): WorldSnapshot {
+/**
+ * One :))) per verified place. Green is one neighbourhood per Touch Point,
+ * plus one light one per journal place that has not been touched, and per
+ * place the person suggested.
+ */
+function worldOf(journey: Journey, fixes: Parameters<typeof checkpointsFromFixes>[0], suggestions: readonly SuggestionRow[]): WorldSnapshot {
   const places: WorldPlace[] = []
   // In the order the places were first reached — the order the map has always
   // drawn them in (where marks overlap, the later one lies on top).
@@ -83,11 +90,15 @@ function worldOf(journey: Journey, fixes: Parameters<typeof checkpointsFromFixes
     journey.past.flatMap((entry) => (entry.place ? [{ id: entry.place.id, lat: entry.place.lat, lng: entry.place.lng }] : [])),
     new Set(touchPoints.map((point) => point.placeId)),
   ).map((point) => ({ ...point, source: 'memory' as const }))
-  if (places.length === 0 && touchPoints.length === 0 && remembered.length === 0) return EMPTY_WORLD
+  const suggested = suggestionCheckpoints(
+    suggestions,
+    new Set([...touchPoints, ...remembered].map((point) => point.placeId)),
+  ).map((point) => ({ ...point, source: 'memory' as const }))
+  if (places.length === 0 && touchPoints.length === 0 && remembered.length === 0 && suggested.length === 0) return EMPTY_WORLD
   return {
     places,
     recentPlaceId: journey.verified.latest?.place_id ?? null,
-    checkpoints: [...touchPoints, ...remembered],
+    checkpoints: [...touchPoints, ...remembered, ...suggested],
   }
 }
 
