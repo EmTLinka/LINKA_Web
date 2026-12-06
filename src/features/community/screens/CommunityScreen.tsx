@@ -96,7 +96,7 @@ export default function CommunityScreen() {
       {found.length > 0 && (
         <section className="mt-14 px-5 sm:px-8">
           <SectionHead title={cc.hub.foundTitle} lead={cc.hub.foundLead} action={<SeeAll to="/community/suggestions" label={cc.hub.seeAll} />} />
-          <ol className="mt-5 grid gap-2.5 sm:grid-cols-2">
+          <ol className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {found.map((s, i) => (
               <li key={s.id}>
                 <SuggestionRow suggestion={s} supported={supports.ids.has(s.id)} own={mine.has(s.id)} index={i} />
@@ -157,7 +157,7 @@ export default function CommunityScreen() {
       {became.length > 0 && (
         <section className="mt-16 px-5 sm:px-8">
           <SectionHead title={cc.hub.becameTitle} lead={cc.hub.becameLead} action={<SeeAll to="/community/suggestions?stage=published" label={cc.hub.seeAll} />} />
-          <ol className="mt-5 grid gap-2.5 sm:grid-cols-2">
+          <ol className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {became.map((s, i) => (
               <li key={s.id}>
                 <SuggestionRow suggestion={s} supported={supports.ids.has(s.id)} own={mine.has(s.id)} index={i + 1} />

@@ -81,8 +81,10 @@ type PlaceSheetProps = {
  *   visitor notes → the official site and where every fact came from.
  *
  * The same warm paper and graphite as the Touch Memory Card, with the
- * photograph giving it a face. Official safety stays off this profile; the
- * dev emergency preview can still place it first, under its own notice.
+ * photograph giving it a face. Official safety (110 / 119, the city's
+ * warnings and evacuation sites, hazard maps: only what official sources
+ * publish, never a route of our own) follows the practical details; the dev
+ * emergency preview can still place it first, under its own notice.
  */
 export default function PlaceSheet({
   place,
@@ -214,6 +216,11 @@ export default function PlaceSheet({
           <p className="mt-2 text-[0.6rem] leading-snug tracking-[0.03em] text-graphite-faint">
             {copy.place.asOf(formatCalendarDate(place.practical.asOf, locale))}
           </p>
+        )}
+
+        {/* Official safety, after the practical details (once: not again when the preview put it first). */}
+        {!compact && !safetyFirst && (extras.safety.length > 0 || extras.safetyFailed) && (
+          <PlaceSafety extras={extras} scope={scope} tabIndex={tabIndex} emphasised={false} />
         )}
 
         {/* After what the reader came for (hours, fees, access), before the official site. */}

@@ -63,7 +63,7 @@ export default function SuggestionsScreen() {
         <p className="mx-5 mt-12 text-center text-[0.8rem] font-light text-graphite-soft">{list.data.length === 0 ? cc.hub.empty : cc.hub.emptyFilter}</p>
       )}
 
-      <ol className="mt-6 grid gap-2.5 px-5 sm:grid-cols-2 sm:px-8">
+      <ol className="mt-6 grid grid-cols-1 gap-2.5 px-5 sm:grid-cols-2 sm:px-8">
         {shown.map((s, i) => (
           <li key={s.id}>
             <SuggestionRow suggestion={s} supported={supports.ids.has(s.id)} own={mine.has(s.id)} index={i} />
