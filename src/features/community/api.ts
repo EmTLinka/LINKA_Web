@@ -80,10 +80,14 @@ export type MySuggestionRow = Pick<
   | 'opened_at'
   | 'published_at'
   | 'withdrawn_at'
+  | 'latitude'
+  | 'longitude'
 >
 
+// latitude/longitude: the proposer's own exact mark (never public), for the
+// colour their suggestion leaves on their own map.
 const MY_SUGGESTION_COLUMNS =
-  'id, name, address, reason, public_reason, public_area, reference_url, attribution, status, support_count, place_id, created_at, opened_at, published_at, withdrawn_at'
+  'id, name, address, reason, public_reason, public_area, reference_url, attribution, status, support_count, place_id, created_at, opened_at, published_at, withdrawn_at, latitude, longitude'
 
 // Filtered by user_id, not left to RLS alone: an admin can read every
 // suggestion, and without this each one would count as theirs (so they could
