@@ -23,6 +23,7 @@ import { addressOf } from '@/features/places/addressOf'
 import { formatDistance, straightLineMeters } from '@/features/places/nearby'
 import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import type { HomeArrivalState } from '@/features/home/screens/HomeScreen'
+import { useGoBack } from '@/hooks/useGoBack'
 import AppShell from '@/layouts/AppShell'
 import { cn } from '@/lib/cn'
 import { MOOD_EMOJI, MOODS, type Mood } from '@/lib/i18n/journeyMessages'
@@ -1160,8 +1161,10 @@ function PageHead({ to, label, title }: { to: string; label: string; title?: str
 }
 
 function BackLink({ to, label }: { to: string; label: string }) {
+  // Back to where the form was opened from (the map's +, a memory); `to` only when there is nowhere.
+  const goBack = useGoBack(to)
   return (
-    <Link to={to} aria-label={label} className="absolute left-0 top-0 flex size-11 items-center justify-center rounded-full text-graphite outline-none focus-visible:ring-2 focus-visible:ring-graphite/30">
+    <Link to={to} onClick={goBack} aria-label={label} className="absolute left-0 top-0 flex size-11 items-center justify-center rounded-full text-graphite outline-none focus-visible:ring-2 focus-visible:ring-graphite/30">
       <svg aria-hidden viewBox="0 0 24 24" className="size-5">
         <path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
