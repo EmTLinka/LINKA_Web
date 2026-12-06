@@ -157,6 +157,9 @@ export default function MyWorld({
   // Both layers, always: the LINKA / 思い出 / All switch was removed (2026-12-06).
   const showVerified = true
   const showMemories = true
+  // Everyone's pins can be put away (they sit over the places a newcomer is
+  // trying to open). Remembered on this device.
+  const [hideTogether, setHideTogether] = useState(() => readHideTogether())
   const stageRef = useRef<HTMLDivElement>(null)
   const { width, height } = useElementSize(stageRef)
   const copy = useMessages()
@@ -513,6 +516,8 @@ export default function MyWorld({
               at,
               side: sideFor(areaDiscovery.find((d) => d.id === place.id)?.labelSide, at.x, width),
               touched: true,
+              // The name opens what the :))) mark opens.
+              open: () => openProfile(place.id),
             })),
           ...discoverable.map(({ place, at }) => ({
             id: place.id,
@@ -521,6 +526,11 @@ export default function MyWorld({
             at,
             side: sideFor(place.labelSide, at.x, width),
             touched: false,
+            // The name opens what the ○ opens.
+            open: () => {
+              onCloseMemory()
+              chooseDiscovery(place.id)
+            },
           })),
         ]
       : []
@@ -987,6 +997,9 @@ export default function MyWorld({
               shown={isResolved && !isOpen}
               delayMs={label.touched ? 1500 : 700}
               tone={label.touched ? 'lived' : 'quiet'}
+              onEnter={label.open}
+              enterLabel={label.name}
+              chevron={false}
             />
           )
         })}
@@ -1028,6 +1041,7 @@ export default function MyWorld({
           ))}
 
         {showMemories &&
+          !hideTogether &&
           placedSuggestions.map(({ pin, at }, order) => (
             <SuggestionPin key={pin.id} pin={pin} at={at} order={order} shown={isResolved} label={copy.memoryMap.suggestionPin(pin.name)} onOpen={() => onOpenSuggestion(pin.id)} />
           ))}
@@ -1077,21 +1091,40 @@ export default function MyWorld({
         </Link>
       )}
       {location.level === 2 && placedSuggestions.length > 0 && (
-        <Link
-          to="/community"
+        <div
           className={cn(
-            'absolute left-5 z-20 flex min-h-10 items-center gap-2 rounded-full bg-paper-lit/90 px-3.5 text-[0.7rem] tracking-[0.04em] text-graphite shadow-[0_4px_14px_-8px_rgba(51,48,43,0.5)] ring-1 ring-graphite/10 backdrop-blur-sm outline-none transition-opacity duration-500 focus-visible:ring-2 focus-visible:ring-graphite/40',
+            'absolute left-5 z-20 flex min-h-10 items-center rounded-full bg-paper-lit/90 text-[0.7rem] tracking-[0.04em] text-graphite shadow-[0_4px_14px_-8px_rgba(51,48,43,0.5)] ring-1 ring-graphite/10 backdrop-blur-sm transition-opacity duration-500',
             // Under the area's name, in the sea beside the island's north.
             'top-[calc(max(2.25rem,env(safe-area-inset-top))+9.6rem)]',
             isResolved && !(selectedMark || openDiscovery || sheetId || openMemoryPlaceId) ? 'opacity-100' : 'pointer-events-none opacity-0',
           )}
         >
-          <svg aria-hidden viewBox="0 0 14 14" className="size-3.5">
-            <path d="M2 7.4a5 4.9 0 1 0 1.6 -3.7" fill="none" stroke="#a4543a" strokeWidth="1.2" strokeLinecap="round" strokeDasharray="3 1.4" />
-          </svg>
-          {copy.memoryMap.together(placedSuggestions.length)}
-          <span aria-hidden className="text-graphite-faint">›</span>
-        </Link>
+          <Link
+            to="/community"
+            className="flex min-h-10 items-center gap-2 rounded-l-full pl-3.5 pr-2 outline-none focus-visible:ring-2 focus-visible:ring-graphite/40"
+          >
+            <svg aria-hidden viewBox="0 0 14 14" className={cn('size-3.5', hideTogether && 'opacity-40')}>
+              <path d="M2 7.4a5 4.9 0 1 0 1.6 -3.7" fill="none" stroke="#a4543a" strokeWidth="1.2" strokeLinecap="round" strokeDasharray="3 1.4" />
+            </svg>
+            {copy.memoryMap.together(placedSuggestions.length)}
+            <span aria-hidden className="text-graphite-faint">›</span>
+          </Link>
+          <span aria-hidden className="h-4 w-px bg-graphite/15" />
+          {/* Hide or show everyone's pins; the way into Community stays. */}
+          <button
+            type="button"
+            aria-pressed={hideTogether}
+            aria-label={hideTogether ? copy.memoryMap.showTogether : copy.memoryMap.hideTogether}
+            onClick={() => {
+              const next = !hideTogether
+              setHideTogether(next)
+              writeHideTogether(next)
+            }}
+            className="flex min-h-10 min-w-10 items-center justify-center rounded-r-full pl-2 pr-3 text-graphite-soft outline-none focus-visible:ring-2 focus-visible:ring-graphite/40"
+          >
+            <EyeIcon closed={hideTogether} />
+          </button>
+        </div>
       )}
       <FontPrimer />
 
@@ -1233,3 +1266,34 @@ function printSide(labelSide: string | undefined, x: number, width: number): 'le
   if (x - room < 0) return 'right'
   return labelSide === 'right' ? 'left' : 'right'
 }
+
+const HIDE_TOGETHER_KEY = 'linka.map.hideTogether'
+
+function readHideTogether(): boolean {
+  try {
+    return window.localStorage.getItem(HIDE_TOGETHER_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeHideTogether(hidden: boolean) {
+  try {
+    if (hidden) window.localStorage.setItem(HIDE_TOGETHER_KEY, '1')
+    else window.localStorage.removeItem(HIDE_TOGETHER_KEY)
+  } catch {
+    // Private browsing: it simply resets next time.
+  }
+}
+
+/** An open eye (pins shown), or one closed with a line through it (hidden). */
+function EyeIcon({ closed }: { closed: boolean }) {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M1.8 8c1.6-2.7 3.7-4 6.2-4s4.6 1.3 6.2 4c-1.6 2.7-3.7 4-6.2 4S3.4 10.7 1.8 8Z" />
+      <circle cx="8" cy="8" r="1.9" />
+      {closed && <path d="M2.5 13.5 13.5 2.5" />}
+    </svg>
+  )
+}
+

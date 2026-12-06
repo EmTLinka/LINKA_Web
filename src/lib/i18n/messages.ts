@@ -46,6 +46,9 @@ type BaseMessages = {
     freshColour: (place: string) => string
     /** Everyone's suggestions on the same map. */
     together: (n: number) => string
+    /** The eye beside it: hide or show everyone's pins on the map. */
+    hideTogether: string
+    showTogether: string
     suggestionPin: (name: string) => string
   }
   /** Someone's words in another language: translate in place, and back. */
@@ -153,6 +156,8 @@ const en: BaseMessages = {
     noAbout: 'No introduction yet.',
     freshColour: (place) => `Your memory coloured ${place}.`,
     together: (n) => (n === 1 ? '1 place found together' : `${n} places found together`),
+    hideTogether: 'Hide places found together on the map',
+    showTogether: 'Show places found together on the map',
     suggestionPin: (name) => `Suggested by a traveller: ${name}`,
     openProfile: 'Open profile',
   },
@@ -246,6 +251,8 @@ const ja: BaseMessages = {
     noAbout: '紹介はまだありません。',
     freshColour: (place) => `あなたの思い出で、${place}に色がつきました。`,
     together: (n) => `みんなで見つけた場所 ${n}`,
+    hideTogether: 'みんなで見つけた場所を地図から隠す',
+    showTogether: 'みんなで見つけた場所を地図に表示',
     suggestionPin: (name) => `みんなの提案：${name}`,
     openProfile: 'プロフィールを開く',
   },
@@ -339,6 +346,8 @@ const zhHans: BaseMessages = {
     noAbout: '还没有介绍。',
     freshColour: (place) => `你的回忆为${place}染上了颜色。`,
     together: (n) => `大家一起发现的地点 ${n}`,
+    hideTogether: '在地图上隐藏大家一起发现的地点',
+    showTogether: '在地图上显示大家一起发现的地点',
     suggestionPin: (name) => `大家的推荐：${name}`,
     openProfile: '打开地点资料',
   },

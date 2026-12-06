@@ -17,6 +17,8 @@ type MapLabelProps = {
   delayMs?: number
   /** `quiet` for what has only been discovered: the same words, in pencil. */
   tone?: 'lived' | 'quiet'
+  /** The small › of a way in. Off for a place's own name, which opens what its mark opens. */
+  chevron?: boolean
 }
 
 /**
@@ -37,6 +39,7 @@ export default function MapLabel({
   enterLabel,
   delayMs = 0,
   tone = 'lived',
+  chevron = true,
 }: MapLabelProps) {
   const position =
     side === 'right'
@@ -56,7 +59,7 @@ export default function MapLabel({
         )}
       >
         {name}
-        {onEnter && <Chevron />}
+        {onEnter && chevron && <Chevron />}
       </span>
       {nameLatin && (
         <span
