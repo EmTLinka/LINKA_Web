@@ -26,6 +26,7 @@ import { useLocale } from '@/lib/i18n/LocaleContext'
 import { HTML_LANG } from '@/lib/i18n/locale'
 import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
 import { useMessages } from '@/lib/i18n/useMessages'
+import { useGoBack } from '@/hooks/useGoBack'
 
 /**
  * /moments/:id — one page of the journal, opened. `:id` is a verified
@@ -43,6 +44,8 @@ import { useMessages } from '@/lib/i18n/useMessages'
 export default function MomentScreen() {
   const { id = '' } = useParams()
   const copy = useMessages()
+  // ‹ back to where the memory was opened from (the map, a place); /moments when there is nowhere.
+  const goBack = useGoBack('/moments')
   const { session } = useAuth()
   const journey = useJourney()
   const entry = journey.moments.find((m) => m.id === id) ?? null
@@ -53,7 +56,7 @@ export default function MomentScreen() {
         <div aria-hidden className="pointer-events-none fixed inset-0" style={{ backgroundImage: GRAIN }} />
         <div className="relative mx-auto max-w-md pb-36 pt-[max(1rem,env(safe-area-inset-top))]">
           <div className="px-3">
-            <Link to="/moments" className="-ml-1 flex min-h-11 w-fit items-center gap-2 rounded-lg px-2 text-[0.64rem] uppercase tracking-[0.22em] text-graphite-soft">
+            <Link to="/moments" onClick={goBack} className="-ml-1 flex min-h-11 w-fit items-center gap-2 rounded-lg px-2 text-[0.64rem] uppercase tracking-[0.22em] text-graphite-soft">
               ‹ {copy.moments.all}
             </Link>
           </div>

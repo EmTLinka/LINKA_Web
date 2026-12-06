@@ -18,6 +18,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import SadoSketch from '@/features/community/components/SadoSketch'
 import { useProfileContext } from '@/features/onboarding/useProfileContext'
 import { cn } from '@/lib/cn'
+import { useGoBack } from '@/hooks/useGoBack'
 
 const RETURN_PATH = '/admin/suggestions'
 
@@ -61,6 +62,7 @@ export default function AdminSuggestionsScreen() {
 }
 
 function Review({ userId }: { userId: string }) {
+  const goBack = useGoBack('/community')
   const [rows, setRows] = useState<AdminSuggestion[] | null>(null)
   const [photoUrls, setPhotoUrls] = useState<Map<string, string>>(new Map())
   const [error, setError] = useState<string | null>(null)
@@ -97,7 +99,7 @@ function Review({ userId }: { userId: string }) {
   return (
     <main className="min-h-dvh bg-paper-lit px-5 pb-24 pt-8 text-graphite">
       <div className="mx-auto max-w-2xl">
-        <Link to="/community" className="text-[0.72rem] tracking-[0.16em] text-graphite-soft">‹ コミュニティ</Link>
+        <Link to="/community" onClick={goBack} className="text-[0.72rem] tracking-[0.16em] text-graphite-soft">‹ コミュニティ</Link>
         <h1 className="mt-3 text-[1.6rem] font-extralight tracking-[0.1em]">提案の審査</h1>
         <p className="mt-2 text-[0.78rem] leading-relaxed text-graphite-soft">
           公開を選んだ提案は、送られた時点でコミュニティに載っています（公開中）。ここでは段階を進めたり、紹介文を直したりします。公開の提案の写真もすぐに載ります。問題のある写真は「非公開」で取り下げてください。審査待ちは「LINKAだけに送る」を選んだ提案です。自分の提案は審査できません。
