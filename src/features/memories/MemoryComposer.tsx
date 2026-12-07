@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react'
 
 import { memorySaved, useMyMemories } from '@/data/journey'
 import { useAuth } from '@/features/auth/useAuth'
@@ -21,12 +21,22 @@ import { useMessages } from '@/lib/i18n/useMessages'
 /** Matches memories.idea: one short line, not the diary. */
 const IDEA_MAX = 200
 
+/** What the Touch screen asks before leaving: is the form still unwritten, and can it be written now. */
+export type MemoryComposerHandle = {
+  /** The note, mood, or idea differs from the row already stored. */
+  isDirty: () => boolean
+  /** Write those fields. False when the save fails; the form says so itself. */
+  save: () => Promise<boolean>
+}
+
 type MemoryComposerProps = {
   /** The visit this memory belongs to — never a single touch. */
   visit: VisitRef
   placeName: string
   /** The Moment page manages photos itself (MemoryPhotos); the Touch flow keeps them here. */
   withPhotos?: boolean
+  /** The Touch screen saves before it leaves, so a typed line is not dropped. */
+  composerRef?: Ref<MemoryComposerHandle>
 }
 
 type Upload = { key: string; file: File; preview: string; state: 'uploading' | 'failed' }
@@ -39,7 +49,11 @@ type Upload = { key: string; file: File; preview: string; state: 'uploading' | '
  * filled in for the user. Photos upload the moment they are chosen (into the
  * user's private folder) and can be opened full screen.
  */
-export default function MemoryComposer({ visit, placeName, withPhotos = true }: MemoryComposerProps) {
+function storedFields(memory: MemoryRecord | null): { note: string; mood: Mood | null; idea: string } {
+  return { note: memory?.note ?? '', mood: memory?.mood ?? null, idea: memory?.idea ?? '' }
+}
+
+export default function MemoryComposer({ visit, placeName, withPhotos = true, composerRef }: MemoryComposerProps) {
   const copy = useMessages()
   const past = useCommunityMessages().addPast
   const { user } = useAuth()
@@ -91,8 +105,40 @@ export default function MemoryComposer({ visit, placeName, withPhotos = true }: 
     }
   }, [photoPaths])
 
+  const fields = useRef({ note, mood, idea, memory })
+  fields.current = { note, mood, idea, memory }
+  const saving = useRef(false)
+
+  function dirty() {
+    const current = fields.current
+    const stored = storedFields(current.memory)
+    return current.note.trim() !== stored.note.trim() || current.mood !== stored.mood || current.idea.trim() !== stored.idea.trim()
+  }
+
+  useImperativeHandle(composerRef ?? null, () => ({
+    isDirty: dirty,
+    async save() {
+      if (!dirty()) return true
+      if (saving.current) return false
+      saving.current = true
+      setState('saving')
+      try {
+        await persist()
+        setState('saved')
+        return true
+      } catch {
+        setState('failed')
+        return false
+      } finally {
+        saving.current = false
+      }
+    },
+  }))
+
   async function persist(): Promise<MemoryRecord> {
-    const saved = await saveMemory(memory, visit, { note, mood, idea })
+    // Read at call time: the Touch screen may save from a handle created a render earlier.
+    const { note: nextNote, mood: nextMood, idea: nextIdea, memory: current } = fields.current
+    const saved = await saveMemory(current, visit, { note: nextNote, mood: nextMood, idea: nextIdea })
     keep(saved.memory)
     setMoodSkipped(saved.moodSkipped)
     if (saved.recovered) {
@@ -276,7 +322,7 @@ export default function MemoryComposer({ visit, placeName, withPhotos = true }: 
                 ))}
               </ul>
             )}
-            <p className="mt-3 text-[0.68rem] font-light leading-relaxed text-graphite-soft">{past.ideaPrivate}</p>
+            <p className="mt-3 text-[0.68rem] font-light leading-relaxed text-graphite-soft">{copy.memory.ideaPrivate}</p>
           </div>
         )}
       </section>

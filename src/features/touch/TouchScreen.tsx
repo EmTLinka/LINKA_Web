@@ -7,7 +7,8 @@ import { visitsChanged } from '@/data/journey'
 import { usePlaces } from '@/data/places'
 import { hasPassword } from '@/features/auth/api'
 import { useAuth } from '@/features/auth/useAuth'
-import MemoryComposer from '@/features/memories/MemoryComposer'
+import type { HomeArrivalState } from '@/features/home/screens/HomeScreen'
+import MemoryComposer, { type MemoryComposerHandle } from '@/features/memories/MemoryComposer'
 import { isProfileComplete } from '@/features/onboarding/api'
 import { useProfileContext } from '@/features/onboarding/useProfileContext'
 import { recordTouch, resolveTouchPoint, type RecordedTouch, type ResolvedTouchPoint } from '@/features/places/api'
@@ -68,6 +69,8 @@ export default function TouchScreen() {
   const [checkIn, setCheckIn] = useState<CheckIn>({ status: 'idle' })
   const [exploring, setExploring] = useState(false)
   const [recorded, setRecorded] = useState(false)
+  const composerRef = useRef<MemoryComposerHandle>(null)
+  const leaving = useRef(false)
 
   const userId = user?.id ?? null
   const resolutionKey = `${publicId}|${userId ?? ''}`
@@ -124,13 +127,23 @@ export default function TouchScreen() {
 
   // The visit is already recorded. This beat says so, then opens that place
   // on its own map — not the globe, which made the hand-off feel like a jump.
+  // Without a slug or a position, the map has nowhere to open, so the world
+  // still receives the place the way it used to.
   useEffect(() => {
-    if (!recorded || !placeSlug || placeLng == null || placeLat == null) return
+    if (!recorded) return
+    const placeId = touch?.place_id
     const timer = window.setTimeout(() => {
-      navigate(worldHref(worldPathOf({ lng: placeLng, lat: placeLat }), placeSlug), { replace: true })
+      if (placeSlug && placeLng != null && placeLat != null) {
+        navigate(worldHref(worldPathOf({ lng: placeLng, lat: placeLat }), placeSlug), { replace: true })
+        return
+      }
+      navigate('/home', {
+        replace: true,
+        state: placeId ? ({ arrivalPlaceId: placeId } satisfies HomeArrivalState) : null,
+      })
     }, RECORDED_BEAT_MS)
     return () => window.clearTimeout(timer)
-  }, [recorded, placeSlug, placeLng, placeLat, navigate])
+  }, [recorded, placeSlug, placeLng, placeLat, touch, navigate])
   const visit = useVisitContext(place, index, touch && { placeId: touch.place_id, localDate: touch.local_date })
 
   // Signed in but the account is not finished (password, nickname): finish it,
@@ -252,10 +265,27 @@ export default function TouchScreen() {
             {/* Keyed by the visit: a later touch of another visit must never inherit this one's form. */}
             <MemoryComposer
               key={touch.visit_id}
+              composerRef={composerRef}
               visit={{ visitId: touch.visit_id, placeId: touch.place_id }}
               placeName={place.name}
             />
-            <PaperButton onClick={() => setRecorded(true)}>
+            <PaperButton
+              onClick={() => {
+                if (leaving.current) return
+                leaving.current = true
+                void (async () => {
+                  // The label says this records. A typed note, mood, or idea is written first.
+                  if (composerRef.current?.isDirty()) {
+                    const saved = await composerRef.current.save()
+                    if (!saved) {
+                      leaving.current = false
+                      return
+                    }
+                  }
+                  setRecorded(true)
+                })()
+              }}
+            >
               {copy.touch.recordAndSee}
             </PaperButton>
           </>
