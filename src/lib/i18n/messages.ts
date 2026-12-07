@@ -117,6 +117,9 @@ type BaseMessages = {
     failed: string
     retry: string
     seeWorld: string
+    /** The check-in is done: say so, then open that place in My World. */
+    recordAndSee: string
+    touchRecorded: string
     writeMemory: string
     memoryLabel: string
     memoryPlaceholder: string
@@ -210,6 +213,8 @@ const en: BaseMessages = {
     failed: 'We could not check you in. Please try again.',
     retry: 'Try again',
     seeWorld: 'See it in My World',
+    recordAndSee: 'Record and see it in My World',
+    touchRecorded: 'Your NFC touch was recorded',
     writeMemory: 'Write a memory',
     memoryLabel: 'Your memory',
     memoryPlaceholder: 'What did you notice here?',
@@ -303,6 +308,8 @@ const ja: BaseMessages = {
     failed: 'チェックインできませんでした。もう一度お試しください。',
     retry: 'もう一度',
     seeWorld: 'マイワールドで見る',
+    recordAndSee: '記録してマイワールドで見る',
+    touchRecorded: 'NFCタッチが記録されました',
     writeMemory: '思い出を書く',
     memoryLabel: 'あなたの思い出',
     memoryPlaceholder: 'ここで何を感じましたか？',
@@ -396,6 +403,8 @@ const zhHans: BaseMessages = {
     failed: '签到失败，请重试。',
     retry: '重试',
     seeWorld: '在我的世界中查看',
+    recordAndSee: '记录并在我的世界中查看',
+    touchRecorded: 'NFC触碰已记录',
     writeMemory: '写下回忆',
     memoryLabel: '你的回忆',
     memoryPlaceholder: '在这里，你注意到了什么？',

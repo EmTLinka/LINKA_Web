@@ -90,6 +90,10 @@ export default function DiaryPage({ entry, urls, index = 0 }: { entry: JourneyEn
             <p lang={HTML_LANG[locale]} className="mt-2.5 line-clamp-3 whitespace-pre-wrap text-[0.86rem] font-light leading-relaxed text-graphite">
               {memory.note}
             </p>
+          ) : memory?.idea?.trim() ? (
+            <p lang={HTML_LANG[locale]} className="mt-2.5 line-clamp-3 text-[0.86rem] font-light leading-relaxed text-graphite">
+              {memory.idea}
+            </p>
           ) : (
             face.verified && !memory?.mood && <p className="mt-2 text-[0.72rem] italic text-graphite-faint">{cc.diary.writeMemory} ›</p>
           )}

@@ -15,7 +15,11 @@ import { memoryCanSave } from '@/features/memories/canSave'
 import PhotoViewer from '@/features/memories/PhotoViewer'
 import { cn } from '@/lib/cn'
 import { MOOD_EMOJI, MOODS, type Mood } from '@/lib/i18n/journeyMessages'
+import { useCommunityMessages } from '@/lib/i18n/useCommunityMessages'
 import { useMessages } from '@/lib/i18n/useMessages'
+
+/** Matches memories.idea: one short line, not the diary. */
+const IDEA_MAX = 200
 
 type MemoryComposerProps = {
   /** The visit this memory belongs to — never a single touch. */
@@ -28,7 +32,7 @@ type MemoryComposerProps = {
 type Upload = { key: string; file: File; preview: string; state: 'uploading' | 'failed' }
 
 /**
- * The memory of one visit: how it felt, a line or two, a photograph.
+ * The memory of one visit: how it felt, a line or two, an idea for the place, a photograph.
  *
  * It starts from a question rather than an empty box — pick a mood, and a
  * gentle prompt suggests what to write. Nothing is required and nothing is
@@ -37,10 +41,14 @@ type Upload = { key: string; file: File; preview: string; state: 'uploading' | '
  */
 export default function MemoryComposer({ visit, placeName, withPhotos = true }: MemoryComposerProps) {
   const copy = useMessages()
+  const past = useCommunityMessages().addPast
   const { user } = useAuth()
   const [memory, setMemory] = useState<MemoryRecord | null>(null)
   const [mood, setMood] = useState<Mood | null>(null)
   const [note, setNote] = useState('')
+  const [idea, setIdea] = useState('')
+  const [ideaOpen, setIdeaOpen] = useState(true)
+  const [examplesOpen, setExamplesOpen] = useState(true)
   const [promptIndex, setPromptIndex] = useState(0)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
   const [moodSkipped, setMoodSkipped] = useState(false)
@@ -62,6 +70,7 @@ export default function MemoryComposer({ visit, placeName, withPhotos = true }: 
     if (!edited) {
       setMood(known.mood ?? null)
       setNote(known.note ?? '')
+      setIdea(known.idea ?? '')
     }
   }
 
@@ -83,13 +92,14 @@ export default function MemoryComposer({ visit, placeName, withPhotos = true }: 
   }, [photoPaths])
 
   async function persist(): Promise<MemoryRecord> {
-    const saved = await saveMemory(memory, visit, { note, mood })
+    const saved = await saveMemory(memory, visit, { note, mood, idea })
     keep(saved.memory)
     setMoodSkipped(saved.moodSkipped)
     if (saved.recovered) {
       // The visit already had a memory this form had not loaded: show what it now holds.
       setNote(saved.memory.note ?? '')
       setMood(saved.memory.mood ?? null)
+      setIdea(saved.memory.idea ?? '')
     }
     return saved.memory
   }
@@ -154,7 +164,7 @@ export default function MemoryComposer({ visit, placeName, withPhotos = true }: 
   }
 
   const prompt = copy.memory.prompts[promptIndex % copy.memory.prompts.length]
-  const canSave = memoryCanSave({ note, mood })
+  const canSave = memoryCanSave({ note, mood, idea })
 
   return (
     <form onSubmit={submit} className="rounded-2xl bg-white/70 p-4 ring-1 ring-graphite/[0.08]">
@@ -210,6 +220,66 @@ export default function MemoryComposer({ visit, placeName, withPhotos = true }: 
         placeholder={copy.memory.placeholder}
         className="mt-1.5 block w-full resize-none rounded-xl bg-paper-lit px-3 py-2.5 text-[16px] font-light leading-relaxed text-graphite outline-none ring-1 ring-graphite/10 placeholder:text-graphite-faint focus:ring-graphite/30"
       />
+
+      <section className="mt-4 rounded-2xl bg-[#e7eef1] px-4 py-3.5">
+        <button
+          type="button"
+          aria-expanded={ideaOpen}
+          onClick={() => setIdeaOpen((open) => !open)}
+          className="flex w-full items-center gap-2 text-left"
+        >
+          <IdeaIcon />
+          <span className="flex-1 text-[0.95rem] font-light text-graphite">{past.ideaTitle}</span>
+          <ChevronDown className={cn('transition-transform', ideaOpen && 'rotate-180')} />
+        </button>
+        {ideaOpen && (
+          <div className="mt-2.5">
+            <p className="text-[0.8rem] font-light leading-relaxed text-graphite-soft">{past.ideaPrompt}</p>
+            <textarea
+              value={idea}
+              onChange={(event) => {
+                setIdea(event.target.value)
+                setEdited(true)
+                setState('idle')
+              }}
+              maxLength={IDEA_MAX}
+              rows={3}
+              placeholder={past.ideaPlaceholder}
+              aria-label={past.ideaTitle}
+              className="mt-3 block w-full resize-none rounded-xl border border-white/80 bg-white/80 px-3.5 py-3 text-[0.92rem] font-light leading-relaxed text-graphite outline-none placeholder:text-graphite-faint focus:border-graphite/20"
+            />
+            <button
+              type="button"
+              aria-expanded={examplesOpen}
+              onClick={() => setExamplesOpen((open) => !open)}
+              className="mt-3 flex items-center gap-1.5 text-[0.78rem] text-graphite-soft"
+            >
+              <ChevronDown className={cn('size-3.5 transition-transform', !examplesOpen && '-rotate-90')} />
+              {past.ideaExamplesLabel}
+            </button>
+            {examplesOpen && (
+              <ul className="mt-1.5 space-y-1">
+                {past.ideaExamples.map((example) => (
+                  <li key={example}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIdea(example)
+                        setEdited(true)
+                        setState('idle')
+                      }}
+                      className="text-left text-[0.8rem] font-light leading-relaxed text-graphite-soft hover:text-graphite"
+                    >
+                      ・{example}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-[0.68rem] font-light leading-relaxed text-graphite-soft">{past.ideaPrivate}</p>
+          </div>
+        )}
+      </section>
 
       {withPhotos && (
       <div className="mt-3 flex flex-wrap gap-2">
@@ -300,5 +370,22 @@ export default function MemoryComposer({ visit, placeName, withPhotos = true }: 
         />
       )}
     </form>
+  )
+}
+
+function IdeaIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0 text-graphite-soft">
+      <circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M12 16.2v.4M9.6 10.2a2.4 2.4 0 1 1 3.7 2c-.7.5-1.3 1-1.3 1.9v.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function ChevronDown({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn('size-4 text-graphite-soft', className)}>
+      <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }

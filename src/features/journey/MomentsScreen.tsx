@@ -296,7 +296,7 @@ function MomentRow({ entry, locale, photos }: { entry: JourneyEntry; locale: Loc
   const memory = entry.memory
   const place = entry.place
   const name = entry.kind === 'visit' ? entry.place.name : (entry.place?.name ?? entry.label ?? '')
-  const written = Boolean(memory?.note?.trim() || memory?.mood)
+  const written = Boolean(memory?.note?.trim() || memory?.mood || memory?.idea?.trim())
   const hasPhotos = (memory?.memory_photos.length ?? 0) > 0
   const shared = memory?.visibility === 'public'
   const kind = proposalKindOf(memory?.proposal_kind)
@@ -312,11 +312,12 @@ function MomentRow({ entry, locale, photos }: { entry: JourneyEntry; locale: Loc
         await deletePastMemory(entry.memory)
         memoryRemoved(user.id, entry.memory.id)
       } else if (memory) {
-        // The visit stays. The words, the mood and the photos are what placed
-        // the pin, so all three go — a photo left behind would keep the pin.
+        // The visit stays. The words, the mood, the idea and the photos are
+        // what placed the pin, so they go — a photo left behind would keep the pin.
         const saved = await saveMemory(memory, { visitId: entry.visit.id, placeId: entry.visit.place_id }, {
           note: '',
           mood: null,
+          idea: '',
         })
         const left = [...memory.memory_photos]
         try {
@@ -358,6 +359,9 @@ function MomentRow({ entry, locale, photos }: { entry: JourneyEntry; locale: Loc
 
       {memory?.note?.trim() && (
         <p className="mt-3 whitespace-pre-wrap text-[0.95rem] font-light leading-relaxed text-graphite">{memory.note}</p>
+      )}
+      {memory?.idea?.trim() && (
+        <p className="mt-2 text-[0.84rem] font-light leading-relaxed text-graphite-soft">{memory.idea}</p>
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[0.78rem] text-graphite">
@@ -531,7 +535,7 @@ function matchesQuery(entry: JourneyEntry, query: string, label: string): boolea
   const q = query.trim().toLowerCase()
   if (!q) return true
   const place = entry.place
-  const blob = [place?.name, place?.nameLatin, place?.romanizedName, place?.locality, entry.kind === 'past' ? entry.label : '', entry.memory?.note, label]
+  const blob = [place?.name, place?.nameLatin, place?.romanizedName, place?.locality, entry.kind === 'past' ? entry.label : '', entry.memory?.note, entry.memory?.idea, label]
     .filter(Boolean)
     .join('\n')
     .toLowerCase()

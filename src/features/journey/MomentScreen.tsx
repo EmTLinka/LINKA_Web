@@ -177,7 +177,7 @@ function MomentPage({ entry }: { entry: JourneyEntry }) {
         </section>
       )}
 
-      {memory?.idea && (
+      {entry.kind === 'past' && memory?.idea && (
         <section className="mt-6 px-5">
           <p className="text-[0.84rem] font-light text-graphite">{cc.addPast.ideaTitle}</p>
           <p lang={HTML_LANG[locale]} className="mt-1.5 text-[0.9rem] font-light leading-relaxed text-graphite">{memory.idea}</p>

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 
+import TouchPointMark from '@/components/brand/TouchPointMark'
 import PaperButton from '@/components/ui/PaperButton'
 import { visitsChanged } from '@/data/journey'
 import { usePlaces } from '@/data/places'
 import { hasPassword } from '@/features/auth/api'
 import { useAuth } from '@/features/auth/useAuth'
-import type { HomeArrivalState } from '@/features/home/screens/HomeScreen'
 import MemoryComposer from '@/features/memories/MemoryComposer'
 import { isProfileComplete } from '@/features/onboarding/api'
 import { useProfileContext } from '@/features/onboarding/useProfileContext'
@@ -14,6 +14,7 @@ import { recordTouch, resolveTouchPoint, type RecordedTouch, type ResolvedTouchP
 import { PlacePageShell, PlaceSkeleton, PlaceView } from '@/features/places/components/PlacePage'
 import { useVisitContext } from '@/features/places/useVisitContext'
 import { pendingTouch } from '@/features/touch/pendingTouch'
+import { worldHref, worldPathOf } from '@/features/world/geo/regions'
 import { cn } from '@/lib/cn'
 import { useMessages } from '@/lib/i18n/useMessages'
 import { nextStepFor } from '@/routes/nextStep'
@@ -26,6 +27,9 @@ type Resolution =
 
 /** A settled resolution, tagged with the Touch Point and viewer it was made for. */
 type Resolved = { key: string; result: Resolution }
+
+/** Long enough to read the confirmation, short enough that My World still feels next. */
+const RECORDED_BEAT_MS = 1700
 
 type CheckIn =
   | { status: 'idle' }
@@ -63,6 +67,7 @@ export default function TouchScreen() {
   const [resolved, setResolved] = useState<Resolved | null>(null)
   const [checkIn, setCheckIn] = useState<CheckIn>({ status: 'idle' })
   const [exploring, setExploring] = useState(false)
+  const [recorded, setRecorded] = useState(false)
 
   const userId = user?.id ?? null
   const resolutionKey = `${publicId}|${userId ?? ''}`
@@ -112,7 +117,20 @@ export default function TouchScreen() {
   }, [isFound, isAccountReady, userId, publicId, record])
 
   const place = resolution.status === 'found' ? index?.byId.get(resolution.point.place_id) ?? null : null
+  const placeSlug = place?.slug ?? null
+  const placeLng = place?.lng
+  const placeLat = place?.lat
   const touch = checkIn.status === 'done' ? checkIn.touch : null
+
+  // The visit is already recorded. This beat says so, then opens that place
+  // on its own map — not the globe, which made the hand-off feel like a jump.
+  useEffect(() => {
+    if (!recorded || !placeSlug || placeLng == null || placeLat == null) return
+    const timer = window.setTimeout(() => {
+      navigate(worldHref(worldPathOf({ lng: placeLng, lat: placeLat }), placeSlug), { replace: true })
+    }, RECORDED_BEAT_MS)
+    return () => window.clearTimeout(timer)
+  }, [recorded, placeSlug, placeLng, placeLat, navigate])
   const visit = useVisitContext(place, index, touch && { placeId: touch.place_id, localDate: touch.local_date })
 
   // Signed in but the account is not finished (password, nickname): finish it,
@@ -167,6 +185,20 @@ export default function TouchScreen() {
   }
 
   const signedIn = Boolean(session)
+
+  if (recorded && place) {
+    return (
+      <PlacePageShell>
+        <div className="flex min-h-[calc(100dvh-env(safe-area-inset-top))] animate-[linka-fade-in_600ms_var(--ease-calm)_both] flex-col items-center justify-center px-8 pb-16 text-center motion-reduce:animate-none">
+          <TouchPointMark size="lg" className="text-graphite" />
+          <p role="status" className="mt-6 text-[1.15rem] font-light tracking-[0.04em] text-graphite">
+            {copy.touch.touchRecorded}
+          </p>
+          <p className="mt-3 text-[0.9rem] font-light text-graphite-soft">{place.name}</p>
+        </div>
+      </PlacePageShell>
+    )
+  }
 
   return (
     <PlacePageShell>
@@ -223,12 +255,8 @@ export default function TouchScreen() {
               visit={{ visitId: touch.visit_id, placeId: touch.place_id }}
               placeName={place.name}
             />
-            <PaperButton
-              onClick={() =>
-                navigate('/home', { replace: true, state: { arrivalPlaceId: touch.place_id } satisfies HomeArrivalState })
-              }
-            >
-              {copy.touch.seeWorld}
+            <PaperButton onClick={() => setRecorded(true)}>
+              {copy.touch.recordAndSee}
             </PaperButton>
           </>
         )}
