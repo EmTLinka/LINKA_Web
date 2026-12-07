@@ -2,6 +2,11 @@
     "$schema": "node_modules/wrangler/config-schema.json",
     "name": "linka-web",
     "compatibility_date": "2026-11-14",
+    "observability": {
+      "enabled": true,
+      "logs": { "enabled": true, "head_sampling_rate": 1 },
+      "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+    },
     "assets": {
       "directory": "./dist",
       "not_found_handling": "single-page-application"
