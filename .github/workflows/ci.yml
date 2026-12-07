@@ -9,12 +9,8 @@
 #   CLOUDFLARE_ACCOUNT_ID             デプロイ先アカウント
 #   VITE_SUPABASE_URL                 本番ビルドに埋め込む公開 URL
 #   VITE_SUPABASE_PUBLISHABLE_KEY     本番ビルドに埋め込む publishable key
-#   SUPABASE_ACCESS_TOKEN             開発用と本番の両方に届くアクセストークン
-#                                     （Database pooling configuration の Read が要る。IPv4 のプールを引くため）
-#   DEV_PROJECT_ID                    開発用プロジェクトの ref
-#   DEV_DB_PASSWORD                   開発用データベースのパスワード
-#   PRODUCTION_PROJECT_ID             本番プロジェクトの ref
-#   PRODUCTION_DB_PASSWORD            本番データベースのパスワード
+#   DEV_DB_URL                        開発用 Session pooler の接続文字列（ポート 5432）
+#   PRODUCTION_DB_URL                 本番 Session pooler の接続文字列（ポート 5432）
 name: CI
 
 on:
@@ -113,18 +109,14 @@ jobs:
 
       - name: Push migrations to the development database
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.DEV_DB_PASSWORD }}
-          SUPABASE_PROJECT_ID: ${{ secrets.DEV_PROJECT_ID }}
+          DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
         run: |
-          missing=0
-          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "Set repository secret SUPABASE_ACCESS_TOKEN."; missing=1; }
-          [ -n "$SUPABASE_DB_PASSWORD" ] || { echo "Set repository secret DEV_DB_PASSWORD."; missing=1; }
-          [ -n "$SUPABASE_PROJECT_ID" ] || { echo "Set repository secret DEV_PROJECT_ID."; missing=1; }
-          [ "$missing" -eq 0 ]
-          supabase link --project-ref "$SUPABASE_PROJECT_ID" --agent=no
-          # GitHub のランナーは IPv6 が無い。--remote に ref を渡すと、直接接続ではなく IPv4 のプールを使う。
-          supabase db push --yes --remote="$SUPABASE_PROJECT_ID" --skip-vault --agent=no
+          if [ -z "$DEV_DB_URL" ]; then
+            echo "Set repository secret DEV_DB_URL to the development Session pooler URI (port 5432)."
+            exit 1
+          fi
+          # Session pooler は IPv4。直接の db ホストは IPv6 だけで、GitHub のランナーからは届かない。
+          supabase db push --yes --remote="$DEV_DB_URL" --skip-vault --agent=no
 
   migrate-prod:
     name: Migrate production database
@@ -144,18 +136,14 @@ jobs:
 
       - name: Push migrations to the production database
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.PRODUCTION_DB_PASSWORD }}
-          SUPABASE_PROJECT_ID: ${{ secrets.PRODUCTION_PROJECT_ID }}
+          PRODUCTION_DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
         run: |
-          missing=0
-          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "Set repository secret SUPABASE_ACCESS_TOKEN."; missing=1; }
-          [ -n "$SUPABASE_DB_PASSWORD" ] || { echo "Set repository secret PRODUCTION_DB_PASSWORD."; missing=1; }
-          [ -n "$SUPABASE_PROJECT_ID" ] || { echo "Set repository secret PRODUCTION_PROJECT_ID."; missing=1; }
-          [ "$missing" -eq 0 ]
-          supabase link --project-ref "$SUPABASE_PROJECT_ID" --agent=no
-          # GitHub のランナーは IPv6 が無い。--remote に ref を渡すと、直接接続ではなく IPv4 のプールを使う。
-          supabase db push --yes --remote="$SUPABASE_PROJECT_ID" --skip-vault --agent=no
+          if [ -z "$PRODUCTION_DB_URL" ]; then
+            echo "Set repository secret PRODUCTION_DB_URL to the production Session pooler URI (port 5432)."
+            exit 1
+          fi
+          # Session pooler は IPv4。直接の db ホストは IPv6 だけで、GitHub のランナーからは届かない。
+          supabase db push --yes --remote="$PRODUCTION_DB_URL" --skip-vault --agent=no
 
   deploy:
     name: Deploy to Cloudflare production
