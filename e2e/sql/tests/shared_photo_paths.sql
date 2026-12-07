@@ -23,6 +23,9 @@ select t.ok(
 insert into storage.objects (bucket_id, name)
   select 'memory-photos', 'm/' || id || '/one.jpg'
   from memories where user_id = '11111111-1111-4111-8111-111111111111' and place_id = t.place('toki-no-mori');
+insert into storage.objects (bucket_id, name)
+  select 'memory-photos', 'm/' || id || '/two.jpg'
+  from memories where user_id = '11111111-1111-4111-8111-111111111111' and place_id = t.place('sado-kinzan');
 update memories set visibility = 'public' where place_id = t.place('toki-no-mori');
 select t.ok(
   (select visibility from memories where place_id = t.place('toki-no-mori')) = 'public',
@@ -49,8 +52,12 @@ select t.fails(
   'another account cannot attach a photograph to that memory'
 );
 select t.ok(
-  (select count(*) from storage.objects where name like 'm/%/one.jpg') = 0,
-  'another account cannot read that photograph'
+  (select count(*) from storage.objects where name like 'm/%/one.jpg') = 1,
+  'another account can read a photograph that was offered'
+);
+select t.ok(
+  (select count(*) from storage.objects where name like 'm/%/two.jpg') = 0,
+  'another account cannot read a private photograph'
 );
 reset role;
 

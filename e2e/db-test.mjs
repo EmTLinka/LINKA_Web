@@ -11,10 +11,12 @@
 // on top as one transaction, then runs e2e/sql/tests/<test>.sql, whose t.ok /
 // t.fails assertions print PASS / FAIL.
 //
-// Rollback: if supabase/migrations_pending holds a `<version>_<test>.down.sql`,
-// it is run afterwards (it must refuse while past journal entries exist, then
-// succeed), followed by e2e/sql/tests/<test>.down.sql. `--down <file>` names
-// one explicitly; `--no-down` skips it.
+// Rollback: if supabase/migrations_pending holds a `<version>_<test>.down.sql`
+// and no later file in supabase/migrations has shipped, it is run afterwards
+// (it must refuse while past journal entries exist, then succeed), followed by
+// e2e/sql/tests/<test>.down.sql. A down script describes the schema at its own
+// version, so it is skipped once a newer migration exists. `--down <file>`
+// names one explicitly; `--no-down` skips it.
 import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -41,11 +43,19 @@ function run(file, { single = true } = {}) {
 const failedIn = (result) => !result.ok || result.lines.some((l) => l.includes('FAIL') || l.includes('ERROR'))
 const print = (result) => result.lines.length && console.log(result.lines.map((l) => `  ${l}`).join('\n'))
 
-/** The down-migration paired with a test, if one is kept in migrations_pending. */
+/** The down-migration paired with a test, while that version is still the tip. */
 function downFor(test) {
   if (values['no-down']) return null
   if (values.down) return values.down
-  return readdirSync(PENDING).find((f) => f.endsWith(`_${test}.down.sql`)) ?? null
+  const file = readdirSync(PENDING).find((f) => f.endsWith(`_${test}.down.sql`))
+  if (!file) return null
+  const version = file.slice(0, 14)
+  const later = readdirSync(join(ROOT, 'supabase/migrations')).some((f) => f.endsWith('.sql') && f.slice(0, 14) > version)
+  if (later) {
+    console.log(`  skip down ${file}: a later migration is already in supabase/migrations`)
+    return null
+  }
+  return file
 }
 
 const tests = values.test
