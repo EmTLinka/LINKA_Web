@@ -10,6 +10,7 @@
 #   VITE_SUPABASE_URL                 本番ビルドに埋め込む公開 URL
 #   VITE_SUPABASE_PUBLISHABLE_KEY     本番ビルドに埋め込む publishable key
 #   SUPABASE_ACCESS_TOKEN             開発用と本番の両方に届くアクセストークン
+#                                     （Database pooling configuration の Read が要る。IPv4 のプールを引くため）
 #   DEV_PROJECT_ID                    開発用プロジェクトの ref
 #   DEV_DB_PASSWORD                   開発用データベースのパスワード
 #   PRODUCTION_PROJECT_ID             本番プロジェクトの ref
@@ -122,7 +123,8 @@ jobs:
           [ -n "$SUPABASE_PROJECT_ID" ] || { echo "Set repository secret DEV_PROJECT_ID."; missing=1; }
           [ "$missing" -eq 0 ]
           supabase link --project-ref "$SUPABASE_PROJECT_ID" --agent=no
-          supabase db push --yes --remote --skip-vault --agent=no
+          # GitHub のランナーは IPv6 が無い。--remote に ref を渡すと、直接接続ではなく IPv4 のプールを使う。
+          supabase db push --yes --remote="$SUPABASE_PROJECT_ID" --skip-vault --agent=no
 
   migrate-prod:
     name: Migrate production database
@@ -152,7 +154,8 @@ jobs:
           [ -n "$SUPABASE_PROJECT_ID" ] || { echo "Set repository secret PRODUCTION_PROJECT_ID."; missing=1; }
           [ "$missing" -eq 0 ]
           supabase link --project-ref "$SUPABASE_PROJECT_ID" --agent=no
-          supabase db push --yes --remote --skip-vault --agent=no
+          # GitHub のランナーは IPv6 が無い。--remote に ref を渡すと、直接接続ではなく IPv4 のプールを使う。
+          supabase db push --yes --remote="$SUPABASE_PROJECT_ID" --skip-vault --agent=no
 
   deploy:
     name: Deploy to Cloudflare production
