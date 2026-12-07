@@ -12,7 +12,7 @@
     "test:e2e": "node e2e/run.mjs",
     "perf": "node e2e/perf.mjs",
     "visual": "node e2e/visual.mjs",
-    "test:unit": "node --test e2e/unit/",
+    "test:unit": "node --test \"e2e/unit/*.test.mjs\"",
     "test:db": "node e2e/db-test.mjs"
   },
   "dependencies": {
