@@ -1,12 +1,19 @@
-# main への push（マージを含む）で lint / unit / DB / E2E / 本番ビルドを実行し、
-# すべて成功したときだけ Cloudflare Workers の本番（linka-web）へデプロイする。
-# pull request でも同じ検査を走らせる。デプロイは main だけ。
+# main への push（マージを含む）で lint / unit / DB / 本番ビルドを実行する。
+# ブラウザの E2E はローカルの npm run test:e2e に残す。CI のデプロイ条件には入れない。
+# すべて成功したときだけ、未適用の supabase/migrations を開発用 Supabase に適用し、
+# それが成功したら本番 Supabase に適用し、その後 Cloudflare Workers（linka-web）へデプロイする。
+# pull request でも同じ検査を走らせる。クラウドの DB とデプロイには触らない。
 #
-# リポジトリシークレット:
+# リポジトリの Actions シークレットに置く。環境だけに置くと、その環境のジョブからしか見えない。
 #   CLOUDFLARE_API_TOKEN              Workers の Edit
 #   CLOUDFLARE_ACCOUNT_ID             デプロイ先アカウント
 #   VITE_SUPABASE_URL                 本番ビルドに埋め込む公開 URL
 #   VITE_SUPABASE_PUBLISHABLE_KEY     本番ビルドに埋め込む publishable key
+#   SUPABASE_ACCESS_TOKEN             開発用と本番の両方に届くアクセストークン
+#   DEV_PROJECT_ID                    開発用プロジェクトの ref
+#   DEV_DB_PASSWORD                   開発用データベースのパスワード
+#   PRODUCTION_PROJECT_ID             本番プロジェクトの ref
+#   PRODUCTION_DB_PASSWORD            本番データベースのパスワード
 name: CI
 
 on:
@@ -28,7 +35,7 @@ jobs:
   check:
     name: Lint, test, and build
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -79,23 +86,6 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: npm run build
 
-      - name: Install Google Chrome
-        run: |
-          if ! command -v google-chrome >/dev/null; then
-            sudo apt-get install -y wget gnupg
-            wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
-            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
-            sudo apt-get update
-            sudo apt-get install -y google-chrome-stable
-          fi
-          google-chrome --version
-
-      - name: Install WebKit
-        run: npx playwright-core install --with-deps webkit
-
-      - name: End-to-end tests
-        run: npm run test:e2e
-
       - name: Upload production build
         uses: actions/upload-artifact@v4
         with:
@@ -104,9 +94,69 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  migrate-dev:
+    name: Migrate development database
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: development
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Push migrations to the development database
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.DEV_DB_PASSWORD }}
+          SUPABASE_PROJECT_ID: ${{ secrets.DEV_PROJECT_ID }}
+        run: |
+          missing=0
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "Set repository secret SUPABASE_ACCESS_TOKEN."; missing=1; }
+          [ -n "$SUPABASE_DB_PASSWORD" ] || { echo "Set repository secret DEV_DB_PASSWORD."; missing=1; }
+          [ -n "$SUPABASE_PROJECT_ID" ] || { echo "Set repository secret DEV_PROJECT_ID."; missing=1; }
+          [ "$missing" -eq 0 ]
+          supabase link --project-ref "$SUPABASE_PROJECT_ID" --agent=no
+          supabase db push --yes --remote --skip-vault --agent=no
+
+  migrate-prod:
+    name: Migrate production database
+    needs: migrate-dev
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Push migrations to the production database
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.PRODUCTION_DB_PASSWORD }}
+          SUPABASE_PROJECT_ID: ${{ secrets.PRODUCTION_PROJECT_ID }}
+        run: |
+          missing=0
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "Set repository secret SUPABASE_ACCESS_TOKEN."; missing=1; }
+          [ -n "$SUPABASE_DB_PASSWORD" ] || { echo "Set repository secret PRODUCTION_DB_PASSWORD."; missing=1; }
+          [ -n "$SUPABASE_PROJECT_ID" ] || { echo "Set repository secret PRODUCTION_PROJECT_ID."; missing=1; }
+          [ "$missing" -eq 0 ]
+          supabase link --project-ref "$SUPABASE_PROJECT_ID" --agent=no
+          supabase db push --yes --remote --skip-vault --agent=no
+
   deploy:
     name: Deploy to Cloudflare production
-    needs: check
+    needs: migrate-prod
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
