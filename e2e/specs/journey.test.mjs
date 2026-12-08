@@ -185,7 +185,7 @@ test('auth interruption: signed-out Touch → sign in → back to the Touch → 
   await saveMemory(guest.page)
   assert.equal(sql(`select visit_id || '|' || mood from memories where user_id = '${USERS.returning.id}'`), `${recorded.visit_id}|joyful`)
 
-  // Refresh, See it in My World, Back, Forward, Back: no new touch, visit or memory.
+  // Refresh, record and open My World, Back, Forward, Back: no new touch, visit or memory.
   const all = () => sql(`select (select count(*) from touch_events) || '/' || (select count(*) from visits) || '/' || (select count(*) from memories)`)
   const before = all()
   await guest.page.reload()
@@ -194,7 +194,8 @@ test('auth interruption: signed-out Touch → sign in → back to the Touch → 
   assert.equal(guest.touches.at(-1).visit_id, recorded.visit_id)
   assert.equal(guest.touches.at(-1).duplicate, true)
   assert.equal(await guest.page.getByRole('radio', { name: /Joyful/ }).getAttribute('aria-checked'), 'true')
-  await guest.page.getByRole('button', { name: 'See it in My World' }).click()
+  await guest.page.getByRole('button', { name: 'Record and see it in My World' }).click()
+  await guest.page.getByRole('status').getByText('Your NFC touch was recorded').waitFor()
   await guest.page.waitForURL(/\/home/)
   await guest.page.goBack()
   await guest.page.waitForLoadState('networkidle')
