@@ -77,6 +77,16 @@ export type CommunityAppMessages = {
     closedStates: Record<'declined' | 'duplicate' | 'withdrawn', string>
     area: string
   }
+  report: {
+    button: string
+    title: string
+    send: string
+    sending: string
+    sent: string
+    failed: string
+    close: string
+    reasons: Record<'spam' | 'abuse' | 'personal_info' | 'wrong_place', string>
+  }
   suggest: {
     title: string
     lead: string
@@ -273,6 +283,21 @@ const en: CommunityAppMessages = {
     share: 'Share',
     copied: 'Link copied',
     shareText: (name) => `${name} — on its way to LINKA`,
+  },
+  report: {
+    button: 'Report this',
+    title: 'Why are you reporting it?',
+    send: 'Send report',
+    sending: 'Sending…',
+    sent: 'Thank you. LINKA will look at it.',
+    failed: 'That did not go through. Please try again.',
+    close: 'Cancel',
+    reasons: {
+      spam: 'Spam or promotion',
+      abuse: 'Hurtful or inappropriate language',
+      personal_info: 'Personal information',
+      wrong_place: 'Wrong place, or it does not exist',
+    },
   },
   detail: {
     reason: 'Why this place',
@@ -505,6 +530,21 @@ const ja: CommunityAppMessages = {
     copied: 'リンクをコピーしました',
     shareText: (name) => `${name} ー LINKAになるまで`,
   },
+  report: {
+    button: '通報する',
+    title: 'どの理由に近いですか',
+    send: '通報を送る',
+    sending: '送信中…',
+    sent: '受け付けました。LINKAが確認します。',
+    failed: '送れませんでした。もう一度お試しください。',
+    close: 'やめる',
+    reasons: {
+      spam: 'スパム・宣伝',
+      abuse: '不適切な表現・誹謗中傷',
+      personal_info: '個人情報',
+      wrong_place: '場所の誤り・存在しない場所',
+    },
+  },
   detail: {
     reason: 'この場所をすすめる理由',
     photos: '写真',
@@ -735,6 +775,21 @@ const zhHans: CommunityAppMessages = {
     share: '分享',
     copied: '已复制链接',
     shareText: (name) => `${name} ——成为 LINKA 之前`,
+  },
+  report: {
+    button: '举报',
+    title: '最接近的理由是',
+    send: '提交举报',
+    sending: '发送中……',
+    sent: '已收到。LINKA 会查看。',
+    failed: '没有发送成功。请再试一次。',
+    close: '取消',
+    reasons: {
+      spam: '垃圾信息或广告',
+      abuse: '不当言辞或人身攻击',
+      personal_info: '个人信息',
+      wrong_place: '地点有误，或不存在',
+    },
   },
   detail: {
     reason: '推荐这里的理由',

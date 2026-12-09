@@ -232,7 +232,7 @@ export default function App() {
                 }
               />
               <Route
-                path="/admin/suggestions"
+                path="/admin/suggestions_management"
                 element={
                   <Suspense fallback={<div className="h-dvh bg-paper-lit" />}>
                     <AdminSuggestionsScreen />

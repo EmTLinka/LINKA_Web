@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import LoadingScreen from '@/components/ui/LoadingScreen'
 import { communityChanged } from '@/data/community'
 import {
@@ -17,11 +18,12 @@ import { pendingReturn } from '@/features/auth/pendingReturn'
 import { useAuth } from '@/features/auth/useAuth'
 import SadoSketch from '@/features/community/components/SadoSketch'
 import { isHttpsReferenceUrl } from '@/features/community/urlPolicy'
+import { fetchAdminReports, hideAndBanUser, type AdminReport, type ReportReason } from '@/features/moderation/api'
 import { useProfileContext } from '@/features/onboarding/useProfileContext'
 import { cn } from '@/lib/cn'
 import { useGoBack } from '@/hooks/useGoBack'
 
-const RETURN_PATH = '/admin/suggestions'
+const RETURN_PATH = '/admin/suggestions_management'
 
 const STATUS_JA: Record<string, string> = {
   submitted: '審査待ち',
@@ -33,10 +35,18 @@ const STATUS_JA: Record<string, string> = {
   declined: '見送り',
   duplicate: '重複',
   withdrawn: '取り下げ',
+  hidden: '非公開',
+}
+
+const REASON_JA: Record<ReportReason, string> = {
+  personal_info: '個人情報',
+  abuse: '不適切な表現・誹謗中傷',
+  spam: 'スパム・宣伝',
+  wrong_place: '場所の誤り・存在しない場所',
 }
 
 /**
- * /admin/suggestions — LINKA reviews suggestions, from the Suggest form and
+ * /admin/suggestions_management — LINKA reviews suggestions, from the Suggest form and
  * from journal memories alike. Opening one puts it in Community with the
  * area, reason and approximate point written here; the proposer's own
  * address, coordinates and words stay private. Photos are approved one by
@@ -65,15 +75,20 @@ export default function AdminSuggestionsScreen() {
 function Review({ userId }: { userId: string }) {
   const goBack = useGoBack('/community')
   const [rows, setRows] = useState<AdminSuggestion[] | null>(null)
+  const [reports, setReports] = useState<AdminReport[]>([])
   const [photoUrls, setPhotoUrls] = useState<Map<string, string>>(new Map())
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<'waiting' | 'open' | 'closed' | 'withdrawn'>('waiting')
+  const [tab, setTab] = useState<'waiting' | 'open' | 'closed' | 'withdrawn' | 'hidden'>('waiting')
+  const [banId, setBanId] = useState<string | null>(null)
+  const [banning, setBanning] = useState(false)
+  const [banError, setBanError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
       const list = await fetchAdminSuggestions()
       setRows(list)
       setPhotoUrls(await privatePhotoUrls(list.flatMap((row) => row.photos.map((photo) => photo.storage_path))))
+      setReports(await fetchAdminReports().catch(() => []))
       setError(null)
     } catch {
       setError('読み込めませんでした。もう一度開いてください。')
@@ -89,13 +104,31 @@ function Review({ userId }: { userId: string }) {
     closed: rows?.filter((row) => ['published', 'declined', 'duplicate'].includes(row.status)) ?? [],
     // Taken back by their proposers: kept apart, nothing to do.
     withdrawn: rows?.filter((row) => row.status === 'withdrawn') ?? [],
+    hidden: rows?.filter((row) => row.status === 'hidden') ?? [],
   }
   const tabs = [
     ['waiting', '審査待ち'],
     ['open', '公開中'],
     ['closed', '終了'],
     ['withdrawn', '取り下げ'],
+    ['hidden', '非公開'],
   ] as const
+
+  async function confirmBan() {
+    if (!banId) return
+    setBanning(true)
+    setBanError(null)
+    try {
+      await hideAndBanUser(banId)
+      setBanId(null)
+      communityChanged()
+      await load()
+    } catch (error) {
+      setBanError(messageOf(error))
+    } finally {
+      setBanning(false)
+    }
+  }
 
   return (
     <main className="min-h-dvh bg-paper-lit px-5 pb-24 pt-8 text-graphite">
@@ -105,6 +138,25 @@ function Review({ userId }: { userId: string }) {
         <p className="mt-2 text-[0.78rem] leading-relaxed text-graphite-soft">
           公開を選んだ提案は、送られた時点でコミュニティに載っています（公開中）。ここでは段階を進めたり、紹介文を直したりします。公開の提案の写真もすぐに載ります。問題のある写真は「非公開」で取り下げてください。審査待ちは「LINKAだけに送る」を選んだ提案です。自分の提案は審査できません。
         </p>
+
+        {reports.length > 0 && (
+          <section className="mt-6">
+            <h2 className="text-[0.66rem] tracking-[0.16em] text-graphite-soft">通報（優先度順）</h2>
+            <ul className="mt-2 space-y-2">
+              {reports.map((report) => (
+                <li key={`${report.target_kind}-${report.target_id}`} className="flex items-start justify-between gap-3 rounded-xl bg-white/80 px-4 py-3 ring-1 ring-graphite/10">
+                  <div className="min-w-0">
+                    <p className="text-[0.72rem] text-[#8a3a26]">{REASON_JA[report.top_reason] ?? report.top_reason} · {report.report_count}件</p>
+                    <p className="mt-0.5 truncate text-[0.84rem]">{report.label}</p>
+                  </div>
+                  <button type="button" onClick={() => { setBanError(null); setBanId(report.user_id) }} className="shrink-0 min-h-10 text-[0.72rem] text-[#a0442c] underline underline-offset-4">
+                    凍結
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <div role="tablist" className="mt-6 flex flex-wrap gap-2">
           {tabs.map(([key, label]) => (
@@ -127,10 +179,22 @@ function Review({ userId }: { userId: string }) {
 
         <ul className="mt-6 space-y-5">
           {groups[tab].map((row) => (
-            <SuggestionCard key={row.id} row={row} own={row.user_id === userId} photoUrls={photoUrls} onChanged={() => void load()} />
+            <SuggestionCard key={row.id} row={row} own={row.user_id === userId} photoUrls={photoUrls} onChanged={() => void load()} onBan={() => { setBanError(null); setBanId(row.user_id) }} />
           ))}
         </ul>
+        {banError && <p role="alert" className="mt-4 text-[0.78rem] text-[#a0442c]">{banError}</p>}
       </div>
+      {banId && (
+        <ConfirmDialog
+          message="この利用者の提案・口コミ・画像をすべて非公開にし、新しい投稿もできなくします。元には戻せません。"
+          confirmLabel="非公開にして凍結"
+          busyLabel="処理中…"
+          cancelLabel="やめる"
+          busy={banning}
+          onConfirm={() => void confirmBan()}
+          onCancel={() => { if (!banning) setBanId(null) }}
+        />
+      )}
     </main>
   )
 }
@@ -149,7 +213,7 @@ function approximate(value: number) {
   return Math.round(value * 100) / 100
 }
 
-function SuggestionCard({ row, own, photoUrls, onChanged }: { row: AdminSuggestion; own: boolean; photoUrls: Map<string, string>; onChanged: () => void }) {
+function SuggestionCard({ row, own, photoUrls, onChanged, onBan }: { row: AdminSuggestion; own: boolean; photoUrls: Map<string, string>; onChanged: () => void; onBan: () => void }) {
   const exact = row.latitude !== null && row.longitude !== null ? { lat: row.latitude, lng: row.longitude } : null
   const publicPoint = row.public_latitude !== null && row.public_longitude !== null ? { lat: row.public_latitude, lng: row.public_longitude } : null
   const [area, setArea] = useState(row.public_area ?? townOf(row.address))
@@ -193,7 +257,7 @@ function SuggestionCard({ row, own, photoUrls, onChanged }: { row: AdminSuggesti
     }
   }
 
-  const closed = ['published', 'declined', 'duplicate', 'withdrawn'].includes(row.status)
+  const closed = ['published', 'declined', 'duplicate', 'withdrawn', 'hidden'].includes(row.status)
 
   return (
     <li className="rounded-2xl bg-white/80 p-4 ring-1 ring-graphite/10">
@@ -315,6 +379,12 @@ function SuggestionCard({ row, own, photoUrls, onChanged }: { row: AdminSuggesti
         )
       )}
 
+      {!own && (
+        <button type="button" onClick={onBan} className="mt-4 min-h-10 text-[0.72rem] text-[#a0442c] underline underline-offset-4">
+          この利用者を非公開にして凍結
+        </button>
+      )}
+
       {problem && <p role="alert" className="mt-3 text-[0.74rem] text-[#a0442c]">{problem}</p>}
     </li>
   )
@@ -326,5 +396,8 @@ function messageOf(error: unknown): string {
   const message = (error as { message?: string } | null)?.message ?? ''
   if (message.includes('own_suggestion')) return '自分の提案は審査できません。'
   if (message.includes('not_admin')) return '管理者アカウントではありません。'
+  if (message.includes('cannot_ban_self')) return '自分のアカウントは凍結できません。'
+  if (message.includes('cannot_ban_admin')) return '管理者アカウントは凍結できません。'
+  if (message.includes('not_found')) return 'その利用者は見つかりません。'
   return '保存できませんでした。もう一度お試しください。'
 }

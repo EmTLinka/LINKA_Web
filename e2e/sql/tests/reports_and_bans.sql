@@ -1,0 +1,120 @@
+-- Reports are a chosen reason, and that reason orders the queue.
+-- hide_and_ban_user takes one account's suggestions, reviews and photos
+-- out of public view and stops it posting.
+
+select t.as_user('11111111-1111-4111-8111-111111111111');
+set role authenticated;
+insert into place_suggestions (name, address, reason, locale, share_now)
+  values ('静かな入江', '佐渡', 'Evening water, no road to it.', 'ja', true);
+insert into place_reviews (place_id, body)
+  values (t.place('shukunegi'), 'A short note about the harbour.');
+insert into memories (kind, place_id, note, mood, remembered_on, date_precision, visibility)
+  values ('past', t.place('shukunegi'), 'A walk.', 'moved', '2019-08-12', 'day', 'public');
+reset role;
+
+insert into t.kv select 'cove', id::text from place_suggestions where name = '静かな入江';
+insert into t.kv select 'note', id::text from place_reviews where body = 'A short note about the harbour.';
+insert into t.kv select 'memory', id::text from memories where note = 'A walk.';
+
+select t.as_user('11111111-1111-4111-8111-111111111111');
+set role authenticated;
+insert into place_suggestion_photos (suggestion_id, storage_path, width, height, position)
+  values (
+    (select v::uuid from t.kv where k = 'cove'),
+    '11111111-1111-4111-8111-111111111111/' || (select v from t.kv where k = 'cove') || '/a.jpg',
+    800, 600, 0
+  );
+insert into memory_photos (memory_id, storage_path, width, height, position)
+  values (
+    (select v::uuid from t.kv where k = 'memory'),
+    'm/' || (select v from t.kv where k = 'memory') || '/a.jpg',
+    800, 600, 0
+  );
+reset role;
+update place_suggestion_photos
+  set review_status = 'approved', public_path = 'suggestions/' || (select v from t.kv where k = 'cove') || '/a.jpg'
+  where suggestion_id = (select v::uuid from t.kv where k = 'cove');
+
+select t.as_user('11111111-1111-4111-8111-111111111111');
+set role authenticated;
+select t.fails_with(
+  $$select report_content('suggestion', (select v::uuid from t.kv where k = 'cove'), 'spam')$$,
+  '42501', 'own_content', 'the author cannot report their own suggestion'
+);
+reset role;
+
+select t.as_user('22222222-2222-4222-8222-222222222222');
+set role authenticated;
+select t.fails_with(
+  $$select report_content('suggestion', (select v::uuid from t.kv where k = 'cove'), 'nope')$$,
+  '22023', 'bad_report', 'a report reason has to be one of the four'
+);
+select report_content('suggestion', (select v::uuid from t.kv where k = 'cove'), 'wrong_place');
+select report_content('review', (select v::uuid from t.kv where k = 'note'), 'personal_info');
+select t.ok(
+  (select reason = 'personal_info' from content_reports where target_kind = 'review'),
+  'a review can be reported for personal information'
+);
+select report_content('suggestion', (select v::uuid from t.kv where k = 'cove'), 'spam');
+select t.ok(
+  (select count(*) = 1 and reason = 'spam' from content_reports where target_kind = 'suggestion'),
+  'reporting again replaces the reason; it does not add a second row'
+);
+reset role;
+
+update public.profiles set role = 'admin' where id = '33333333-3333-4333-8333-333333333333';
+update public.profiles set role = 'admin' where id = '22222222-2222-4222-8222-222222222222';
+select t.as_user('33333333-3333-4333-8333-333333333333');
+set role authenticated;
+select t.ok(
+  (select target_kind = 'review' and top_reason = 'personal_info' and priority = 1
+   from admin_reports() limit 1),
+  'personal information is ahead of a wrong place'
+);
+select t.fails_with(
+  $$select hide_and_ban_user('33333333-3333-4333-8333-333333333333')$$,
+  '42501', 'cannot_ban_self', 'an admin cannot freeze their own account'
+);
+select t.fails_with(
+  $$select hide_and_ban_user('22222222-2222-4222-8222-222222222222')$$,
+  '42501', 'cannot_ban_admin', 'an admin account cannot be frozen'
+);
+select hide_and_ban_user('11111111-1111-4111-8111-111111111111');
+reset role;
+update public.profiles set role = 'user' where id = '22222222-2222-4222-8222-222222222222';
+
+select t.ok((select banned_at is not null from profiles where id = '11111111-1111-4111-8111-111111111111'), 'the account is frozen');
+select t.ok((select status = 'hidden' from place_suggestions where name = '静かな入江'), 'the suggestion is hidden');
+select t.ok((select status = 'hidden' from place_reviews where body = 'A short note about the harbour.'), 'the review is hidden');
+select t.ok(
+  (select status = 'hidden' and public_path is null from place_suggestion_photos where suggestion_id = (select v::uuid from t.kv where k = 'cove')),
+  'the suggestion photo is hidden and no longer linked'
+);
+select t.ok(
+  (select status = 'hidden' from memory_photos where memory_id = (select v::uuid from t.kv where k = 'memory')),
+  'the memory photo is hidden'
+);
+select t.ok(
+  (select count(*) = 0 from community_suggestions() where name = '静かな入江'),
+  'Community no longer lists the hidden suggestion'
+);
+select t.ok(
+  (select count(*) = 0 from shared_memory_photos(t.place('shukunegi')) where memory_id = (select v::uuid from t.kv where k = 'memory')),
+  'the place no longer shows the hidden photograph'
+);
+
+select t.as_user('11111111-1111-4111-8111-111111111111');
+set role authenticated;
+select t.fails_with(
+  $$insert into place_suggestions (name, address, reason) values ('Another', 'Sado', 'Still writing.')$$,
+  '42501', 'account_banned', 'a frozen account cannot suggest again'
+);
+reset role;
+
+select t.as_user('22222222-2222-4222-8222-222222222222');
+set role authenticated;
+select t.fails_with(
+  $$select hide_and_ban_user('33333333-3333-4333-8333-333333333333')$$,
+  '42501', 'not_admin', 'a reader cannot freeze an account'
+);
+reset role;

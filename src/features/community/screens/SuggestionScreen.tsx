@@ -11,6 +11,7 @@ import { addSuggestionPhoto, communityMediaUrl, isPublicStatus, withdrawSuggesti
 import { CommunityPicture, ShareButton, StageProgress, SupportAction } from '@/features/community/components/CommunityCard'
 import CommunityFrame from '@/features/community/components/CommunityFrame'
 import PhotoViewer from '@/features/memories/PhotoViewer'
+import ReportButton from '@/features/moderation/ReportButton'
 import Translatable from '@/features/translate/Translatable'
 import { cn } from '@/lib/cn'
 import { STAGES, stageOf, type Stage } from '@/lib/i18n/communityMessages'
@@ -56,7 +57,7 @@ export default function SuggestionScreen() {
           <div className="mt-6 h-6 w-48 rounded bg-graphite/[0.07]" />
         </div>
       )}
-      {publicRow && <PublicSuggestion suggestion={publicRow} own={ownRow} />}
+      {publicRow && <PublicSuggestion suggestion={publicRow} own={ownRow} canReport={Boolean(session) && mine.data === null} />}
       {privateOnly && <PrivateSuggestion suggestion={ownRow} />}
       {detail.data === null && !ownRow && (!session || mine.data !== undefined) && (
         <div className="px-5 pt-14">
@@ -71,7 +72,7 @@ export default function SuggestionScreen() {
   )
 }
 
-function PublicSuggestion({ suggestion: s, own }: { suggestion: PublicSuggestionDetail; own: MySuggestionRow | null }) {
+function PublicSuggestion({ suggestion: s, own, canReport }: { suggestion: PublicSuggestionDetail; own: MySuggestionRow | null; canReport: boolean }) {
   const cc = useCommunityMessages()
   const { locale } = useLocale()
   const supports = useMySupports()
@@ -162,6 +163,8 @@ function PublicSuggestion({ suggestion: s, own }: { suggestion: PublicSuggestion
           </Link>
         </div>
       )}
+
+      {canReport && <ReportButton kind="suggestion" id={s.id} />}
 
       {viewing && <PhotoViewer src={communityMediaUrl(viewing)} alt={s.name} width={1200} height={900} onClose={() => setViewing(null)} />}
     </article>
