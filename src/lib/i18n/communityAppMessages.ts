@@ -112,6 +112,7 @@ export type CommunityAppMessages = {
     nickname: (name: string) => string
     anonymous: string
     required: string
+    urlInReason: string
     invalidLink: string
     submit: string
     submitting: string
@@ -326,7 +327,7 @@ const en: CommunityAppMessages = {
     fromPhotoOffIsland: 'This photo seems to be from outside Sado, so no mark was made. You can tap the map yourself.',
     fromPhotoNothing: 'No location could be read from this photo. You can tap the map yourself.',
     reasonLabel: 'Why should people go?',
-    reasonHelp: 'A few honest lines are enough.',
+    reasonHelp: 'A few honest lines are enough. Put any link in the link field.',
     reasonPlaceholder: 'What makes it special, what to see, the best time to go…',
     linkLabel: 'A link about it',
     photosLabel: 'Your photos',
@@ -342,7 +343,8 @@ const en: CommunityAppMessages = {
     nickname: (name) => `My nickname · ${name}`,
     anonymous: 'Anonymous · “a traveller”',
     required: 'Please fill this in.',
-    invalidLink: 'That does not look like a web address.',
+    urlInReason: 'That text has a web address. Put the link in the link field.',
+    invalidLink: 'Use a link that starts with https://.',
     submit: 'Send to LINKA',
     submitting: 'Sending…',
     uploading: (done, of) => `Sending photos · ${done} of ${of}`,
@@ -556,7 +558,7 @@ const ja: CommunityAppMessages = {
     fromPhotoOffIsland: '佐渡の外で撮った写真のようなので、印はつけていません。地図をタップして自分でつけられます。',
     fromPhotoNothing: 'この写真からは場所を読み取れませんでした。地図をタップして自分で印をつけられます。',
     reasonLabel: 'なぜ行ってほしいですか',
-    reasonHelp: '正直な言葉で、数行あれば十分です。',
+    reasonHelp: '正直な言葉で、数行あれば十分です。リンクは下の欄へ。',
     reasonPlaceholder: '特別なところ、見てほしいもの、おすすめの季節…',
     linkLabel: '参考になるリンク',
     photosLabel: 'あなたの写真',
@@ -572,7 +574,8 @@ const ja: CommunityAppMessages = {
     nickname: (name) => `ニックネーム · ${name}`,
     anonymous: '匿名 ·「ひとりの旅人」',
     required: '入力してください。',
-    invalidLink: 'URLの形式ではないようです。',
+    urlInReason: '本文にURLが含まれています。リンク欄に書いてください。',
+    invalidLink: 'https:// で始まるリンクにしてください。',
     submit: 'LINKAに送る',
     submitting: '送信中…',
     uploading: (done, of) => `写真を送信中 · ${done} / ${of}`,
@@ -782,7 +785,7 @@ const zhHans: CommunityAppMessages = {
     fromPhotoOffIsland: '这张照片似乎是在佐渡以外拍的，所以没有做标记。你可以自己点地图标记。',
     fromPhotoNothing: '无法从这张照片读取位置。你可以自己点地图标记。',
     reasonLabel: '为什么值得一去',
-    reasonHelp: '写几句真心话就好。',
+    reasonHelp: '写几句真心话就好。网址请写在下面的链接栏。',
     reasonPlaceholder: '特别之处、值得看的东西、最好的季节……',
     linkLabel: '相关链接',
     photosLabel: '你的照片',
@@ -798,7 +801,8 @@ const zhHans: CommunityAppMessages = {
     nickname: (name) => `我的昵称 · ${name}`,
     anonymous: '匿名 ·「一位旅行者」',
     required: '请填写。',
-    invalidLink: '这看起来不像网址。',
+    urlInReason: '正文里有网址。请把它写到链接栏。',
+    invalidLink: '请使用以 https:// 开头的链接。',
     submit: '发送给 LINKA',
     submitting: '发送中……',
     uploading: (done, of) => `正在发送照片 · ${done} / ${of}`,

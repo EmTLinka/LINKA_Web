@@ -16,6 +16,7 @@ import {
 import { pendingReturn } from '@/features/auth/pendingReturn'
 import { useAuth } from '@/features/auth/useAuth'
 import SadoSketch from '@/features/community/components/SadoSketch'
+import { isHttpsReferenceUrl } from '@/features/community/urlPolicy'
 import { useProfileContext } from '@/features/onboarding/useProfileContext'
 import { cn } from '@/lib/cn'
 import { useGoBack } from '@/hooks/useGoBack'
@@ -220,7 +221,11 @@ function SuggestionCard({ row, own, photoUrls, onChanged }: { row: AdminSuggesti
           <div>
             <dt className="text-[0.62rem] tracking-[0.14em] text-graphite-faint">リンク</dt>
             <dd className="break-all">
-              <a href={row.reference_url} target="_blank" rel="noreferrer noopener" className="underline underline-offset-4">{row.reference_url}</a>
+              {isHttpsReferenceUrl(row.reference_url) ? (
+                <a href={row.reference_url.trim()} target="_blank" rel="noreferrer noopener" className="underline underline-offset-4">{row.reference_url.trim()}</a>
+              ) : (
+                row.reference_url
+              )}
             </dd>
           </div>
         )}
