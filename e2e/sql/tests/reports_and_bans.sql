@@ -103,6 +103,30 @@ select t.ok(
   'the place no longer shows the hidden photograph'
 );
 
+select t.as_user('33333333-3333-4333-8333-333333333333');
+set role authenticated;
+select t.ok(
+  (select count(*) = 1 from admin_reports() where target_id = (select v::uuid from t.kv where k = 'cove')),
+  'a report stays in the queue while the account is frozen'
+);
+select restore_hidden_user('11111111-1111-4111-8111-111111111111');
+reset role;
+select t.ok((select status = 'open' from place_suggestions where name = '静かな入江'), 'the suggestion returns to the stage it had');
+select t.ok((select status = 'visible' from place_reviews where body = 'A short note about the harbour.'), 'the review is visible again');
+select t.ok(
+  (select status = 'visible' and public_path is null from place_suggestion_photos where suggestion_id = (select v::uuid from t.kv where k = 'cove')),
+  'the photo is visible again; its public link stays empty without a stored copy'
+);
+select t.ok(
+  (select status = 'visible' from memory_photos where memory_id = (select v::uuid from t.kv where k = 'memory')),
+  'the memory photo is visible again'
+);
+select t.ok(
+  (select count(*) = 1 from community_suggestions() where name = '静かな入江'),
+  'Community lists the suggestion again'
+);
+select t.ok((select banned_at is not null from profiles where id = '11111111-1111-4111-8111-111111111111'), 'restoring content does not lift the freeze');
+
 select t.as_user('11111111-1111-4111-8111-111111111111');
 set role authenticated;
 select t.fails_with(
@@ -111,10 +135,30 @@ select t.fails_with(
 );
 reset role;
 
+select t.as_user('33333333-3333-4333-8333-333333333333');
+set role authenticated;
+select lift_user_ban('11111111-1111-4111-8111-111111111111');
+reset role;
+select t.ok((select banned_at is null from profiles where id = '11111111-1111-4111-8111-111111111111'), 'the freeze is lifted');
+
+select t.as_user('11111111-1111-4111-8111-111111111111');
+set role authenticated;
+insert into place_suggestions (name, address, reason) values ('Another', 'Sado', 'Still writing.');
+reset role;
+select t.ok((select count(*) = 1 from place_suggestions where name = 'Another'), 'a lifted account can suggest again');
+
 select t.as_user('22222222-2222-4222-8222-222222222222');
 set role authenticated;
 select t.fails_with(
   $$select hide_and_ban_user('33333333-3333-4333-8333-333333333333')$$,
   '42501', 'not_admin', 'a reader cannot freeze an account'
+);
+select t.fails_with(
+  $$select restore_hidden_user('11111111-1111-4111-8111-111111111111')$$,
+  '42501', 'not_admin', 'a reader cannot restore hidden content'
+);
+select t.fails_with(
+  $$select lift_user_ban('11111111-1111-4111-8111-111111111111')$$,
+  '42501', 'not_admin', 'a reader cannot lift a freeze'
 );
 reset role;

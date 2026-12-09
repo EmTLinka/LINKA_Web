@@ -33,3 +33,15 @@ export async function hideAndBanUser(userId: string): Promise<void> {
   const { error } = await (await getSupabase()).rpc('hide_and_ban_user', { p_user_id: userId })
   if (error) throw error
 }
+
+/** Put this account's hidden suggestions, reviews and photographs back. The freeze stays. */
+export async function restoreHiddenUser(userId: string): Promise<void> {
+  const { error } = await (await getSupabase()).rpc('restore_hidden_user', { p_user_id: userId })
+  if (error) throw error
+}
+
+/** Let this account post again. Hidden rows stay hidden. */
+export async function liftUserBan(userId: string): Promise<void> {
+  const { error } = await (await getSupabase()).rpc('lift_user_ban', { p_user_id: userId })
+  if (error) throw error
+}

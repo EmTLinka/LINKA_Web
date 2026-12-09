@@ -1272,6 +1272,19 @@ export type Database = {
           suggestions: number
         }[]
       }
+      lift_user_ban: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      restore_hidden_user: {
+        Args: { p_user_id: string }
+        Returns: {
+          memory_photos: number
+          reviews: number
+          suggestion_photos: number
+          suggestions: number
+        }[]
+      }
       report_content: {
         Args: { p_id: string; p_kind: string; p_reason: string }
         Returns: undefined
@@ -1304,6 +1317,7 @@ export type Database = {
           locale: string | null
           longitude: number | null
           name: string
+          banned_at: string | null
           opened_at: string | null
           photos: Json
           proposer_name: string | null
