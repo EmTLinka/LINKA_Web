@@ -283,7 +283,7 @@ select t.ok(not has_function_privilege('authenticated', 'community_rate_limit()'
 
 -- ═══ B8. Rate limits (server-side) ═════════════════════════════════════════
 select t.ok((select string_agg(action || ' ' || max_count || '/' || window_length, ', ' order by action, window_length) from community_rate_limits)
-  = 'suggestion_photo 20/1 day, suggestion_submit 3/01:00:00, suggestion_submit 10/1 day, suggestion_support 30/01:00:00, suggestion_support 60/1 day', 'B8 default limits');
+  = 'suggestion_photo 20/1 day, suggestion_submit 3/01:00:00, suggestion_submit 10/1 day, suggestion_submit 30/30 days, suggestion_support 30/01:00:00, suggestion_support 60/1 day', 'B8 default limits');
 
 -- Submissions: walker submitted 2 this hour (B1); a 3rd passes, a 4th is refused.
 select t.as_user('11111111-1111-4111-8111-111111111111');

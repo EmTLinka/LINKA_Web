@@ -1,6 +1,7 @@
 -- Tests for 20261209100000_suggestion_url_policy.sql.
 
 reset role;
+select t.ok(not (select prosecdef from pg_proc where oid = 'public.place_suggestion_url_policy()'::regprocedure), 'the url policy trigger runs as the writer');
 select t.ok(not public.suggestion_reason_has_url('Honest words about the harbour.'), 'plain reason is allowed');
 select t.ok(not public.suggestion_reason_has_url('the word https on its own'), 'https without a scheme is prose');
 select t.ok(not public.suggestion_reason_has_url('orbit.ly is a longer name'), 'a longer name is not the shortener bit.ly');
