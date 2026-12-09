@@ -26,6 +26,12 @@ insert into place_suggestion_photos (suggestion_id, storage_path, width, height,
     '11111111-1111-4111-8111-111111111111/' || (select v from t.kv where k = 'cove') || '/a.jpg',
     800, 600, 0
   );
+insert into place_suggestion_photos (suggestion_id, storage_path, width, height, position)
+  values (
+    (select v::uuid from t.kv where k = 'cove'),
+    '11111111-1111-4111-8111-111111111111/' || (select v from t.kv where k = 'cove') || '/rejected.jpg',
+    800, 600, 1
+  );
 insert into memory_photos (memory_id, storage_path, width, height, position)
   values (
     (select v::uuid from t.kv where k = 'memory'),
@@ -33,9 +39,21 @@ insert into memory_photos (memory_id, storage_path, width, height, position)
     800, 600, 0
   );
 reset role;
+insert into t.kv select 'cove_photo', id::text from place_suggestion_photos
+  where storage_path = '11111111-1111-4111-8111-111111111111/' || (select v from t.kv where k = 'cove') || '/a.jpg';
+insert into t.kv select 'rejected_photo', id::text from place_suggestion_photos
+  where storage_path = '11111111-1111-4111-8111-111111111111/' || (select v from t.kv where k = 'cove') || '/rejected.jpg';
 update place_suggestion_photos
   set review_status = 'approved', public_path = 'suggestions/' || (select v from t.kv where k = 'cove') || '/a.jpg'
-  where suggestion_id = (select v::uuid from t.kv where k = 'cove');
+  where id = (select v::uuid from t.kv where k = 'cove_photo');
+update place_suggestion_photos
+  set review_status = 'rejected'
+  where id = (select v::uuid from t.kv where k = 'rejected_photo');
+insert into storage.objects (bucket_id, name)
+values (
+  'community-media',
+  'suggestions/' || (select v from t.kv where k = 'cove') || '/' || (select v from t.kv where k = 'rejected_photo') || '.jpg'
+);
 
 select t.as_user('11111111-1111-4111-8111-111111111111');
 set role authenticated;
@@ -93,7 +111,7 @@ select t.ok((select banned_at is not null from profiles where id = '11111111-111
 select t.ok((select status = 'hidden' from place_suggestions where name = '静かな入江'), 'the suggestion is hidden');
 select t.ok((select status = 'hidden' from place_reviews where body = 'A short note about the harbour.'), 'the review is hidden');
 select t.ok(
-  (select status = 'hidden' and public_path is null from place_suggestion_photos where suggestion_id = (select v::uuid from t.kv where k = 'cove')),
+  (select status = 'hidden' and public_path is null from place_suggestion_photos where id = (select v::uuid from t.kv where k = 'cove_photo')),
   'the suggestion photo is hidden and no longer linked'
 );
 select t.ok(
@@ -134,6 +152,7 @@ select t.fails_with(
   '42501', 'account_banned', 'a frozen account cannot publish a memory'
 );
 reset role;
+update place_suggestion_photos set status = 'visible' where id = (select v::uuid from t.kv where k = 'rejected_photo');
 
 select t.as_user('33333333-3333-4333-8333-333333333333');
 set role authenticated;
@@ -142,8 +161,12 @@ reset role;
 select t.ok((select status = 'open' from place_suggestions where name = '静かな入江'), 'the suggestion returns to the stage it had');
 select t.ok((select status = 'visible' from place_reviews where body = 'A short note about the harbour.'), 'the review is visible again');
 select t.ok(
-  (select status = 'visible' and public_path is null from place_suggestion_photos where suggestion_id = (select v::uuid from t.kv where k = 'cove')),
-  'the photo is visible again; its public link stays empty without a stored copy'
+  (select status = 'visible' and review_status = 'approved' and public_path is null from place_suggestion_photos where id = (select v::uuid from t.kv where k = 'cove_photo')),
+  'the hidden photo is visible again; its review stays approved and the link stays empty without a stored copy'
+);
+select t.ok(
+  (select status = 'visible' and review_status = 'rejected' and public_path is null from place_suggestion_photos where id = (select v::uuid from t.kv where k = 'rejected_photo')),
+  'a rejected photo that was not hidden stays rejected'
 );
 select t.ok(
   (select status = 'visible' from memory_photos where memory_id = (select v::uuid from t.kv where k = 'memory')),
