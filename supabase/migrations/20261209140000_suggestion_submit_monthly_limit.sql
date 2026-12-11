@@ -1,4 +1,4 @@
--- Alongside the hourly and daily caps from 20261207100000: thirty
+-- Alongside the hourly and daily caps from 20261207100000: ninety
 -- suggestions in thirty days. Staff can change it without a migration:
 --   update public.community_rate_limits set max_count = 20
 --   where action = 'suggestion_submit' and window_length = '30 days';
