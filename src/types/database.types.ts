@@ -1250,6 +1250,45 @@ export type Database = {
         Args: { p_approve: boolean; p_photo_id: string; p_public_path?: string }
         Returns: undefined
       }
+      admin_reports: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          label: string
+          latest_at: string
+          priority: number
+          report_count: number
+          target_id: string
+          target_kind: string
+          top_reason: string
+          user_id: string
+        }[]
+      }
+      hide_and_ban_user: {
+        Args: { p_user_id: string }
+        Returns: {
+          memory_photos: number
+          reviews: number
+          suggestion_photos: number
+          suggestions: number
+        }[]
+      }
+      lift_user_ban: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      restore_hidden_user: {
+        Args: { p_user_id: string }
+        Returns: {
+          memory_photos: number
+          reviews: number
+          suggestion_photos: number
+          suggestions: number
+        }[]
+      }
+      report_content: {
+        Args: { p_id: string; p_kind: string; p_reason: string }
+        Returns: undefined
+      }
       place_public_memories: {
         Args: { p_place_id: string }
         Returns: {
@@ -1278,6 +1317,7 @@ export type Database = {
           locale: string | null
           longitude: number | null
           name: string
+          banned_at: string | null
           opened_at: string | null
           photos: Json
           proposer_name: string | null

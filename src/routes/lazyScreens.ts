@@ -104,7 +104,7 @@ export function firstRouteReady(pathname: string): Promise<unknown> {
   if (pathname.startsWith('/t/')) return TouchScreen.preload()
   if (pathname.startsWith('/place/')) return PlaceScreen.preload()
   if (pathname === '/admin/addplaces') return AddPlaceScreen.preload()
-  if (pathname === '/admin/suggestions') return AdminSuggestionsScreen.preload()
+  if (pathname === '/admin/suggestions_management') return AdminSuggestionsScreen.preload()
   if (MyWorldPreviewScreen && pathname.startsWith('/preview/')) return MyWorldPreviewScreen.preload()
   if (pathname.startsWith('/home')) HomeScreen.warm()
   if (pathname === '/moments/new' || pathname.endsWith('/edit')) PastMemoryScreen.warm()

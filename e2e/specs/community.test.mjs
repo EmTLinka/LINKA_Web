@@ -215,7 +215,7 @@ test('suggest a place: private until opened, photos private and stripped, rate l
   await walker.page.getByRole('button', { name: 'Send to LINKA' }).click()
   await walker.page.getByText('That is a lot at once — please try again a little later.').waitFor({ timeout: 15000 })
   assert.equal(sql(`select count(*) from place_suggestions where name = 'Another place'`), '0')
-  setLimit('suggestion_submit', '1 day', 3)
+  setLimit('suggestion_submit', '1 day', 10)
   assert.deepEqual(walker.errors, [])
   await walker.context.close()
 })

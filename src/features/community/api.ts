@@ -1,3 +1,4 @@
+import { assertSuggestionUrls } from '@/features/community/urlPolicy'
 import { env } from '@/lib/env'
 import { getSupabase } from '@/lib/supabase'
 import { preparePhoto, randomName } from '@/features/memories/photos'
@@ -180,13 +181,18 @@ export type SuggestionInput = {
  * it starts `submitted`: private to its proposer until LINKA opens it.
  */
 export async function submitSuggestion(input: SuggestionInput): Promise<string> {
+  const reason = input.reason.trim()
+  const referenceUrl = input.referenceUrl?.trim() || null
+  // The database refuses the same cases. Checking here covers every caller,
+  // including a memory that becomes a suggestion, before anything is sent.
+  assertSuggestionUrls(reason, referenceUrl)
   const { data, error } = await (await getSupabase())
     .from('place_suggestions')
     .insert({
       name: input.name.trim(),
       address: input.area.trim(),
-      reason: input.reason.trim(),
-      reference_url: input.referenceUrl,
+      reason,
+      reference_url: referenceUrl,
       latitude: input.point?.lat ?? null,
       longitude: input.point?.lng ?? null,
       attribution: input.attribution,

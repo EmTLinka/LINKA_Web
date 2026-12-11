@@ -291,19 +291,19 @@ select t.ok(not has_function_privilege('authenticated', 'community_rate_limit()'
 
 -- ═══ B8. Rate limits (server-side) ═════════════════════════════════════════
 select t.ok((select string_agg(action || ' ' || max_count || '/' || window_length, ', ' order by action, window_length) from community_rate_limits)
-  = 'suggestion_photo 20/1 day, suggestion_support 30/01:00:00, suggestion_support 60/1 day', 'B8 default limits');
+  = 'suggestion_photo 20/1 day, suggestion_submit 3/01:00:00, suggestion_submit 10/1 day, suggestion_submit 90/30 days, suggestion_support 30/01:00:00, suggestion_support 60/1 day', 'B8 default limits');
 
--- Proposing a place is not capped. Walker already submitted today; more still land.
+-- Submissions: walker submitted 2 this hour (B1); a 3rd passes, a 4th is refused.
 select t.as_user('11111111-1111-4111-8111-111111111111');
 set role authenticated;
 insert into place_suggestions (name, address, reason) values ('Third idea', 'Sado', 'because');
-insert into place_suggestions (name, address, reason) values ('Fourth idea', 'Sado', 'because');
+select t.fails_with($$insert into place_suggestions (name, address, reason) values ('Fourth idea', 'Sado', 'because')$$, 'PT429', 'rate_limited', 'B8 a 4th submission in one hour is refused');
 reset role;
 select t.ok((select count(*) from place_suggestions where name in ('Third idea', 'Fourth idea')) = 2, 'B8 proposing a place is not rate limited');
 -- A limit row, added without a migration, takes effect at once. A refusal leaves nothing.
 insert into t.kv select 'submit_log', count(*)::text from community_action_log where user_id = '11111111-1111-4111-8111-111111111111' and action = 'suggestion_submit';
 set role service_role;
-insert into community_rate_limits (action, window_length, max_count) values ('suggestion_submit', interval '1 day', 0);
+update community_rate_limits set max_count = 4 where action = 'suggestion_submit' and window_length = '1 hour';
 reset role;
 set role authenticated;
 select t.fails_with($$insert into place_suggestions (name, address, reason) values ('Fifth idea', 'Sado', 'because')$$, 'PT429', 'rate_limited', 'B8 a limit row takes effect at once');
@@ -311,7 +311,7 @@ reset role;
 select t.ok((select count(*) from place_suggestions where name = 'Fifth idea') = 0
   and (select count(*)::text from community_action_log where user_id = '11111111-1111-4111-8111-111111111111' and action = 'suggestion_submit') = (select v from t.kv where k = 'submit_log'), 'B8 a refused attempt leaves no row and no log entry');
 set role service_role;
-delete from community_rate_limits where action = 'suggestion_submit';
+update community_rate_limits set max_count = 3 where action = 'suggestion_submit' and window_length = '1 hour';
 reset role;
 
 -- Photos: walker added 1 (B4). With the daily cap at 1, the next is refused.
