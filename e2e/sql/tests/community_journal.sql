@@ -274,7 +274,15 @@ select t.ok(not has_table_privilege('authenticated', 'place_suggestion_supports'
 select t.ok(not has_function_privilege('authenticated', 'place_suggestion_support_count()', 'EXECUTE'), 'B7 trigger functions are not callable');
 select t.ok(has_function_privilege('anon', 'community_suggestions(text[], integer)', 'EXECUTE'), 'B7 anon reads the public model');
 select t.ok((select public from storage.buckets where id = 'community-media'), 'B7 community-media is public-read');
-select t.ok(not exists (select 1 from pg_policies where schemaname = 'storage' and policyname ilike '%community%'), 'B7 no client may write community-media');
+select t.ok(
+  (select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname ilike '%community%') = 3
+  and not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects' and policyname ilike '%community%'
+      and coalesce(with_check, qual) not like '%suggestions%'
+  ),
+  'B7 community-media client writes are only under suggestions/'
+);
 select t.ok(not has_table_privilege('authenticated', 'community_rate_limits', 'SELECT') and not has_table_privilege('authenticated', 'community_rate_limits', 'UPDATE')
   and not has_table_privilege('authenticated', 'community_action_log', 'SELECT') and not has_table_privilege('authenticated', 'community_action_log', 'INSERT')
   and not has_table_privilege('anon', 'community_action_log', 'SELECT'), 'B7 clients can neither read nor change the rate limits or the log');
@@ -291,16 +299,17 @@ set role authenticated;
 insert into place_suggestions (name, address, reason) values ('Third idea', 'Sado', 'because');
 select t.fails_with($$insert into place_suggestions (name, address, reason) values ('Fourth idea', 'Sado', 'because')$$, 'PT429', 'rate_limited', 'B8 a 4th submission in one hour is refused');
 reset role;
-select t.ok((select count(*) from place_suggestions where name = 'Fourth idea') = 0
-  and (select count(*) from community_action_log where user_id = '11111111-1111-4111-8111-111111111111' and action = 'suggestion_submit') = 3, 'B8 a refused attempt leaves no row and no log entry');
--- Changed by staff, without a migration, effective at once.
+select t.ok((select count(*) from place_suggestions where name in ('Third idea', 'Fourth idea')) = 2, 'B8 proposing a place is not rate limited');
+-- A limit row, added without a migration, takes effect at once. A refusal leaves nothing.
+insert into t.kv select 'submit_log', count(*)::text from community_action_log where user_id = '11111111-1111-4111-8111-111111111111' and action = 'suggestion_submit';
 set role service_role;
 update community_rate_limits set max_count = 4 where action = 'suggestion_submit' and window_length = '1 hour';
 reset role;
 set role authenticated;
-insert into place_suggestions (name, address, reason) values ('Fourth idea', 'Sado', 'because');
+select t.fails_with($$insert into place_suggestions (name, address, reason) values ('Fifth idea', 'Sado', 'because')$$, 'PT429', 'rate_limited', 'B8 a limit row takes effect at once');
 reset role;
-select t.ok((select count(*) from place_suggestions where name = 'Fourth idea') = 1, 'B8 raising a limit takes effect at once');
+select t.ok((select count(*) from place_suggestions where name = 'Fifth idea') = 0
+  and (select count(*)::text from community_action_log where user_id = '11111111-1111-4111-8111-111111111111' and action = 'suggestion_submit') = (select v from t.kv where k = 'submit_log'), 'B8 a refused attempt leaves no row and no log entry');
 set role service_role;
 update community_rate_limits set max_count = 3 where action = 'suggestion_submit' and window_length = '1 hour';
 reset role;

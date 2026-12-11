@@ -1,0 +1,179 @@
+# main への push（マージを含む）で lint / unit / DB / 本番ビルドを実行する。
+# ブラウザの E2E はローカルの npm run test:e2e に残す。CI のデプロイ条件には入れない。
+# すべて成功したときだけ、未適用の supabase/migrations を開発用 Supabase に適用し、
+# それが成功したら本番 Supabase に適用し、その後 Cloudflare Workers（linka-web）へデプロイする。
+# pull request でも同じ検査を走らせる。クラウドの DB とデプロイには触らない。
+#
+# リポジトリの Actions シークレットに置く。環境だけに置くと、その環境のジョブからしか見えない。
+#   CLOUDFLARE_API_TOKEN              Workers の Edit
+#   CLOUDFLARE_ACCOUNT_ID             デプロイ先アカウント
+#   VITE_SUPABASE_URL                 本番ビルドに埋め込む公開 URL
+#   VITE_SUPABASE_PUBLISHABLE_KEY     本番ビルドに埋め込む publishable key
+#   DEV_DB_URL                        開発用 Session pooler の接続文字列（ポート 5432）
+#   PRODUCTION_DB_URL                 本番 Session pooler の接続文字列（ポート 5432）
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    name: Lint, test, and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install PostgreSQL 17
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl ca-certificates
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-17
+          echo "PG_BIN=/usr/lib/postgresql/17/bin" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Database tests
+        run: npm run test:db
+
+      - name: Require production build variables
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "Set repository secrets VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY before this build."
+            exit 1
+          fi
+
+      - name: Production build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: npm run build
+
+      - name: Upload production build
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 1
+          if-no-files-found: error
+
+  migrate-dev:
+    name: Migrate development database
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: development
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Push migrations to the development database
+        env:
+          DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
+        run: |
+          if [ -z "$DEV_DB_URL" ]; then
+            echo "Set repository secret DEV_DB_URL to the development Session pooler URI (port 5432)."
+            exit 1
+          fi
+          # Session pooler は IPv4。直接の db ホストは IPv6 だけで、GitHub のランナーからは届かない。
+          supabase db push --yes --remote="$DEV_DB_URL" --skip-vault --agent=no
+
+  migrate-prod:
+    name: Migrate production database
+    needs: migrate-dev
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Push migrations to the production database
+        env:
+          PRODUCTION_DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
+        run: |
+          if [ -z "$PRODUCTION_DB_URL" ]; then
+            echo "Set repository secret PRODUCTION_DB_URL to the production Session pooler URI (port 5432)."
+            exit 1
+          fi
+          # Session pooler は IPv4。直接の db ホストは IPv6 だけで、GitHub のランナーからは届かない。
+          supabase db push --yes --remote="$PRODUCTION_DB_URL" --skip-vault --agent=no
+
+  deploy:
+    name: Deploy to Cloudflare production
+    needs: migrate-prod
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download production build
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
