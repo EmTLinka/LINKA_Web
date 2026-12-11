@@ -4,7 +4,6 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import PaperButton from '@/components/ui/PaperButton'
 import { visitsChanged } from '@/data/journey'
 import { usePlaces } from '@/data/places'
-import { hasPassword } from '@/features/auth/api'
 import { useAuth } from '@/features/auth/useAuth'
 import type { HomeArrivalState } from '@/features/home/screens/HomeScreen'
 import MemoryComposer from '@/features/memories/MemoryComposer'
@@ -68,7 +67,7 @@ export default function TouchScreen() {
   const resolutionKey = `${publicId}|${userId ?? ''}`
   const resolution: Resolution =
     resolved && resolved.key === resolutionKey ? resolved.result : { status: 'loading' }
-  const isAccountReady = Boolean(user && hasPassword(user) && isProfileComplete(profile))
+  const isAccountReady = Boolean(user && isProfileComplete(profile))
 
   // Resolve once the session is known: what a point shows can depend on who
   // is looking (an admin-only test point resolves only for an admin).
@@ -115,7 +114,7 @@ export default function TouchScreen() {
   const touch = checkIn.status === 'done' ? checkIn.touch : null
   const visit = useVisitContext(place, index, touch && { placeId: touch.place_id, localDate: touch.local_date })
 
-  // Signed in but the account is not finished (password, nickname): finish it,
+  // Signed in but the profile is not finished: finish it,
   // then come straight back here.
   if (session && user && !profileLoading && !isAccountReady) {
     // Written during render on purpose: nextStepFor reads it on the next line.
@@ -124,9 +123,9 @@ export default function TouchScreen() {
     return <Navigate to={nextStepFor(user, profile)} replace />
   }
 
-  const go = (to: '/auth/signup' | '/auth/signin') => {
+  const goToAccount = () => {
     pendingTouch.write(publicId)
-    navigate(to)
+    navigate('/auth')
   }
 
   const failed = resolution.status === 'error' || (resolution.status === 'found' && placesError !== null && !index)
@@ -150,11 +149,10 @@ export default function TouchScreen() {
                 <PaperButton onClick={() => navigate('/home', { replace: true })}>{copy.touch.seeWorld}</PaperButton>
               ) : (
                 <>
-                  <PaperButton onClick={() => go('/auth/signup')}>{copy.landing.startAction}</PaperButton>
+                  <PaperButton onClick={goToAccount}>{copy.landing.startAction}</PaperButton>
                   <PaperButton quiet onClick={() => navigate('/home')}>
                     {copy.landing.exploreMap}
                   </PaperButton>
-                  <LogInLink onClick={() => go('/auth/signin')} />
                 </>
               )}
             </div>
@@ -198,7 +196,7 @@ export default function TouchScreen() {
               action={copy.landing.startAction}
               primary
               benefits={copy.landing.benefits}
-              onClick={() => go('/auth/signup')}
+              onClick={goToAccount}
             />
             {!exploring && (
               <Choice
@@ -211,7 +209,6 @@ export default function TouchScreen() {
                 }}
               />
             )}
-            <LogInLink onClick={() => go('/auth/signin')} />
           </>
         )}
 
@@ -313,17 +310,5 @@ function Choice({
         </PaperButton>
       </div>
     </section>
-  )
-}
-
-function LogInLink({ onClick }: { onClick: () => void }) {
-  const copy = useMessages()
-  return (
-    <p className="text-center text-[0.74rem] text-graphite-soft">
-      {copy.landing.haveAccount}{' '}
-      <button type="button" onClick={onClick} className="min-h-11 px-1 text-graphite underline decoration-graphite/30 underline-offset-4">
-        {copy.landing.logIn}
-      </button>
-    </p>
   )
 }

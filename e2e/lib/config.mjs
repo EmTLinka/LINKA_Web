@@ -28,7 +28,8 @@ export const USERS = {
   legacy: { email: 'legacy@e2e.test', id: '22222222-2222-4222-8222-222222222222' },
   returning: { email: 'returning@e2e.test', id: '33333333-3333-4333-8333-333333333333' },
 }
-export const PASSWORD = 'e2e-password-123'
+/** The only code the local gateway accepts. Not a secret: it signs nothing. */
+export const OTP_CODE = '000000'
 
 /** Touch Points seeded for the tests. The demo tag carries production's public id, as a test point. */
 export const POINTS = {

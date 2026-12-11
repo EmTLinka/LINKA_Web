@@ -13,9 +13,12 @@ export const pendingIdentity = {
   read(): Identity | null {
     try {
       const raw = window.sessionStorage.getItem(STORAGE_KEY)
-      const value = raw ? (JSON.parse(raw) as Identity) : null
-      if (value?.kind === 'email' && typeof value.email === 'string') return value
-      if (value?.kind === 'phone' && typeof value.phone === 'string') return value
+      const value = raw ? (JSON.parse(raw) as unknown) : null
+      if (isIdentity(value)) return value
+      if (value && typeof value === 'object' && 'identity' in value) {
+        const identity = (value as { identity?: unknown }).identity
+        if (isIdentity(identity)) return identity
+      }
       return null
     } catch {
       return null
@@ -38,6 +41,14 @@ export const pendingIdentity = {
       // Nothing to do.
     }
   },
+}
+
+function isIdentity(value: unknown): value is Identity {
+  if (!value || typeof value !== 'object') return false
+  const record = value as { kind?: unknown; email?: unknown; phone?: unknown }
+  if (record.kind === 'email' && typeof record.email === 'string') return true
+  if (record.kind === 'phone' && typeof record.phone === 'string') return true
+  return false
 }
 
 export function describeIdentity(identity: Identity): string {

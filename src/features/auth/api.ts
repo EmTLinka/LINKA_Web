@@ -1,20 +1,14 @@
-import type { User } from '@supabase/supabase-js'
-
 import { env } from '@/lib/env'
 import { getSupabase } from '@/lib/supabase'
 
 /**
- * Supabase auth calls, kept out of presentation components.
+ * Supabase Auth calls, kept out of presentation components.
  *
- * Four separate things, never mixed:
- *   - Create account: a 6-digit code proves the email (or phone) is yours,
- *     then you choose a password for that same account.
- *   - Sign in: email/phone + password. No code every time.
- *   - OAuth: Google or Apple. The provider is how they come back — no
- *     password is asked for, and no code.
- *   - Recovery: Supabase's password-reset email link.
- *
- * Passwords only ever go to Supabase Auth. LINKA never stores one.
+ * LINKA does not check a code or keep a password. Supabase Auth issues the
+ * code, checks it, and hands back a session. Two ways in:
+ *   - Email or phone: one 6-digit code. A new address starts an account; an
+ *     existing one signs in. There is no password and no separate sign-up.
+ *   - OAuth: Google or Apple. The provider is how they come back.
  */
 
 export type Identity = { kind: 'email'; email: string } | { kind: 'phone'; phone: string }
@@ -22,8 +16,13 @@ export type Identity = { kind: 'email'; email: string } | { kind: 'phone'; phone
 /** Providers LINKA offers on the account screens. Each must be On in Auth. */
 export type OAuthProvider = 'google' | 'apple'
 
-/** Send (or re-send) a 6-digit code. Creates the account if it does not exist yet. */
-export async function sendSignUpCode(identity: Identity): Promise<void> {
+/**
+ * Send (or re-send) a 6-digit code.
+ *
+ * Supabase creates the account when the address is new, and signs in when it
+ * already exists. The app does not keep a second path for that.
+ */
+export async function sendCode(identity: Identity): Promise<void> {
   const { auth } = await getSupabase()
   const { error } = await auth.signInWithOtp(
     identity.kind === 'email'
@@ -65,75 +64,11 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<void> {
   if (error) throw error
 }
 
-export async function signInWithPassword(identity: Identity, password: string): Promise<void> {
-  const { auth } = await getSupabase()
-  const { data, error } = await auth.signInWithPassword(
-    identity.kind === 'email'
-      ? { email: identity.email, password }
-      : { phone: identity.phone, password },
-  )
-
-  if (error) throw error
-
-  // A password that works is a password that is set — record it for an account
-  // whose password was set outside this flow (e.g. from the dashboard).
-  if (data.user && !hasPassword(data.user)) {
-    await auth.updateUser({ data: { password_set: true } })
-  }
-}
-
-/** Set (or replace) the signed-in user's password. */
-export async function setPassword(password: string): Promise<void> {
-  const { auth } = await getSupabase()
-  const { error } = await auth.updateUser({ password, data: { password_set: true } })
-
-  if (error) throw error
-}
-
-/**
- * Send Supabase's password-recovery email. The link returns to /auth/reset,
- * which must be listed under Auth → URL Configuration → Redirect URLs.
- */
-export async function requestPasswordReset(email: string): Promise<void> {
-  const { auth } = await getSupabase()
-  const { error } = await auth.resetPasswordForEmail(email, {
-    redirectTo: `${window.location.origin}/auth/reset`,
-  })
-
-  if (error) throw error
-}
-
 export async function signOut(): Promise<void> {
   const { auth } = await getSupabase()
   const { error } = await auth.signOut()
 
   if (error) throw error
-}
-
-/**
- * Whether this account can sign in again without a code.
- *
- * Email/phone accounts record `password_set` in their own metadata — a
- * routing hint, not a security boundary. OAuth accounts use the provider
- * instead of a password, so they skip that step.
- */
-export function hasPassword(user: User): boolean {
-  if (user.user_metadata?.password_set === true) return true
-  return hasOAuthIdentity(user)
-}
-
-function hasOAuthIdentity(user: User): boolean {
-  const names = new Set<string>()
-  const meta = user.app_metadata
-  if (typeof meta?.provider === 'string') names.add(meta.provider)
-  if (Array.isArray(meta?.providers)) {
-    for (const name of meta.providers) {
-      if (typeof name === 'string') names.add(name)
-    }
-  }
-  for (const identity of user.identities ?? []) names.add(identity.provider)
-  for (const local of ['email', 'phone'] as const) names.delete(local)
-  return names.size > 0
 }
 
 export type AuthCapabilities = { email: boolean; phone: boolean; google: boolean; apple: boolean }

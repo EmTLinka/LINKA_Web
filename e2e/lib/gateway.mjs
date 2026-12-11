@@ -3,7 +3,7 @@
 //
 //   /rest/v1/*    → the real PostgREST on the local test database, so RLS,
 //                   column grants and constraints are the real ones
-//   /auth/v1/*    → just enough Auth for the app: password sign-in for the
+//   /auth/v1/*    → just enough Auth for the app: a fixed 6-digit code for the
 //                   temporary test users, /user, /settings, /logout
 //   /storage/v1/* → in-memory buckets: memory-photos and suggestion-photos
 //                   are private and enforce "the first folder is your user
@@ -15,7 +15,7 @@ import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
 
-import { JWT_SECRET, PASSWORD, PHOTO, PORTS, USERS } from './config.mjs'
+import { JWT_SECRET, OTP_CODE, PHOTO, PORTS, USERS } from './config.mjs'
 import { sql } from './db.mjs'
 
 /** profiles.role = 'admin', read from the test database as is_admin() does. */
@@ -45,7 +45,7 @@ export function userOf(email) {
   return {
     id: byEmail[email].id, aud: 'authenticated', role: 'authenticated', email,
     app_metadata: { provider: 'email', providers: ['email'] },
-    user_metadata: { password_set: true },
+    user_metadata: {},
     created_at: '2026-09-01T00:00:00Z',
   }
 }
@@ -130,10 +130,21 @@ export function startGateway() {
     }
 
     if (url.pathname === '/auth/v1/settings') return send(res, 200, { external: { email: true, phone: false } })
+    if (url.pathname === '/auth/v1/otp' && req.method === 'POST') {
+      const input = JSON.parse(raw.toString() || '{}')
+      if (input.create_user === false && !byEmail[input.email]) {
+        return send(res, 400, { code: 'user_not_found', error_code: 'user_not_found', msg: 'User not found' })
+      }
+      return send(res, 200, {})
+    }
+    if (url.pathname === '/auth/v1/verify' && req.method === 'POST') {
+      const input = JSON.parse(raw.toString() || '{}')
+      if (byEmail[input.email] && input.token === OTP_CODE) return send(res, 200, sessionOf(input.email))
+      return send(res, 403, { code: 'otp_expired', error_code: 'otp_expired', msg: 'Token has expired or is invalid' })
+    }
     if (url.pathname === '/auth/v1/token') {
       const input = JSON.parse(raw.toString() || '{}')
       const grant = url.searchParams.get('grant_type')
-      if (grant === 'password' && byEmail[input.email] && input.password === PASSWORD) return send(res, 200, sessionOf(input.email))
       if (grant === 'refresh_token') {
         const email = String(input.refresh_token ?? '').replace(/^refresh-/, '')
         if (byEmail[email]) return send(res, 200, sessionOf(email))

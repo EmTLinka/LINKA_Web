@@ -86,7 +86,7 @@ Cloudflare を使う理由は二つある。公開面をそこに置く、とい
 
 いま載っているのは emre.t.hatanaka@gmail.com の Cloudflare プロジェクトである。`workers.dev` の URL にその名前が出る。次は LINKA 名義の Cloudflare プロジェクト（無料）を作り、そちらで公開する。
 
-Supabase の Redirect URLs には、その公開用の `https://….workers.dev` を追加してある。`localhost` も残っており、ローカル開発はそのまま動く。OAuth の戻り先とパスワード復旧は、開いているオリジン（`window.location.origin`）を使う。Dashboard に無いオリジンでは戻ってこない。
+Supabase の Redirect URLs には、その公開用の `https://….workers.dev` を追加してある。`localhost` も残っており、ローカル開発はそのまま動く。OAuth の戻り先は、開いているオリジン（`window.location.origin`）を使う。Dashboard に無いオリジンでは戻ってこない。
 
 ---
 
@@ -96,8 +96,8 @@ Supabase の Redirect URLs には、その公開用の `https://….workers.dev`
 現実の NFC（またはドアの :)))）
   → / ドア体験（誰でも）
   → 未ログインなら /auth
-      新規: メール OTP（6桁）→ パスワード → プロフィール
-      既存: メール + パスワード（OTP は使わない）
+      新規も既存も: Google / Apple、またはメール・電話の6桁コード
+      コードのあと: プロフィール（パスワードはない）
   → /home 自分の世界
 ```
 
@@ -118,10 +118,8 @@ NFC の URL は `/t/:publicId`。場所を先に見せ、記録はサインイ�
 | `/` | なし | ドア。セッションの有無で出さない、ということはしない |
 | `/t/:publicId` | なし | NFC。場所を見せ、必要ならサインインに迂回 |
 | `/place/:slug` | なし | 公開の場所。共有リンク・QR。記録しない |
-| `/auth` `/auth/signup` `/auth/verify` `/auth/signin` `/auth/forgot` | GuestOnly | ログイン済みなら次のステップへ |
-| `/auth/reset` | なし | 復旧リンクのセッションを先に読む |
-| `/auth/password` | RequireSession | コード確認直後のパスワード設定 |
-| `/onboarding` | RequireSession + RequirePassword | ニックネームなど |
+| `/auth`（`/signup` と `/signin` は同じ画面） `/auth/verify` | GuestOnly | ログイン済みなら次のステップへ |
+| `/onboarding` | RequireSession | ニックネームなど |
 | `/home` `/moments` `/me` `/community…` | MemberOrGuest | ゲストも地図と Community は読める。個人の旅はゲート |
 
 開発用プレビュー（モック。クラウドに書かない）:
@@ -137,13 +135,10 @@ NFC の URL は `/t/:publicId`。場所を先に見せ、記録はサインイ�
 
 ## 認証
 
-3 系統を混ぜない（`src/features/auth/api.ts`）。
+2 系統だけ（`src/features/auth/api.ts`）。コードの発行と確認は Supabase Auth が行い、アプリはパスワードを受け取らない。
 
-1. **新規** — `signInWithOtp` で 6 桁コード。所有確認のあとパスワード。毎回コードでは入らない
-2. **ログイン** — メール（または将来の電話）+ パスワード
-3. **復旧** — Supabase のリセットメール。戻り先 `/auth/reset` は Dashboard の Redirect URLs に入れる（公開用の `workers.dev` と `localhost`。詳細は「公開」）
-
-`password_set` は `user_metadata` のルーティング用。改ざんされてもパスワード設定画面を飛ばせるだけで、権限には使わない。
+1. **メールまたは電話** — 画面は一つ。`signInWithOtp` の 6 桁。新しいアドレスはアカウントになり、既存はそのアカウントに入る。セッションがある端末では、切れるまで聞かない
+2. **OAuth** — Google または Apple。戻り先は開いているオリジンの `/auth/signin`
 
 電話はプロジェクトで SMS が On のときだけ出す（`/auth/v1/settings`）。
 

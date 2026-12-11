@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 
 import { COMPOSER, countsFor, imageLoads, noteValue, placeId, saveMemory, touch } from '../lib/app.mjs'
-import { launch, visitor } from '../lib/browser.mjs'
-import { PASSWORD, PHOTO, POINTS, USERS } from '../lib/config.mjs'
+import { launch, signInWithCode, visitor } from '../lib/browser.mjs'
+import { PHOTO, POINTS, USERS } from '../lib/config.mjs'
 import { sql } from '../lib/db.mjs'
 import { touchAs } from '../lib/seed.mjs'
 import { startStack } from '../lib/stack.mjs'
@@ -168,13 +168,11 @@ test('a legacy memory (from before visits) loads, shows its photo and edits in p
 test('auth interruption: signed-out Touch → sign in → back to the Touch → the visit\'s memory saves', async () => {
   const guest = await visitor(browser)
   await guest.go(`/t/${POINTS.demo}`)
-  await guest.page.getByRole('button', { name: 'Log in' }).click()
-  await guest.page.waitForURL(/\/auth\/signin/)
+  await guest.page.getByRole('button', { name: 'Save this journey' }).click()
+  await guest.page.waitForURL(/\/auth$/)
   assert.equal(await guest.page.evaluate(() => JSON.parse(sessionStorage.getItem('linka.touch.pending') ?? '{}').id), POINTS.demo)
   assert.equal(sql(`select count(*) from touch_events where user_id = '${USERS.returning.id}'`), '0', 'nothing recorded while signed out')
-  await guest.page.locator('input[type=email]').fill(USERS.returning.email)
-  await guest.page.locator('input[type=password]').fill(PASSWORD)
-  await guest.page.getByRole('button', { name: 'Sign in' }).click()
+  await signInWithCode(guest.page, USERS.returning.email)
   await guest.page.waitForURL(new RegExp(`/t/${POINTS.demo}`), { timeout: 20000 })
   await guest.page.getByText(COMPOSER).waitFor({ timeout: 20000 })
   await guest.page.waitForLoadState('networkidle')
