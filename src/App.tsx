@@ -11,17 +11,11 @@ import LocaleProvider from '@/lib/i18n/LocaleProvider'
 import GuestOnly from '@/routes/GuestOnly'
 import MemberOrGuest from '@/routes/MemberOrGuest'
 import SurfaceSync from '@/routes/SurfaceSync'
-import RequirePassword from '@/routes/RequirePassword'
 import RequireSession from '@/routes/RequireSession'
 import {
-  AuthEntryScreen,
+  ContinueScreen,
   EmergencyDemoScreen,
-  ForgotPasswordScreen,
   OnboardingRoute,
-  PasswordRoute,
-  ResetPasswordScreen,
-  SignInScreen,
-  SignUpScreen,
   VerifyScreen,
   HomeScreen,
   MeScreen,
@@ -59,7 +53,7 @@ export default function App() {
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1200))
     idle(() => {
-      AuthEntryScreen.warm()
+      ContinueScreen.warm()
       HomeScreen.warm()
       MomentsScreen.warm()
       MeScreen.warm()
@@ -101,23 +95,17 @@ export default function App() {
               />
 
               <Route element={<GuestOnly />}>
-                <Route path="/auth" element={<AuthEntryScreen />} />
-                <Route path="/auth/signup" element={<SignUpScreen />} />
+                <Route path="/auth" element={<ContinueScreen />} />
+                <Route path="/auth/signup" element={<ContinueScreen />} />
                 <Route path="/auth/verify" element={<VerifyScreen />} />
-                <Route path="/auth/signin" element={<SignInScreen />} />
-                <Route path="/auth/forgot" element={<ForgotPasswordScreen />} />
+                <Route path="/auth/signin" element={<ContinueScreen />} />
+                <Route path="/auth/forgot" element={<Navigate to="/auth" replace />} />
+                <Route path="/auth/reset" element={<Navigate to="/auth" replace />} />
+                <Route path="/auth/password" element={<Navigate to="/auth" replace />} />
               </Route>
 
-              {/* The recovery link's session is read on arrival, so no guard may run first. */}
-              <Route path="/auth/reset" element={<ResetPasswordScreen />} />
-
               <Route element={<RequireSession />}>
-                <Route path="/auth/password" element={<PasswordRoute />} />
-
-                <Route element={<RequirePassword />}>
-                  <Route path="/onboarding" element={<OnboardingRoute />} />
-
-                </Route>
+                <Route path="/onboarding" element={<OnboardingRoute />} />
               </Route>
 
               {/* Open to guests too: the public map and Community, and Moments / Me (which gate a guest). */}

@@ -5,8 +5,8 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 
 import { navigateInApp } from '../lib/app.mjs'
-import { launch, visitor } from '../lib/browser.mjs'
-import { GATEWAY_URL, PASSWORD, USERS } from '../lib/config.mjs'
+import { launch, signInWithCode, visitor } from '../lib/browser.mjs'
+import { GATEWAY_URL, USERS } from '../lib/config.mjs'
 import { sql } from '../lib/db.mjs'
 import { jwt, sessionOf } from '../lib/gateway.mjs'
 import { seedWalkerJourney } from '../lib/seed.mjs'
@@ -89,10 +89,8 @@ test('switching accounts in the same tab never shows the previous account\'s pri
   await v.page.waitForURL((url) => url.pathname === '/')
   await navigateInApp(v.page, '/auth/signin')
   await v.page.locator('input[type=email]').waitFor({ timeout: 15000 })
-  await v.page.locator('input[type=email]').fill(USERS.returning.email)
-  await v.page.locator('input[type=password]').fill(PASSWORD)
   const atSignIn = v.requests.length
-  await v.page.getByRole('button', { name: 'Sign in' }).click()
+  await signInWithCode(v.page, USERS.returning.email)
   await v.page.waitForURL(/\/home/, { timeout: 20000 })
 
   await navigateInApp(v.page, '/moments')

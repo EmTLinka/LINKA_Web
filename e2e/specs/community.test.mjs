@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 
-import { launch, visitor } from '../lib/browser.mjs'
-import { GATEWAY_URL, PASSWORD, USERS } from '../lib/config.mjs'
+import { launch, signInWithCode, visitor } from '../lib/browser.mjs'
+import { GATEWAY_URL, USERS } from '../lib/config.mjs'
 import { ORIGINAL_REASON, PRIVATE_ADDRESS, PUBLIC_REASON, SECRET, seedCommunity, setLimit, supportCount } from '../lib/community.mjs'
 import { sql } from '../lib/db.mjs'
 import { anonKey, sessionOf } from '../lib/gateway.mjs'
@@ -92,9 +92,7 @@ test('guest action → sign in → back on the same suggestion, then 行って�
   await guest.go(`/community/suggestions/${ids.kitazawa}`)
   await guest.page.getByRole('button', { name: /Sign in to say you’d like to go/ }).click()
   await guest.page.waitForURL(/\/auth\/signin/)
-  await guest.page.locator('input[type=email]').fill(USERS.returning.email)
-  await guest.page.locator('input[type=password]').fill(PASSWORD)
-  await guest.page.getByRole('button', { name: 'Sign in' }).click()
+  await signInWithCode(guest.page, USERS.returning.email)
   await guest.page.waitForURL(new RegExp(`/community/suggestions/${ids.kitazawa}$`), { timeout: 20000 })
   const button = guest.page.getByRole('button', { name: /I’d like to go/ })
   await button.waitFor({ timeout: 15000 })
