@@ -299,17 +299,16 @@ set role authenticated;
 insert into place_suggestions (name, address, reason) values ('Third idea', 'Sado', 'because');
 select t.fails_with($$insert into place_suggestions (name, address, reason) values ('Fourth idea', 'Sado', 'because')$$, 'PT429', 'rate_limited', 'B8 a 4th submission in one hour is refused');
 reset role;
-select t.ok((select count(*) from place_suggestions where name in ('Third idea', 'Fourth idea')) = 2, 'B8 proposing a place is not rate limited');
--- A limit row, added without a migration, takes effect at once. A refusal leaves nothing.
-insert into t.kv select 'submit_log', count(*)::text from community_action_log where user_id = '11111111-1111-4111-8111-111111111111' and action = 'suggestion_submit';
+select t.ok((select count(*) from place_suggestions where name = 'Fourth idea') = 0
+  and (select count(*) from community_action_log where user_id = '11111111-1111-4111-8111-111111111111' and action = 'suggestion_submit') = 3, 'B8 a refused attempt leaves no row and no log entry');
+-- Changed by staff, without a migration, effective at once.
 set role service_role;
 update community_rate_limits set max_count = 4 where action = 'suggestion_submit' and window_length = '1 hour';
 reset role;
 set role authenticated;
-select t.fails_with($$insert into place_suggestions (name, address, reason) values ('Fifth idea', 'Sado', 'because')$$, 'PT429', 'rate_limited', 'B8 a limit row takes effect at once');
+insert into place_suggestions (name, address, reason) values ('Fourth idea', 'Sado', 'because');
 reset role;
-select t.ok((select count(*) from place_suggestions where name = 'Fifth idea') = 0
-  and (select count(*)::text from community_action_log where user_id = '11111111-1111-4111-8111-111111111111' and action = 'suggestion_submit') = (select v from t.kv where k = 'submit_log'), 'B8 a refused attempt leaves no row and no log entry');
+select t.ok((select count(*) from place_suggestions where name = 'Fourth idea') = 1, 'B8 raising a limit takes effect at once');
 set role service_role;
 update community_rate_limits set max_count = 3 where action = 'suggestion_submit' and window_length = '1 hour';
 reset role;
