@@ -113,6 +113,8 @@ export type JourneyMessages = {
     saved: string
     failed: string
     private: string
+    /** A visit memory is always private: there is no public choice on this form. */
+    ideaPrivate: string
     /** Offer this memory's photographs and note on the place profile. */
     share: string
     /** Shown while the memory is marked public. */
@@ -293,6 +295,7 @@ const en: JourneyMessages = {
     saved: 'Saved to your Moments.',
     failed: 'We could not save it. Please try again.',
     private: 'Only you can see this.',
+    ideaPrivate: 'Only you can read this idea.',
     share: 'Show this memory on the place profile',
     shared: 'Anyone looking at this place can see it.',
     shareNotSaved: 'Your memory is saved. Whether it shows on the place profile could not be saved yet.',
@@ -479,6 +482,7 @@ const ja: JourneyMessages = {
     saved: 'モーメントに保存しました。',
     failed: '保存できませんでした。もう一度お試しください。',
     private: 'あなただけが見られます。',
+    ideaPrivate: 'このアイデアはあなただけが読めます。',
     share: 'この思い出を、場所のプロフィールに載せる',
     shared: 'この場所を見る人にも見えます。',
     shareNotSaved: '思い出は保存しました。プロフィールで公開するかどうかはまだ保存できませんでした。',
@@ -665,6 +669,7 @@ const zhHans: JourneyMessages = {
     saved: '已保存到瞬间。',
     failed: '保存失败，请重试。',
     private: '仅你可见。',
+    ideaPrivate: '这个想法只有你能看到。',
     share: '把这段回忆显示在地点主页上',
     shared: '看这个地点的人也能看到。',
     shareNotSaved: '回忆已保存，但暂时无法保存是否显示在地点主页上。',

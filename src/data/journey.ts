@@ -189,7 +189,7 @@ export function buildJourney(index: PlaceIndex, visits: readonly VisitRow[], mem
     ...firstVisit.keys(),
     ...past.map((p) => p.place?.id ?? `label:${(p.label ?? '').trim().toLowerCase()}`),
   ])
-  const kept = memories.filter((m) => m.kind === 'past' || m.note || m.mood || m.memory_photos.length > 0)
+  const kept = memories.filter((m) => m.kind === 'past' || m.note || m.mood || m.idea?.trim() || m.memory_photos.length > 0)
   return {
     entries,
     visits: visitEntries,

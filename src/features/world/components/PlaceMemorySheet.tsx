@@ -135,7 +135,7 @@ export default function PlaceMemorySheet({
           <ul>
             {rows.map(({ memory, date }) => {
               const parts = dateParts(date, memory.kind === 'past' ? precisionOf(memory.date_precision) : 'day', locale)
-              const line = memory.note?.trim() || (memory.mood ? copy.memory.moods[memory.mood] : '')
+              const line = memory.note?.trim() || memory.idea?.trim() || (memory.mood ? copy.memory.moods[memory.mood] : '')
               const openId = memory.kind === 'visit' && memory.visit_id ? memory.visit_id : memory.id
               const published = memory.visibility === 'public'
               return (
@@ -175,7 +175,7 @@ export default function PlaceMemorySheet({
 export function isPlacedMemory(memory: MemoryRecord): boolean {
   if (!memory.place_id) return false
   if (memory.kind === 'past') return true
-  return Boolean(memory.note?.trim() || memory.mood || memory.memory_photos.length > 0)
+  return Boolean(memory.note?.trim() || memory.idea?.trim() || memory.mood || memory.memory_photos.length > 0)
 }
 
 export function memoryDate(memory: MemoryRecord, visitDate: ReadonlyMap<string, string>): string {

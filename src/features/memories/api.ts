@@ -160,7 +160,10 @@ export type VisitRef = { visitId: string; placeId: string }
  * existed — a second tab, a save racing the initial load, a photo and a save
  * at once — the insert is refused by the database and the existing memory is
  * updated instead, so a visit never gains a second memory. That update only
- * adds what the caller supplied: an empty note or no mood keeps what is there.
+ * adds what the caller supplied: an empty note, no mood, or a blank idea
+ * keeps what is there. An idea is written only when the caller passes one;
+ * a blank idea clears a memory this form already holds, and an omitted idea
+ * leaves the stored value.
  *
  * If the server cannot store a mood yet, the note and photos are still saved
  * and the caller is told (`moodSkipped`) so it can say so — never silently.
@@ -171,15 +174,16 @@ export type VisitRef = { visitId: string; placeId: string }
 export async function saveMemory(
   existing: MemoryRecord | null,
   visit: VisitRef,
-  input: { note: string; mood: Mood | null },
+  input: { note: string; mood: Mood | null; idea?: string },
 ): Promise<SavedMemory> {
   const supabase = await getSupabase()
   let target = existing
-  let fields: { note: string; mood: Mood | null; visibility: 'private' } = { ...input, visibility: 'private' }
+  let fields: { note: string; mood: Mood | null; idea?: string; visibility: 'private' } = { ...input, visibility: 'private' }
   const write = (withMood: boolean, withVisibility: boolean) => {
-    const values: { note: string | null; mood?: Mood | null; visibility?: 'private' } = {
+    const values: { note: string | null; mood?: Mood | null; idea?: string | null; visibility?: 'private' } = {
       note: fields.note.trim() || null,
     }
+    if (fields.idea !== undefined) values.idea = fields.idea.trim() || null
     if (withMood && (fields.mood || target?.mood)) values.mood = fields.mood
     // Omitted, the column keeps whatever is already stored.
     if (withVisibility) values.visibility = 'private'
@@ -201,6 +205,7 @@ export async function saveMemory(
         note: input.note.trim() ? input.note : (target.note ?? ''),
         mood: input.mood ?? target.mood ?? null,
         visibility: 'private',
+        ...(input.idea !== undefined ? { idea: input.idea.trim() ? input.idea : (target.idea ?? '') } : {}),
       }
       ;({ data, error } = await write(true, true))
     }

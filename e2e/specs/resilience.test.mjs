@@ -78,23 +78,23 @@ test('older map links (a place by id) still open its card', async () => {
   await v.context.close()
 })
 
-test('reduced motion: the start, a Touch, the arrival (card stays until dismissed) and a flight all complete', async () => {
+test('reduced motion: a Touch confirms the record, opens that place, and a flight still completes', async () => {
   const v = await visitor(browser, { email: USERS.walker.email, reducedMotion: 'reduce' })
   await v.go('/')
   await v.page.waitForLoadState('networkidle')
   await v.go(`/t/${POINTS.gate}`)
   await v.page.getByText(COMPOSER).waitFor({ timeout: 20000 })
-  await v.page.getByRole('button', { name: 'See it in My World' }).click()
-  await v.page.waitForURL(/\/home$/)
+  await v.page.getByRole('button', { name: 'Record and see it in My World' }).click()
+  await v.page.getByRole('status').getByText('Your NFC touch was recorded').waitFor()
+  await v.page.waitForURL(/\/home\?at=jp\/sado&place=/)
+  const recordedPlace = v.page.locator('h2', { hasText: 'トキの森公園' }).first()
+  await recordedPlace.waitFor({ timeout: 20000 })
+  // The place stays put: nothing on screen changes by itself.
+  await v.page.waitForTimeout(2000)
+  await recordedPlace.waitFor()
+  await v.page.getByRole('button', { name: 'Close' }).click()
+  await v.page.getByRole('button', { name: 'Back to My World' }).click()
   await stage(v.page, 'Your world')
-  // Reduced motion: the arriving place is named at once and its card waits
-  // for the person — nothing on screen changes by itself.
-  const arriving = v.page.getByRole('button', { name: /^トキの森公園, .*touched/ })
-  await arriving.waitFor()
-  assert.equal(await arriving.getAttribute('aria-pressed'), 'true', 'the arrival card is open')
-  await v.page.waitForTimeout(8000) // longer than the whole animated arrival
-  assert.equal(await arriving.getAttribute('aria-pressed'), 'true', 'and still open: nothing moved by itself')
-  await v.page.mouse.click(12, 200) // the map, away from everything: put the card away
   await v.page.getByRole('button', { name: /^Enter 日本/ }).first().click()
   await stage(v.page, '日本,')
   assert.equal(await v.page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true)
