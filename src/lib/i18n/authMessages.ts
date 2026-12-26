@@ -94,7 +94,7 @@ const en: AuthMessages = {
   busy: 'Just a moment…',
   errors: {
     codeExpired: 'That code has expired. Request a new one below.', codeInvalid: 'That code is not valid. Check the six digits and try again.', otpDisabled: 'Email sign-in is not enabled for this project yet.',
-    noAccount: 'No LINKA account uses that yet. Create one, and we’ll send a code.',
+    noAccount: 'A new account cannot be created with this contact right now. Continue with Google / Apple, or try a contact you already use.',
     rateLimited: 'Too many attempts. Please wait a moment and try again.', smsRateLimited: 'Too many codes sent. Please wait a moment and try again.', invalidInput: 'That does not look right. Check it and try again.',
     notConfirmed: 'This address is not confirmed yet. Request a new code.', phoneUnavailable: 'Phone sign-in is not available yet. Please use email.',
     offline: 'We could not reach LINKA. Check your connection and try again.',
@@ -127,7 +127,7 @@ const ja: AuthMessages = {
   busy: '少々お待ちください…',
   errors: {
     codeExpired: 'コードの有効期限が切れました。下から再送してください。', codeInvalid: 'コードが正しくありません。6桁の数字をご確認ください。', otpDisabled: 'このプロジェクトではメールでのサインインが有効になっていません。',
-    noAccount: 'この連絡先のアカウントはまだありません。アカウントを作成すると、コードをお送りします。',
+    noAccount: 'この連絡先では現在新しいアカウントを作れません。Google / Apple で続けるか、すでにお使いの連絡先をお試しください。',
     rateLimited: '試行回数が多すぎます。少し待ってからお試しください。', smsRateLimited: 'コードの送信回数が多すぎます。少し待ってからお試しください。', invalidInput: '入力内容をご確認ください。',
     notConfirmed: 'この連絡先はまだ確認されていません。新しいコードを受け取ってください。', phoneUnavailable: '電話番号でのサインインは現在ご利用いただけません。メールをご利用ください。',
     offline: 'LINKAに接続できませんでした。通信環境をご確認ください。',
@@ -160,7 +160,7 @@ const zhHans: AuthMessages = {
   busy: '请稍候…',
   errors: {
     codeExpired: '验证码已过期，请在下方重新获取。', codeInvalid: '验证码不正确，请检查6位数字。', otpDisabled: '本项目尚未开启邮箱登录。',
-    noAccount: '还没有使用这个联系方式的账户。创建账户后我们会发送验证码。',
+    noAccount: '目前无法用这个联系方式创建新账户。请使用 Google / Apple 继续，或试试你已经在用的联系方式。',
     rateLimited: '尝试次数过多，请稍后再试。', smsRateLimited: '发送验证码次数过多，请稍后再试。', invalidInput: '输入内容似乎不正确，请检查后重试。',
     notConfirmed: '这个联系方式尚未验证。请获取新的验证码。', phoneUnavailable: '手机号登录暂不可用，请使用邮箱。',
     offline: '无法连接 LINKA，请检查网络后重试。',

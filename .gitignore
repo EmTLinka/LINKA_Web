@@ -41,3 +41,5 @@ supabase/.temp/
 # screenshots and measurements (see e2e/README.md)
 e2e/.cache/
 e2e/.artifacts/
+
+.wrangler/ 
