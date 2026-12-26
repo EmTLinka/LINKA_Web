@@ -23,8 +23,10 @@ export function describeAuthError(error: unknown, fallback: string, t: AuthMessa
     switch (error.code) {
       case 'otp_expired':
         return t.codeExpired
+      case 'user_not_found':
+        return t.noAccount
       case 'otp_disabled':
-        return t.otpDisabled
+        return /signup/i.test(error.message ?? '') ? t.noAccount : t.otpDisabled
       case 'over_email_send_rate_limit':
       case 'over_request_rate_limit':
         return t.rateLimited
@@ -32,25 +34,15 @@ export function describeAuthError(error: unknown, fallback: string, t: AuthMessa
         return t.smsRateLimited
       case 'validation_failed':
         return t.invalidInput
-      case 'invalid_credentials':
-        return t.wrongPassword
       case 'email_not_confirmed':
       case 'phone_not_confirmed':
         return t.notConfirmed
-      case 'weak_password':
-        return t.weakPassword
-      case 'same_password':
-        return t.samePassword
       case 'phone_provider_disabled':
       case 'sms_send_failed':
         return t.phoneUnavailable
       case 'oauth_provider_not_supported':
       case 'provider_disabled':
         return t.oauthUnavailable
-      case 'reauthentication_needed':
-        return t.reauth
-      case 'captcha_failed':
-        return t.captchaFailed
       default:
         break
     }

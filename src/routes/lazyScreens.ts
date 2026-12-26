@@ -22,16 +22,11 @@ export const TouchScreen = lazyWithPreload(() => import('@/features/touch/TouchS
 export const PlaceScreen = lazyWithPreload(() => import('@/features/places/PlaceScreen'))
 
 const account = () => import('@/routes/accountScreens')
-export const AuthEntryScreen = lazyWithPreload(() => account().then((m) => ({ default: m.AuthEntryScreen })))
-export const SignUpScreen = lazyWithPreload(() => account().then((m) => ({ default: m.SignUpScreen })))
+export const ContinueScreen = lazyWithPreload(() => account().then((m) => ({ default: m.ContinueScreen })))
 export const VerifyScreen = lazyWithPreload(() => account().then((m) => ({ default: m.VerifyScreen })))
-export const SignInScreen = lazyWithPreload(() => account().then((m) => ({ default: m.SignInScreen })))
-export const ForgotPasswordScreen = lazyWithPreload(() => account().then((m) => ({ default: m.ForgotPasswordScreen })))
-export const ResetPasswordScreen = lazyWithPreload(() => account().then((m) => ({ default: m.ResetPasswordScreen })))
-export const PasswordRoute = lazyWithPreload(() => account().then((m) => ({ default: m.PasswordRoute })))
 export const OnboardingRoute = lazyWithPreload(() => account().then((m) => ({ default: m.OnboardingRoute })))
 /** Fetch every account screen at once (they share one chunk). */
-export const preloadAccount = () => AuthEntryScreen.preload()
+export const preloadAccount = () => ContinueScreen.preload()
 
 /** The journal and the personal page — reached from the navigation, so fetched on idle with My World. */
 export const MomentsScreen = lazyWithPreload(() => import('@/features/journey/MomentsScreen'))

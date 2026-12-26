@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 import Button from '@/components/ui/Button'
 import Screen from '@/components/ui/Screen'
@@ -13,11 +13,13 @@ import { pendingIdentity } from '@/features/auth/pendingIdentity'
 import { useAuthMessages } from '@/lib/i18n/authMessages'
 
 /**
- * Create account, step one: where to send the 6-digit code.
+ * The only way in with an email or phone: send a 6-digit code.
  *
- * The code proves the address is yours; the password comes right after it.
+ * A new address becomes an account. An address that already has one signs
+ * into it. Google and Apple sit above the same step. There is no password,
+ * and no separate sign-up.
  */
-export default function SignUpScreen() {
+export default function ContinueScreen() {
   const navigate = useNavigate()
   const phoneAvailable = usePhoneAvailable()
   const t = useAuthMessages()
@@ -56,13 +58,11 @@ export default function SignUpScreen() {
     <Screen>
       <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
         <div className="flex flex-1 flex-col justify-center">
-          <h1 className="text-3xl font-light leading-snug tracking-tight text-sand">{t.signUp.title}</h1>
+          <h1 className="text-3xl font-light leading-snug tracking-tight text-sand">{t.continue.title}</h1>
           <div className="mt-8">
             <OAuthButtons />
           </div>
-          <p className="mt-6 text-sm leading-relaxed text-sand-muted">
-            {t.signUp.body}
-          </p>
+          <p className="mt-6 text-sm leading-relaxed text-sand-muted">{t.continue.body}</p>
 
           <div className="mt-6">
             <MethodSwitch
@@ -95,14 +95,8 @@ export default function SignUpScreen() {
 
         <div className="mt-12 shrink-0 space-y-5">
           <Button type="submit" variant="quiet" loading={sending} busyLabel={t.busy} disabled={!captcha.token || (method === 'phone' && phoneAvailable !== true)} className="ring-1 ring-sand/25 hover:ring-sand/45">
-            {t.signUp.send}
+            {t.continue.send}
           </Button>
-          <p className="text-center text-xs text-sand-faint">
-            {t.signUp.already}{' '}
-            <Link to="/auth/signin" replace className="text-sand-muted underline-offset-4 hover:underline">
-              {t.signUp.signIn}
-            </Link>
-          </p>
         </div>
       </form>
     </Screen>

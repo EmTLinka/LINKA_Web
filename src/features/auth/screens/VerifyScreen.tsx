@@ -14,7 +14,7 @@ import { useAuthMessages } from '@/lib/i18n/authMessages'
 const RESEND_COOLDOWN_SECONDS = 45
 
 /**
- * Create account, step two.
+ * Step two, for both creating an account and signing in.
  *
  * Without a pending address there is nothing to verify, so the user goes back
  * to the first step rather than seeing an empty code screen.
@@ -23,7 +23,7 @@ export default function VerifyScreen() {
   const [identity] = useState(() => pendingIdentity.read())
 
   if (!identity) {
-    return <Navigate to="/auth/signup" replace />
+    return <Navigate to="/auth" replace />
   }
 
   return <VerifyForm identity={identity} />
@@ -32,8 +32,9 @@ export default function VerifyScreen() {
 /**
  * Exchanges the six-digit code for a session.
  *
- * Routing after success is left to the session-aware guards — next, for a new
- * account, is choosing a password.
+ * Routing after success is left to the session-aware guards. A new account
+ * continues to the profile questions; an existing one continues to where
+ * they were going.
  */
 function VerifyForm({ identity }: { identity: Identity }) {
   const navigate = useNavigate()
@@ -146,7 +147,7 @@ function VerifyForm({ identity }: { identity: Identity }) {
             type="button"
             onClick={() => {
               pendingIdentity.clear()
-              navigate('/auth/signup', { replace: true })
+              navigate('/auth', { replace: true })
             }}
             className="mx-auto block text-xs text-sand-faint underline-offset-4 hover:underline"
           >

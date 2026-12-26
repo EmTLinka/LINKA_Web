@@ -6,12 +6,12 @@ import { useProfileContext } from '@/features/onboarding/useProfileContext'
 import { nextStepFor } from '@/routes/nextStep'
 
 /**
- * Create account, sign in and forgot password.
+ * Create account and sign in.
  *
- * A returning user with a persisted session never sees them — they are sent
- * straight on, which is what "no code again" means in practice. While the
- * stored session is being restored the screen stays on the Door's paper, so
- * a signed-in visitor never glimpses the sign-in screens.
+ * A code is asked for each time someone signs in. A session Supabase already
+ * issued is not asked again: a returning visitor is sent straight on. While
+ * the stored session is being restored the screen stays on the Door's paper,
+ * so a signed-in visitor never glimpses the sign-in screens.
  */
 export default function GuestOnly() {
   const { session, loading: authLoading } = useAuth()

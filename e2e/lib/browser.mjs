@@ -3,7 +3,7 @@
 // stand-in for mobile Safari.
 import { chromium, devices, webkit } from 'playwright-core'
 
-import { APP_URL } from './config.mjs'
+import { APP_URL, OTP_CODE } from './config.mjs'
 import { sessionOf } from './gateway.mjs'
 
 export const BROWSER = process.env.E2E_BROWSER === 'webkit' ? 'webkit' : 'chrome'
@@ -76,4 +76,12 @@ export async function visitor(browser, { email = null, locale = 'en', reducedMot
     return page.goto(`${APP_URL}${path}`)
   }
   return { context, page, errors, consoleErrors, touches, inserts, requests, go }
+}
+
+/** Sign in through the same code the app asks for. The gateway accepts OTP_CODE only. */
+export async function signInWithCode(page, email) {
+  await page.locator('input[type=email]').fill(email)
+  await page.getByRole('button', { name: 'Send code' }).click()
+  await page.waitForURL(/\/auth\/verify/)
+  await page.getByLabel('Digit 1').pressSequentially(OTP_CODE)
 }
