@@ -241,7 +241,7 @@ export default function MeScreen() {
                 </Link>
                 {/* Staff only: the review page is Japanese, as LINKA's reviewers work in it. */}
                 {profile?.role === 'admin' && (
-                  <Link to="/admin/suggestions" className="mt-2.5 flex min-h-11 items-center justify-center rounded-full text-[0.8rem] text-graphite ring-1 ring-graphite/20">
+                  <Link to="/admin/suggestions_management" className="mt-2.5 flex min-h-11 items-center justify-center rounded-full text-[0.8rem] text-graphite ring-1 ring-graphite/20">
                     提案を審査する（管理者）
                   </Link>
                 )}

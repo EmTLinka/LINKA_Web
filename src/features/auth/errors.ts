@@ -47,6 +47,10 @@ export function describeAuthError(error: unknown, fallback: string, t: AuthMessa
         break
     }
 
+    if (error.message?.includes('captcha')) {
+      return t.captchaFailed
+    }
+
     if (error.status === 403 || error.status === 401) {
       return t.codeInvalid
     }

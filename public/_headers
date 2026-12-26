@@ -1,0 +1,7 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-1xEIXEmSL8JcqMpVnwJn4QSXe0Fbc5xRoira09E/nYw=' https://challenges.cloudflare.com; connect-src 'self' https://wtbpdyxaljiavpsirnoa.supabase.co wss://wtbpdyxaljiavpsirnoa.supabase.co https://challenges.cloudflare.com; img-src 'self' data: blob: https://wtbpdyxaljiavpsirnoa.supabase.co; style-src 'self' 'unsafe-inline'; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()

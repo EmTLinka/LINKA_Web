@@ -3,7 +3,8 @@ import { Navigate, useNavigate } from 'react-router-dom'
 
 import Button from '@/components/ui/Button'
 import Screen from '@/components/ui/Screen'
-import { sendCode, verifyCode, type Identity } from '@/features/auth/api'
+import { sendSignUpCode, verifyCode, type Identity } from '@/features/auth/api'
+import CaptchaField, { useCaptcha } from '@/features/auth/components/CaptchaField'
 import OtpInput, { OTP_LENGTH } from '@/features/auth/components/OtpInput'
 import { describeAuthError } from '@/features/auth/errors'
 import { describeIdentity, pendingIdentity } from '@/features/auth/pendingIdentity'
@@ -44,6 +45,7 @@ function VerifyForm({ identity }: { identity: Identity }) {
   const [resending, setResending] = useState(false)
   const { secondsLeft, start, isRunning } = useCountdown()
   const t = useAuthMessages()
+  const captcha = useCaptcha()
 
   useEffect(() => {
     start(RESEND_COOLDOWN_SECONDS)
@@ -70,7 +72,7 @@ function VerifyForm({ identity }: { identity: Identity }) {
   }
 
   async function handleResend() {
-    if (isRunning || resending) {
+    if (isRunning || resending || !captcha.token) {
       return
     }
 
@@ -78,13 +80,14 @@ function VerifyForm({ identity }: { identity: Identity }) {
     setResending(true)
 
     try {
-      await sendCode(identity)
+      await sendSignUpCode(identity, captcha.token)
       setCode('')
       setNotice(t.verify.newCode)
       start(RESEND_COOLDOWN_SECONDS)
     } catch (cause) {
       setError(describeAuthError(cause, t.errors.sendFailed, t.errors))
     } finally {
+      captcha.reset()
       setResending(false)
     }
   }
@@ -134,7 +137,9 @@ function VerifyForm({ identity }: { identity: Identity }) {
             {t.verify.verify}
           </Button>
 
-          <Button variant="quiet" onClick={handleResend} disabled={isRunning || resending}>
+          <CaptchaField captcha={captcha} />
+
+          <Button variant="quiet" onClick={handleResend} disabled={isRunning || resending || !captcha.token}>
             {isRunning ? t.verify.resendIn(secondsLeft) : t.verify.resend}
           </Button>
 

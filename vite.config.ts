@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
@@ -36,6 +38,21 @@ function preloadAuthOffDoor(): Plugin {
           `if(p!=='/')f(${list(auth)});if(p.indexOf('/t/')===0)f(${list(touch)})})(location.pathname)`
         return { html, tags: [{ tag: 'script', children: script, injectTo: 'head-prepend' }] }
       },
+    },
+    // The injected script names hashed chunks, so its CSP hash changes every
+    // build. Keep dist/_headers in step with the HTML that actually ships.
+    closeBundle() {
+      const htmlPath = fileURLToPath(new URL('./dist/index.html', import.meta.url))
+      const headersPath = fileURLToPath(new URL('./dist/_headers', import.meta.url))
+      if (!existsSync(htmlPath) || !existsSync(headersPath)) return
+
+      const html = readFileSync(htmlPath, 'utf8')
+      const inline = html.match(/<script>([\s\S]*?)<\/script>/)
+      if (!inline) return
+
+      const hash = createHash('sha256').update(inline[1], 'utf8').digest('base64')
+      const headers = readFileSync(headersPath, 'utf8')
+      writeFileSync(headersPath, headers.replace(/'sha256-[^']+'/, `'sha256-${hash}'`))
     },
   }
 }

@@ -7,6 +7,7 @@ import { suggestionsChanged } from '@/data/journey'
 import { usePlaces } from '@/data/places'
 import { useAuth } from '@/features/auth/useAuth'
 import { addSuggestionPhoto, problemOf, submitSuggestion } from '@/features/community/api'
+import { isHttpsReferenceUrl, reasonContainsUrl, SuggestionUrlRejected } from '@/features/community/urlPolicy'
 import { problemText } from '@/features/community/problems'
 import CommunityFrame from '@/features/community/components/CommunityFrame'
 import SadoSketch from '@/features/community/components/SadoSketch'
@@ -110,8 +111,9 @@ export default function SuggestPlaceScreen() {
     if (!name.trim()) next.name = t.required
     if (!area.trim()) next.area = t.required
     if (!reason.trim()) next.reason = t.required
+    else if (reasonContainsUrl(reason)) next.reason = t.urlInReason
     const url = link.trim()
-    if (url && !/^https?:\/\/\S+\.\S+/.test(url)) next.link = t.invalidLink
+    if (url && !isHttpsReferenceUrl(url)) next.link = t.invalidLink
     setErrors(next)
     if (Object.keys(next).length > 0) {
       formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
@@ -131,6 +133,19 @@ export default function SuggestPlaceScreen() {
       setState('done')
       document.getElementById('community-scroll')?.scrollTo({ top: 0 })
     } catch (error) {
+      if (error instanceof SuggestionUrlRejected) {
+        setErrors(error.field === 'reason' ? { reason: t.urlInReason } : { link: t.invalidLink })
+        setState('idle')
+        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+        return
+      }
+      const message = (error as { message?: string }).message
+      if (message === 'reason_contains_url' || message === 'reference_url_https_only') {
+        setErrors(message === 'reason_contains_url' ? { reason: t.urlInReason } : { link: t.invalidLink })
+        setState('idle')
+        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+        return
+      }
       setProblem(problemText(cc, problemOf(error)))
       setState('idle')
     }

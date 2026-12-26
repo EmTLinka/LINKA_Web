@@ -67,6 +67,8 @@ export type AuthMessages = {
     signInFailed: string
     oauthFailed: string
     oauthUnavailable: string
+    saveFailed: string
+    captchaFailed: string
   }
 }
 
@@ -100,6 +102,8 @@ const en: AuthMessages = {
     offline: 'We could not reach LINKA. Check your connection and try again.',
     sendFailed: 'We could not send your code. Please try again.', signInFailed: 'We could not sign you in. Please try again.',
     oauthFailed: 'We could not continue with that account. Please try again.', oauthUnavailable: 'That sign-in method is not switched on for LINKA yet.',
+    saveFailed: 'We could not save your password. Please try again.',
+    captchaFailed: 'Please complete the check and try again.',
   },
 }
 
@@ -133,6 +137,8 @@ const ja: AuthMessages = {
     offline: 'LINKAに接続できませんでした。通信環境をご確認ください。',
     sendFailed: 'コードを送信できませんでした。もう一度お試しください。', signInFailed: 'サインインできませんでした。もう一度お試しください。',
     oauthFailed: 'このアカウントでは続行できませんでした。もう一度お試しください。', oauthUnavailable: 'このサインイン方法はまだ有効になっていません。',
+    saveFailed: 'パスワードを保存できませんでした。もう一度お試しください。',
+    captchaFailed: '確認を完了してから、もう一度お試しください。',
   },
 }
 
@@ -166,6 +172,8 @@ const zhHans: AuthMessages = {
     offline: '无法连接 LINKA，请检查网络后重试。',
     sendFailed: '验证码发送失败，请重试。', signInFailed: '登录失败，请重试。',
     oauthFailed: '无法使用该账户继续，请重试。', oauthUnavailable: '该登录方式尚未开启。',
+    saveFailed: '密码保存失败，请重试。',
+    captchaFailed: '请完成验证后再试。',
   },
 }
 

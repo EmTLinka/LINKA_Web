@@ -3,7 +3,7 @@
 -- Until now opening a suggestion took staff tooling (the service role), so
 -- every suggestion — including those sent from a journal memory — stayed
 -- `submitted` and never reached Community. These functions let a signed-in
--- admin do the same from /admin/suggestions:
+-- admin do the same from /admin/suggestions_management:
 --
 --   admin_suggestions()                 every suggestion with its proposer's
 --                                       own words, point and photos

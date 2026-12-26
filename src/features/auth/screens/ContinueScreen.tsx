@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 
 import Button from '@/components/ui/Button'
 import Screen from '@/components/ui/Screen'
-import { sendCode } from '@/features/auth/api'
+import { sendSignUpCode } from '@/features/auth/api'
+import CaptchaField, { useCaptcha } from '@/features/auth/components/CaptchaField'
 import { IdentityField, MethodSwitch } from '@/features/auth/components/IdentityField'
 import OAuthButtons from '@/features/auth/components/OAuthButtons'
 import { toIdentity, usePhoneAvailable, type IdentityMethod } from '@/features/auth/identity'
@@ -26,6 +27,7 @@ export default function ContinueScreen() {
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  const captcha = useCaptcha()
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -35,17 +37,19 @@ export default function ContinueScreen() {
       setError(t.invalid[method])
       return
     }
+    if (!captcha.token) return
 
     setError(null)
     setSending(true)
 
     try {
-      await sendCode(identity)
+      await sendSignUpCode(identity, captcha.token)
       pendingIdentity.write(identity)
       navigate('/auth/verify')
     } catch (cause) {
       setError(describeAuthError(cause, t.errors.sendFailed, t.errors))
     } finally {
+      captcha.reset()
       setSending(false)
     }
   }
@@ -83,10 +87,14 @@ export default function ContinueScreen() {
               phoneAvailable={phoneAvailable}
             />
           </div>
+
+          <div className="mt-8">
+            <CaptchaField captcha={captcha} />
+          </div>
         </div>
 
-        <div className="mt-12 shrink-0">
-          <Button type="submit" variant="quiet" loading={sending} busyLabel={t.busy} disabled={method === 'phone' && phoneAvailable !== true} className="ring-1 ring-sand/25 hover:ring-sand/45">
+        <div className="mt-12 shrink-0 space-y-5">
+          <Button type="submit" variant="quiet" loading={sending} busyLabel={t.busy} disabled={!captcha.token || (method === 'phone' && phoneAvailable !== true)} className="ring-1 ring-sand/25 hover:ring-sand/45">
             {t.continue.send}
           </Button>
         </div>
