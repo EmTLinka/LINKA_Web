@@ -16,6 +16,7 @@ dist-ssr
 *.tsbuildinfo
 .vite/
 coverage/
+.wrangler/
 
 # Editor directories and files
 .vscode/*
