@@ -40,7 +40,7 @@ localhost:5173                      Auth / Postgres / Storage
 （Vite SPA）                        例: dnnnwafmfhmvuapfssuv
 ```
 
-- フロントは `npm install` と `.env` の 2 変数で起動する。ローカル DB は不要
+- フロントは `npm install` と `.env` の 3 変数で起動する。ローカル DB は不要
 - 全員が同じクラウド DB を見る。開発用と本番用のプロジェクト分離は、運用で決める（コードはまだ 1 本）
 - 環境変数が git に入らないので、相手のマシンでは動いて自分では Auth で止まる、が起きうる
 
@@ -49,6 +49,7 @@ localhost:5173                      Auth / Postgres / Storage
 ```
 VITE_SUPABASE_URL=
 VITE_SUPABASE_PUBLISHABLE_KEY=
+VITE_TURNSTILE_SITE_KEY=
 ```
 
 anon（publishable）key だけ。ブラウザに載せる前提の鍵。service role はリポジトリに置かない。`VITE_*` は Vite 起動時にだけ読むので、足したら dev server を再起動する。

@@ -19,7 +19,13 @@ export function buildApp(outDir = join(CACHE, 'app'), sourceDir = ROOT) {
   execFileSync('npx', ['vite', 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'warn'], {
     cwd: sourceDir,
     stdio: 'inherit',
-    env: { ...process.env, VITE_SUPABASE_URL: GATEWAY_URL, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey() },
+    env: {
+      ...process.env,
+      VITE_SUPABASE_URL: GATEWAY_URL,
+      VITE_SUPABASE_PUBLISHABLE_KEY: anonKey(),
+      // Cloudflare's always-pass dummy key: e2e never talks to a real widget.
+      VITE_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+    },
   })
   assertNoProductionProject(outDir)
   return outDir

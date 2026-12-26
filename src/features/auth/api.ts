@@ -23,12 +23,12 @@ export type Identity = { kind: 'email'; email: string } | { kind: 'phone'; phone
 export type OAuthProvider = 'google' | 'apple'
 
 /** Send (or re-send) a 6-digit code. Creates the account if it does not exist yet. */
-export async function sendSignUpCode(identity: Identity): Promise<void> {
+export async function sendSignUpCode(identity: Identity, captchaToken: string): Promise<void> {
   const { auth } = await getSupabase()
   const { error } = await auth.signInWithOtp(
     identity.kind === 'email'
-      ? { email: identity.email, options: { shouldCreateUser: true } }
-      : { phone: identity.phone, options: { shouldCreateUser: true, channel: 'sms' } },
+      ? { email: identity.email, options: { shouldCreateUser: true, captchaToken } }
+      : { phone: identity.phone, options: { shouldCreateUser: true, channel: 'sms', captchaToken } },
   )
 
   if (error) throw error
@@ -65,12 +65,16 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<void> {
   if (error) throw error
 }
 
-export async function signInWithPassword(identity: Identity, password: string): Promise<void> {
+export async function signInWithPassword(
+  identity: Identity,
+  password: string,
+  captchaToken: string,
+): Promise<void> {
   const { auth } = await getSupabase()
   const { data, error } = await auth.signInWithPassword(
     identity.kind === 'email'
-      ? { email: identity.email, password }
-      : { phone: identity.phone, password },
+      ? { email: identity.email, password, options: { captchaToken } }
+      : { phone: identity.phone, password, options: { captchaToken } },
   )
 
   if (error) throw error
@@ -94,10 +98,11 @@ export async function setPassword(password: string): Promise<void> {
  * Send Supabase's password-recovery email. The link returns to /auth/reset,
  * which must be listed under Auth → URL Configuration → Redirect URLs.
  */
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(email: string, captchaToken: string): Promise<void> {
   const { auth } = await getSupabase()
   const { error } = await auth.resetPasswordForEmail(email, {
     redirectTo: `${window.location.origin}/auth/reset`,
+    captchaToken,
   })
 
   if (error) throw error

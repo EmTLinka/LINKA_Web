@@ -4,7 +4,7 @@ import type { AuthMessages } from '@/lib/i18n/authMessages'
  * supabase-js's own `isAuthApiError`, structurally — importing it would put the
  * whole client back on the Door's critical path.
  */
-function isAuthApiError(error: unknown): error is { code?: string; status?: number } {
+function isAuthApiError(error: unknown): error is { code?: string; status?: number; message?: string } {
   return (
     typeof error === 'object' &&
     error !== null &&
@@ -49,8 +49,14 @@ export function describeAuthError(error: unknown, fallback: string, t: AuthMessa
         return t.oauthUnavailable
       case 'reauthentication_needed':
         return t.reauth
+      case 'captcha_failed':
+        return t.captchaFailed
       default:
         break
+    }
+
+    if (error.message?.includes('captcha')) {
+      return t.captchaFailed
     }
 
     if (error.status === 403 || error.status === 401) {

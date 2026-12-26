@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button'
 import Screen from '@/components/ui/Screen'
 import TextField from '@/components/ui/TextField'
 import { requestPasswordReset } from '@/features/auth/api'
+import CaptchaField, { useCaptcha } from '@/features/auth/components/CaptchaField'
 import { toIdentity } from '@/features/auth/identity'
 import { describeAuthError } from '@/features/auth/errors'
 import { useAuthMessages } from '@/lib/i18n/authMessages'
@@ -21,6 +22,7 @@ export default function ForgotPasswordScreen() {
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const [sentTo, setSentTo] = useState<string | null>(null)
+  const captcha = useCaptcha()
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -30,16 +32,18 @@ export default function ForgotPasswordScreen() {
       setError(t.invalid.email)
       return
     }
+    if (!captcha.token) return
 
     setError(null)
     setSending(true)
 
     try {
-      await requestPasswordReset(identity.email)
+      await requestPasswordReset(identity.email, captcha.token)
       setSentTo(identity.email)
     } catch (cause) {
       setError(describeAuthError(cause, t.errors.sendFailed, t.errors))
     } finally {
+      captcha.reset()
       setSending(false)
     }
   }
@@ -96,10 +100,14 @@ export default function ForgotPasswordScreen() {
           <p className="mt-6 text-xs leading-relaxed text-sand-faint">
             {t.forgot.phoneNote}
           </p>
+
+          <div className="mt-8">
+            <CaptchaField captcha={captcha} />
+          </div>
         </div>
 
         <div className="mt-12 shrink-0 space-y-5">
-          <Button type="submit" loading={sending} busyLabel={t.busy}>
+          <Button type="submit" loading={sending} busyLabel={t.busy} disabled={!captcha.token}>
             {t.forgot.send}
           </Button>
           <Link

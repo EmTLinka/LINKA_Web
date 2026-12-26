@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button'
 import Screen from '@/components/ui/Screen'
 import TextField from '@/components/ui/TextField'
 import { signInWithPassword } from '@/features/auth/api'
+import CaptchaField, { useCaptcha } from '@/features/auth/components/CaptchaField'
 import { IdentityField, MethodSwitch } from '@/features/auth/components/IdentityField'
 import OAuthButtons from '@/features/auth/components/OAuthButtons'
 import { toIdentity, usePhoneAvailable, type IdentityMethod } from '@/features/auth/identity'
@@ -26,6 +27,7 @@ export default function SignInScreen() {
   const [identityError, setIdentityError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [signingIn, setSigningIn] = useState(false)
+  const captcha = useCaptcha()
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -39,17 +41,19 @@ export default function SignInScreen() {
       setError(t.invalid.password)
       return
     }
+    if (!captcha.token) return
 
     setIdentityError(null)
     setError(null)
     setSigningIn(true)
 
     try {
-      await signInWithPassword(identity, password)
+      await signInWithPassword(identity, password, captcha.token)
       // The session arrives through AuthProvider and GuestOnly routes onward;
       // this screen stays in its busy state until it does.
     } catch (cause) {
       setError(describeAuthError(cause, t.errors.signInFailed, t.errors))
+      captcha.reset()
       setSigningIn(false)
     }
   }
@@ -108,10 +112,14 @@ export default function SignInScreen() {
           >
             {t.signIn.forgot}
           </Link>
+
+          <div className="mt-8">
+            <CaptchaField captcha={captcha} />
+          </div>
         </div>
 
         <div className="mt-12 shrink-0 space-y-5">
-          <Button type="submit" variant="quiet" loading={signingIn} busyLabel={t.busy} disabled={method === 'phone' && phoneAvailable !== true} className="ring-1 ring-sand/25 hover:ring-sand/45">
+          <Button type="submit" variant="quiet" loading={signingIn} busyLabel={t.busy} disabled={!captcha.token || (method === 'phone' && phoneAvailable !== true)} className="ring-1 ring-sand/25 hover:ring-sand/45">
             {t.signIn.submit}
           </Button>
           <p className="text-center text-xs text-sand-faint">
